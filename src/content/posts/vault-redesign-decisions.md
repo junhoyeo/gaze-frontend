@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 4
 ---
 
-This post records the decisions we made for the Gaze vault on 2026-12-11, with the reason for each. They build on the [vault bug story](/posts/lp-vault-last-one-out/), the [survey of production systems](/posts/production-lp-accounting/), and the [check of Liquity's Stability Pool](/posts/liquity-stability-pool-check/). The code we compared against is the upstream z-fi/pm `PMHookRouter.sol` at commit `ef1bbd9` and Liquity v2 `StabilityPool.sol` at commit `d262669`.
+This post records the decisions we made for the Gaze vault on 2026-12-11, with the reason for each. They build on the [vault bug story](/blog/lp-vault-last-one-out/), the [survey of production systems](/blog/production-lp-accounting/), and the [check of Liquity's Stability Pool](/blog/liquity-stability-pool-check/). The code we compared against is the upstream z-fi/pm `PMHookRouter.sol` at commit `ef1bbd9` and Liquity v2 `StabilityPool.sol` at commit `d262669`.
 
 ## How the vault maps onto Liquity
 

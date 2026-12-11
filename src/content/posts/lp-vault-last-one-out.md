@@ -104,7 +104,7 @@ Upstream has no exit-order bug. It has the same unit inflation. The precision lo
 
 A threshold on units per token cannot tell turnover from depletion. Any fixed ratio will eventually fire on a healthy basket that has simply traded a lot.
 
-That result sent us in two directions. First, we read how [production prediction markets account for LP inventory](/posts/production-lp-accounting/). Second, we checked [Liquity's Stability Pool](/posts/liquity-stability-pool-check/), which tracks a pool that liquidations drain, without minting new units against it. The [redesign decisions](/posts/vault-redesign-decisions/) follow from both.
+That result sent us in two directions. First, we read how [production prediction markets account for LP inventory](/blog/production-lp-accounting/). Second, we checked [Liquity's Stability Pool](/blog/liquity-stability-pool-check/), which tracks a pool that liquidations drain, without minting new units against it. The [redesign decisions](/blog/vault-redesign-decisions/) follow from both.
 
 ## Records
 

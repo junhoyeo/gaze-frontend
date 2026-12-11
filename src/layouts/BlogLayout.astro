@@ -1,5 +1,5 @@
 ---
-import '../styles/global.css';
+import '../styles/blog.css';
 import { SITE_TITLE } from '../lib/posts';
 
 interface Props {
@@ -19,15 +19,15 @@ const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 		<meta name="description" content={description} />
 		<link rel="icon" href="data:," />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
-		<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href="/rss.xml" />
+		<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href="/blog/rss.xml" />
 		<title>{pageTitle}</title>
 	</head>
 	<body>
 		<header>
 			<nav>
-				<a href="/">{SITE_TITLE}</a>
-				<a href="/about/">About</a>
-				<a href="/rss.xml">RSS</a>
+				<a href="/blog/">{SITE_TITLE}</a>
+				<a href="/blog/about/">About</a>
+				<a href="/blog/rss.xml">RSS</a>
 			</nav>
 		</header>
 		<main>

@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 3
 ---
 
-Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/posts/production-lp-accounting/) ended with a recommendation to copy this design. Before copying it, we checked its math, its history, and how it behaves under our traffic.
+Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/blog/production-lp-accounting/) ended with a recommendation to copy this design. Before copying it, we checked its math, its history, and how it behaves under our traffic.
 
 We read `StabilityPool.sol` in liquity/bold at commit `d262669` ([source](https://github.com/liquity/bold/blob/d262669ef3c4d37bf0544df3bb2624c07b8a5ee0/contracts/src/StabilityPool.sol)). Line numbers below refer to that file unless noted.
 
@@ -172,7 +172,7 @@ At high prices the multiplication does overflow. We reproduced it with a deposit
 
 ## What we carry into the port
 
-The model holds up under our usage. Decision D1 in the [redesign decisions](/posts/vault-redesign-decisions/) adopts it with one change from v2: it checks that $P > 0$ after the rescale loop, which fixes caveat 1. Caveats 2 and 3 remain limits to respect: gains past the span become stranded dust, and the gain multiplication needs prices at or below 1 in shared units or a 512-bit mulDiv.
+The model holds up under our usage. Decision D1 in the [redesign decisions](/blog/vault-redesign-decisions/) adopts it with one change from v2: it checks that $P > 0$ after the rescale loop, which fixes caveat 1. Caveats 2 and 3 remain limits to respect: gains past the span become stranded dust, and the gain multiplication needs prices at or below 1 in shared units or a 512-bit mulDiv.
 
 ## Not verified
 

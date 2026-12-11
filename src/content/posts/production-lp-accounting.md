@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 2
 ---
 
-Our pro-rata vault broke under dust and under ordinary turnover, as the [previous post](/posts/lp-vault-last-one-out/) describes. Before we redesigned it, we read how production prediction markets and DeFi protocols handle the same problems. Code links below are pinned to commits.
+Our pro-rata vault broke under dust and under ordinary turnover, as the [previous post](/blog/lp-vault-last-one-out/) describes. Before we redesigned it, we read how production prediction markets and DeFi protocols handle the same problems. Code links below are pinned to commits.
 
 We tracked five problems:
 
@@ -84,7 +84,7 @@ There are three accepted homes for a rounding remainder:
 
 With any of the three, a holder's payout is `units * (index_now - index_snapshot)`, so by our derivation it cannot depend on exit order. Audits show what happens otherwise. In Wildcat H-01 ([#64](https://github.com/code-423n4/2024-08-wildcat-findings/issues/64)), rounding let earlier users take more, and the last user's withdrawal failed. In LoopFi M-19 ([#186](https://github.com/code-423n4/2024-07-loopfi-findings/issues/186)), shares redeemed 1:1, so after a loss the last user to withdraw took the whole loss.
 
-Our later check of Liquity found a limit on option 2. Carrying the error is only correct when the total stays the same between updates, and Liquity removed it in v2. The [Liquity post](/posts/liquity-stability-pool-check/) has the details.
+Our later check of Liquity found a limit on option 2. Carrying the error is only correct when the total stays the same between updates, and Liquity removed it in v2. The [Liquity post](/blog/liquity-stability-pool-check/) has the details.
 
 ### Do not mint against an empty pool
 
@@ -132,7 +132,7 @@ We recommended the Liquity product-sum model for each side of our vault:
 - Deposits credit only the caller.
 - Basket closing goes away.
 
-The [next post](/posts/liquity-stability-pool-check/) checks that model before we copy it.
+The [next post](/blog/liquity-stability-pool-check/) checks that model before we copy it.
 
 ## Not verified
 

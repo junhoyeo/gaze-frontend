@@ -1,11 +1,11 @@
 ---
-import Base from '../layouts/Base.astro';
-import { formatDate, getPosts, SITE_DESCRIPTION, SITE_TITLE } from '../lib/posts';
+import BlogLayout from '../../layouts/BlogLayout.astro';
+import { formatDate, getPosts, SITE_DESCRIPTION, SITE_TITLE } from '../../lib/posts';
 
 const posts = await getPosts();
 ---
 
-<Base description={SITE_DESCRIPTION}>
+<BlogLayout description={SITE_DESCRIPTION}>
 	<h1>{SITE_TITLE}</h1>
 	<p>{SITE_DESCRIPTION}</p>
 	<ul class="posts">
@@ -13,9 +13,9 @@ const posts = await getPosts();
 			posts.map((post) => (
 				<li>
 					<time datetime={formatDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
-					<a href={`/posts/${post.id}/`}>{post.data.title}</a>
+					<a href={`/blog/${post.id}/`}>{post.data.title}</a>
 				</li>
 			))
 		}
 	</ul>
-</Base>
+</BlogLayout>
