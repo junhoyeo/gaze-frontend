@@ -1,0 +1,140 @@
+/*
+ * Placeholder styles: black on white, system fonts, one column.
+ * The brand pass will replace this file.
+ */
+
+:root {
+	color-scheme: light dark;
+	color: #000;
+	background: #fff;
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	line-height: 1.6;
+}
+
+body {
+	max-width: 42rem;
+	margin: 0 auto;
+	padding: 1.5rem 1.25rem 4rem;
+	overflow-wrap: break-word;
+}
+
+a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+header nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.25rem;
+	margin-bottom: 3rem;
+}
+
+h1,
+h2,
+h3 {
+	line-height: 1.25;
+}
+
+h1 {
+	font-size: 1.75rem;
+	margin: 0 0 0.5rem;
+}
+
+h2 {
+	font-size: 1.3rem;
+	margin-top: 2.5rem;
+}
+
+h3 {
+	font-size: 1.1rem;
+	margin-top: 2rem;
+}
+
+code,
+pre {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+	font-size: 0.875em;
+}
+
+code {
+	background: #f4f4f4;
+	padding: 0.1em 0.3em;
+}
+
+pre {
+	background: #f4f4f4;
+	padding: 1rem;
+	overflow-x: auto;
+	line-height: 1.45;
+}
+
+pre code {
+	background: none;
+	padding: 0;
+	font-size: inherit;
+}
+
+blockquote {
+	margin: 1.5rem 0;
+	padding-left: 1rem;
+	border-left: 2px solid;
+}
+
+.table {
+	overflow-x: auto;
+	margin: 1.5rem 0;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+th,
+td {
+	border: 1px solid;
+	padding: 0.4rem 0.6rem;
+	text-align: left;
+	vertical-align: top;
+}
+
+.katex-display {
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+.posts {
+	list-style: none;
+	padding: 0;
+}
+
+.posts li {
+	margin: 0.75rem 0;
+}
+
+.posts time {
+	display: block;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		color: #fff;
+		background: #000;
+	}
+
+	code {
+		background: none;
+		padding: 0;
+	}
+
+	pre {
+		background: none;
+		border: 1px solid;
+	}
+}
