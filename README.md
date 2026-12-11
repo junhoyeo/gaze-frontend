@@ -1,8 +1,8 @@
-# Gaze Research
+# gazeprotocol.org
 
-The research blog of the Gaze protocol (formerly Gauge), for gazeprotocol.org. Gaze is a prediction market protocol on gno.land, and these notes record design research and reviews.
+The website of the Gaze protocol (formerly Gauge). Gaze is a prediction market protocol on gno.land. The site has a landing page at `/` and the research blog at `/blog/`, which records design research and reviews.
 
-It is a static site built with [Astro](https://astro.build) from Markdown content collections. It ships no client-side JavaScript.
+It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page ships one small script for its glass cards.
 
 ## Commands
 
@@ -18,7 +18,7 @@ bun run check      # type-check with astro check
 
 ## Posts
 
-Posts live in `src/content/posts/` as Markdown files. The file name is the URL slug, so `src/content/posts/<slug>.md` is published at `/posts/<slug>/`. The index lists posts newest first, and the RSS feed is at `/rss.xml`.
+Posts live in `src/content/posts/` as Markdown files. The file name is the URL slug, so `src/content/posts/<slug>.md` is published at `/blog/<slug>/`. The blog index at `/blog/` lists posts newest first, and the RSS feed is at `/blog/rss.xml`. Links between posts use the `/blog/<slug>/` form.
 
 Each post starts with this frontmatter:
 
@@ -33,15 +33,32 @@ order: 1 # optional; orders posts that share a date, lower first
 
 Math uses KaTeX through remark-math and rehype-katex: `$...$` inline and `$$...$$` for display. The KaTeX stylesheet and fonts are bundled with the site, so no CDN is involved. Diagrams, if any, go in as plain SVG or as ASCII in code blocks.
 
+## Landing page
+
+`src/pages/index.astro` builds the Figma frame "MacBook Pro 16" - 2" (node 4:19) at 1:1 for a 1728 px wide viewport: a 1728 x 1429 composition centered on black. Every length in `src/styles/landing.css` is a multiple of `--u`, one design pixel. `--u` is 1px down to a 1464 px viewport and shrinks with the viewport below that, so the whole composition scales. Under 768 px the page is one column: the wordmark and tagline, the image, then the cards.
+
+- Font: Goldman Regular from google/fonts, self-hosted as WOFF2 in `public/fonts/goldman/` with its SIL Open Font License (`OFL.txt`).
+- Artwork: `public/landing/` holds the wordmark SVG and the cubes image as PNG and as a smaller AVIF.
+- Glass cards: `src/components/Glass.astro` and `src/lib/figma-glass.ts` port [Holybasil/figma-glass-effect](https://github.com/Holybasil/figma-glass-effect). That repository has no license, so both files keep the author attribution in their header comment. Chromium runs the glass SVG filter as a `backdrop-filter`. Safari and Firefox drop SVG filters in `backdrop-filter`, so there the same filter runs as a `filter` on a copy of the backdrop.
+
+## Old URLs
+
+The blog used to live at the root of the site. `vercel.json` redirects `/posts/<slug>`, `/about` and `/rss.xml`, with or without a trailing slash, to the same pages under `/blog` with a 308. `bun run preview` does not apply these redirects; only Vercel does.
+
 ## Layout
 
 - `src/content/posts/`: the posts
 - `src/content.config.ts`: the post schema
-- `src/pages/`: the index, the about page, the post pages and the RSS feed
-- `src/layouts/Base.astro`: the shared page shell
-- `src/styles/global.css`: every site style
+- `src/pages/index.astro`: the landing page
+- `src/pages/blog/`: the blog index, the about page, the post pages and the RSS feed
+- `src/layouts/BlogLayout.astro`: the blog's page shell
+- `src/styles/blog.css`: the blog's styles
+- `src/styles/landing.css`: the landing page's styles
+- `src/components/Glass.astro`, `src/lib/figma-glass.ts`: the glass effect
+- `public/`: the font and the landing page artwork
+- `vercel.json`: the redirects from the old blog URLs
 - `astro.config.mjs`: the site URL and the Markdown and KaTeX setup
 
 ## Styling
 
-Styling is intentionally minimal until the brand pass. Pages use black text on white, inverted to white on black for `prefers-color-scheme: dark`, with system fonts and a single column. The only other color is the `#f4f4f4` code background. All site styles are in `src/styles/global.css`, so the brand pass can replace that one file.
+The blog's styling is intentionally minimal until the brand pass. Blog pages use black text on white, inverted to white on black for `prefers-color-scheme: dark`, with system fonts and a single column. The only other color is the `#f4f4f4` code background. Only blog pages load `src/styles/blog.css`, so the brand pass can replace that one file without touching the landing page.
