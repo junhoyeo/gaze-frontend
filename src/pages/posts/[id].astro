@@ -1,0 +1,27 @@
+---
+import 'katex/dist/katex.min.css';
+import { type CollectionEntry, getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { formatDate } from '../../lib/posts';
+
+interface Props {
+	post: CollectionEntry<'posts'>;
+}
+
+export async function getStaticPaths() {
+	const posts = await getCollection('posts');
+	return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const date = formatDate(post.data.pubDate);
+---
+
+<Base title={post.data.title} description={post.data.description}>
+	<article>
+		<h1>{post.data.title}</h1>
+		<p><time datetime={date}>{date}</time></p>
+		<Content />
+	</article>
+</Base>

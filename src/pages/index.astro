@@ -1,14 +1,21 @@
 ---
+import Base from '../layouts/Base.astro';
+import { formatDate, getPosts, SITE_DESCRIPTION, SITE_TITLE } from '../lib/posts';
+
+const posts = await getPosts();
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Base description={SITE_DESCRIPTION}>
+	<h1>{SITE_TITLE}</h1>
+	<p>{SITE_DESCRIPTION}</p>
+	<ul class="posts">
+		{
+			posts.map((post) => (
+				<li>
+					<time datetime={formatDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
+					<a href={`/posts/${post.id}/`}>{post.data.title}</a>
+				</li>
+			))
+		}
+	</ul>
+</Base>
