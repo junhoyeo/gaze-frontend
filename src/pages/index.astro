@@ -1,0 +1,64 @@
+---
+import Glass from '../components/Glass.astro';
+import '../styles/landing.css';
+
+const description = 'Predict the future. Verify the past.';
+
+// Figma's "Glass" effect on the cards (nodes 4:31, 4:34 and 4:41): light -20deg at 80%,
+// refraction 100, depth 100, dispersion 40, frost 2 and splay 100. Figma measures the
+// light angle from the vertical and the library from the horizontal, mirrored, so
+// Figma's -20deg is -70deg here; both put their default of -45deg in the same place.
+// The library has no splay.
+const glass = { lightAngle: -70, lightIntensity: 0.8, refraction: 100, depth: 100, dispersion: 40, frost: 2 };
+
+const cards = [
+	{ number: '01', title: ['Trustless Oracle', 'for Cross-chain State'] },
+	{ number: '02', title: ['Economic Primitives', 'for Event Contracts'] },
+	{ number: '03', title: ['Prediction Markets App'] },
+];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Gaze</title>
+		<meta name="description" content={description} />
+		<meta property="og:title" content="Gaze" />
+		<meta property="og:description" content={description} />
+		<meta name="theme-color" content="#000" />
+		<link rel="canonical" href={new URL('/', Astro.site)} />
+		<link rel="icon" href="data:," />
+		<link rel="preload" href="/fonts/goldman/Goldman-Regular.woff2" as="font" type="font/woff2" crossorigin />
+	</head>
+	<body>
+		<main class="landing">
+			<picture class="cubes">
+				<source srcset="/landing/glass-cubes.avif" type="image/avif" />
+				<img id="glass-cubes" src="/landing/glass-cubes.png" width="843" height="674" alt="" fetchpriority="high" />
+			</picture>
+			<div class="intro">
+				<h1 aria-label="Gaze"><img src="/landing/gaze-wordmark.svg" width="287" height="81" alt="" /></h1>
+				<p class="tagline">Predict the future.<br />Verify the past.</p>
+			</div>
+			<ol class="cards" role="list">
+				{
+					cards.map(({ number, title }) => (
+						<Glass as="li" class="card" backdrop="#glass-cubes" {...glass}>
+							<span class="card-number">{number}</span>
+							<p class="card-title">
+								{title.map((line, i) => (
+									<>
+										{i > 0 && <br />}
+										{line}
+									</>
+								))}
+							</p>
+						</Glass>
+					))
+				}
+			</ol>
+		</main>
+	</body>
+</html>

@@ -1,0 +1,180 @@
+/*
+ * The landing page, built from the Figma frame "MacBook Pro 16" - 2" (node 4:19):
+ * a 1728 x 1429 composition on black. Every length is a multiple of --u, one
+ * design pixel, so the composition can scale as a whole.
+ */
+
+@property --u {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 1px;
+}
+
+@font-face {
+	font-family: Goldman;
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url('/fonts/goldman/Goldman-Regular.woff2') format('woff2');
+}
+
+:root {
+	color-scheme: dark;
+}
+
+body {
+	margin: 0;
+	background: #000;
+	container-type: inline-size;
+}
+
+.landing {
+	/* Full size down to 1464 px, the 1400 px row of cards plus 32 px on each side; smaller below. */
+	--u: min(1px, 100cqi / 1464);
+	position: relative;
+	height: calc(1429 * var(--u));
+	color: #fff;
+	font-family: Goldman, sans-serif;
+	font-weight: 400;
+}
+
+.cubes {
+	position: absolute;
+	top: calc(250 * var(--u));
+	left: calc(50% - 0.5 * var(--u));
+	width: calc(843 * var(--u));
+	height: calc(674.4 * var(--u));
+	transform: translateX(-50%);
+}
+
+.cubes img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.intro {
+	position: absolute;
+	top: calc(120 * var(--u));
+	left: 50%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: calc(20 * var(--u));
+	width: calc(306 * var(--u));
+	transform: translateX(-50%);
+}
+
+.intro h1 {
+	margin: 0;
+}
+
+.intro h1 img {
+	display: block;
+	width: calc(287 * var(--u));
+	height: calc(81.06 * var(--u));
+}
+
+.tagline {
+	width: 100%;
+	margin: 0;
+	font-size: calc(32 * var(--u));
+	line-height: 0.9;
+	letter-spacing: -0.04em;
+	text-align: center;
+}
+
+.cards {
+	position: absolute;
+	top: calc(670 * var(--u));
+	left: 50%;
+	display: flex;
+	align-items: center;
+	gap: calc(12 * var(--u));
+	width: calc(1400 * var(--u));
+	height: calc(240 * var(--u));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	transform: translateX(-50%);
+}
+
+.card {
+	--glass-tint: rgb(14 17 22 / 47%);
+	--glass-unit: var(--u);
+	box-sizing: border-box;
+	display: flex;
+	flex: 1 0 0;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: space-between;
+	min-width: 1px;
+	height: 100%;
+	padding: calc(32 * var(--u));
+	border-radius: calc(8 * var(--u));
+}
+
+.card-number {
+	width: 100%;
+	font-size: calc(32 * var(--u));
+	line-height: 0.9;
+	letter-spacing: -0.04em;
+}
+
+.card-title {
+	width: 100%;
+	margin: 0;
+	font-size: calc(24 * var(--u));
+	line-height: 1.1;
+}
+
+/*
+ * Phones: one column. The wordmark and tagline, then the image at full width, then
+ * the cards, full width minus 24 px gutters. --u scales the type and the cards so a
+ * card keeps the proportions of a desktop card. The first card overlaps the image
+ * by the same share of its height as on desktop.
+ */
+@media (width < 768px) {
+	.landing {
+		--u: min(1px, (100cqi - 48px) / 458.667);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		height: auto;
+		padding: calc(120 * var(--u)) 0;
+	}
+
+	.cubes,
+	.intro,
+	.cards {
+		position: static;
+		transform: none;
+	}
+
+	.intro {
+		order: 1;
+	}
+
+	.cubes {
+		order: 2;
+		width: 100cqi;
+		height: auto;
+		aspect-ratio: 5 / 4;
+	}
+
+	.cards {
+		order: 3;
+		flex-direction: column;
+		width: calc(100cqi - 48px);
+		height: auto;
+		/* (924.4 - 670) / 674.4 of the image height, which is 0.8 x its width */
+		margin-top: calc(-0.30178 * 100cqi);
+	}
+
+	.card {
+		flex: none;
+		width: 100%;
+		height: calc(240 * var(--u));
+	}
+}
