@@ -1,0 +1,84 @@
+---
+/*
+ * Figma glass on any element. The SVG filter, the canvas maps and the SDF come
+ * from src/lib/figma-glass.ts; the layers below follow the library's glass.css.
+ *
+ * Ported from Holybasil/figma-glass-effect by Holybasil (Yvaine):
+ *   https://github.com/Holybasil/figma-glass-effect (main, commit 3a04533)
+ *   src/styles/glass.css and src/components/GlassCardWithSvgInnerShadow/index.tsx
+ * Write-up: https://yvainee.com/blog/implementing-figmas-glass-effect-with-svg-filters
+ * The repository has no license file. Keep this attribution.
+ *
+ * Custom properties read from the element:
+ * --glass-tint  the fill painted over the glass (the library's white wash)
+ * --glass-unit  the length of one px of depth, frost and thickness; defaults to 1px
+ */
+import type { GlassParams } from '../lib/figma-glass';
+
+interface Props extends GlassParams {
+	as?: 'div' | 'li';
+	class?: string;
+	/** Selector of the image behind the glass, copied where backdrop-filter cannot run the filter. */
+	backdrop?: string;
+}
+
+const {
+	as: Tag = 'div',
+	class: className,
+	backdrop,
+	lightAngle,
+	lightIntensity,
+	refraction,
+	depth,
+	frost,
+	dispersion,
+} = Astro.props;
+const params: GlassParams = { lightAngle, lightIntensity, refraction, depth, frost, dispersion };
+---
+
+<Tag class:list={['glass', className]} data-glass={JSON.stringify(params)} data-glass-backdrop={backdrop}>
+	<slot />
+</Tag>
+
+<style>
+	.glass {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+	}
+
+	.glass::before,
+	.glass::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+	}
+
+	.glass::before {
+		z-index: -1;
+		background-color: var(--glass-tint);
+	}
+
+	.glass::after {
+		z-index: -2;
+	}
+
+	.glass[data-glass-mode='backdrop']::after {
+		backdrop-filter: var(--glass-filter);
+	}
+
+	.glass[data-glass-mode='copy']::after {
+		background: var(--glass-backdrop);
+		filter: var(--glass-filter);
+	}
+</style>
+
+<script>
+	import { mountGlass } from '../lib/figma-glass';
+
+	for (const el of document.querySelectorAll<HTMLElement>('[data-glass]')) {
+		mountGlass(el, JSON.parse(el.dataset.glass!));
+	}
+</script>
