@@ -81,6 +81,10 @@ pre code {
 	font-size: inherit;
 }
 
+.highlights span {
+	color: var(--hls-light);
+}
+
 blockquote {
 	margin: 1.5rem 0;
 	padding-left: 1rem;
@@ -138,5 +142,9 @@ td {
 	pre {
 		background: none;
 		border: 1px solid;
+	}
+
+	.highlights span {
+		color: var(--hls-dark);
 	}
 }
