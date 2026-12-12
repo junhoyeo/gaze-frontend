@@ -7,6 +7,8 @@ order: 4
 
 This post records the decisions we made for the Gaze vault on 2026-12-11, with the reason for each. They build on the [vault bug story](/blog/lp-vault-last-one-out/), the [survey of production systems](/blog/production-lp-accounting/), and the [check of Liquity's Stability Pool](/blog/liquity-stability-pool-check/). The code we compared against is the upstream z-fi/pm `PMHookRouter.sol` at commit `ef1bbd9` and Liquity v2 `StabilityPool.sol` at commit `d262669`.
 
+**Update, 2026-12-12:** five details changed during implementation and review. They are listed at the [end of this post](#update-2026-12-12-changes-during-implementation).
+
 ## How the vault maps onto Liquity
 
 Each side of a market (YES or NO) gets its own pool. In the table, `T` is the total deposited on that side.
@@ -104,3 +106,13 @@ $$
 No tokens change. Closed baskets disappear, so the earlier review note N2 no longer applies.
 
 **Why.** A budget payout adds collateral and takes no tokens. In product-sum terms it is a sale with $Q = 0$: `S` grows and `P` stays the same.
+
+## Update (2026-12-12): changes during implementation
+
+The vault is now implemented. An implementer who had not read the Liquity v2 source wrote it from our specification. A separate reviewer then checked it against two models built from that specification, an integer model and an exact-fraction model. The core matched the integer model exactly over 1,474 operations. The review changed five details of the decisions above:
+
+- **Gains (D1).** Gains now count the deposit's own scale and up to 8 later scales, the same range as the deposit itself. With only two later scales, a deposit three scales old could still hold a few shares, so collateral paid to a nearly empty side could end up with no owner.
+- **Floor (D3).** The floor limits sales only. A withdrawal can always take the depositor's own deposit. A side resets when its last deposit leaves, and any shares left over are rounding dust that nobody owns.
+- **Dust (D4).** Once no depositor remains, `FinalizeMarket` also sends each side's leftover collateral to the treasury. Collateral that a depositor has earned but not claimed stays claimable.
+- **Deposits for another account (D5).** A deposit credited to another account is refused if that account holds a deposit or unclaimed collateral on either side. Claims wait for the same cooldown as withdrawals, so such a deposit could otherwise delay a claim.
+- **Budget split (D6).** The budget is split between the two sides by the value of each side's shares (shares times price), measured before the settlement merge. Upstream z-fi/pm does the same. Our earlier port split it by price alone.
