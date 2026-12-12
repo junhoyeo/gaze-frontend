@@ -1,11 +1,13 @@
 ---
-title: "Checking Liquity's Stability Pool before we copy it"
+title: "Checking Liquity's Stability Pool before we adopt its design"
 description: "The product-sum math, what Liquity v2 changed and why, a rounding proof sketch, two fuzz campaigns, and three caveats for a pool that buyers drain on purpose."
 pubDate: 2026-12-11
 order: 3
 ---
 
-Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/blog/production-lp-accounting/) ended with a recommendation to copy this design. Before copying it, we checked its math, its history, and how it behaves under our traffic.
+Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/blog/production-lp-accounting/) ended with a recommendation to adopt this design. Before adopting it, we checked its math, its history, and how it behaves under our traffic.
+
+**License note.** Liquity v2's contracts, including `StabilityPool.sol`, are published by Liquity AG under the Business Source License 1.1 ([LICENSE](https://github.com/liquity/bold/blob/main/contracts/LICENSE)). It allows copying, modification and non-production use. Production use needs Liquity AG's approval until 2027-09-01, when the license changes to GPL-2.0-or-later. The method itself is described in Liquity's 2020 paper, and Liquity v1's contract files carry an MIT license header. We read v2's code only to study and test the design. The Python ports described below were test oracles; they are not part of Gaze. Gaze's vault is written separately, from a specification in our own words, by an implementer who has not read the v2 source (see [the redesign decisions](/blog/vault-redesign-decisions/)).
 
 We read `StabilityPool.sol` in liquity/bold at commit `d262669` ([source](https://github.com/liquity/bold/blob/d262669ef3c4d37bf0544df3bb2624c07b8a5ee0/contracts/src/StabilityPool.sol)). Line numbers below refer to that file unless noted.
 
@@ -127,9 +129,9 @@ We ported the v2 offset, compounded deposit, gain and snapshot logic and compare
 - The most rescales in one run was 150.
 - The most principal dust was 4 base units. The most collateral dust was 126 base units.
 
-### A line-by-line port against an exact model
+### A line-by-line test port against an exact model
 
-A second campaign ported `StabilityPool.sol` line by line, with checked 256-bit arithmetic, and compared it with an exact `fractions.Fraction` model after every event. It covered about 2,400 runs and about 600k events.
+A second campaign ported `StabilityPool.sol` line by line for testing only, with checked 256-bit arithmetic, and compared it with an exact `fractions.Fraction` model after every event. It covered about 2,400 runs and about 600k events.
 
 | Property | Result |
 | --- | --- |
@@ -146,7 +148,7 @@ For comparison, the unit vault in our upstream model reverted at round 89 with `
 
 Both campaigns ran on Python ports, not on the EVM. Equivalence with the deployed bytecode is not verified, and neither campaign searched for adversarial inputs.
 
-## Three caveats for our port
+## Three caveats for our implementation
 
 ### 1. P > 0 is checked before the rescale
 
@@ -170,7 +172,7 @@ The gain multiplies `initialDeposit * normalizedGains` (L467). If every sale pay
 
 At high prices the multiplication does overflow. We reproduced it with a deposit of 1e27, a pool of 1e27, and sales of half the pool at $E = 2 \cdot 10^{14} \cdot Q$. After the second sale, the gain calculation reverted. Withdrawals and top-ups for that depositor call it first, so the deposit was locked for good. A price of 1e14 is unrealistic for Liquity, so this is not a Liquity bug. For us, it means keeping prices at or below 1 in shared units or using a 512-bit mulDiv.
 
-## What we carry into the port
+## What we carry into our implementation
 
 The model holds up under our usage. Decision D1 in the [redesign decisions](/blog/vault-redesign-decisions/) adopts it with one change from v2: it checks that $P > 0$ after the rescale loop, which fixes caveat 1. Caveats 2 and 3 remain limits to respect: gains past the span become stranded dust, and the gain multiplication needs prices at or below 1 in shared units or a 512-bit mulDiv.
 
@@ -180,4 +182,4 @@ The model holds up under our usage. Decision D1 in the [redesign decisions](/blo
 - The private proof-of-concept repository for GHSA-m9f3.
 - Equivalence of our Python ports with the deployed bytecode.
 - A formal proof that v2 never over-claims.
-- Which 256-bit integer type the Gno port will use for $P$, $S$ and their products.
+- Which 256-bit integer type the Gno implementation will use for $P$, $S$ and their products.

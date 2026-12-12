@@ -37,7 +37,7 @@ The FPMM fee ledger has a known bug that can block exits. Floor rounding on mint
 
 A minimal sequence in our model shows it: `mint A 8; fee 10; mint A 3; mint B 11; mint A 19` leaves `pending(B) = -1`. In a fuzz of the model with 4 LPs, 40 operations and 1e18-scale amounts, 21% of runs left some LP unable to exit. That percentage comes from an integer model, not from on-chain runs. The bug was reported to Omen as [#1593](https://github.com/protofire/omen-exchange/issues/1593) in 2021 and is still open.
 
-Polkamarkets and Myriad re-implement the same ledger in `PredictionMarketV3_4` and clamp the claim: `if (claimed > rawAmount) return 0` ([L1214-L1223](https://github.com/Polkamarkets/polkamarkets-js/blob/6148a8a6ac7b7d8e91b8ab1bf1430f27732ecea8/contracts/PredictionMarketV3_4.sol#L1214-L1223)). If we ever copy this ledger, we will copy the clamp with it.
+Polkamarkets and Myriad re-implement the same ledger in `PredictionMarketV3_4` and clamp the claim: `if (claimed > rawAmount) return 0` ([L1214-L1223](https://github.com/Polkamarkets/polkamarkets-js/blob/6148a8a6ac7b7d8e91b8ab1bf1430f27732ecea8/contracts/PredictionMarketV3_4.sol#L1214-L1223)). If we ever adopt this ledger, we will adopt the clamp with it.
 
 ## Azuro, Zeitgeist and Overtime: no units to inflate
 
@@ -132,7 +132,7 @@ We recommended the Liquity product-sum model for each side of our vault:
 - Deposits credit only the caller.
 - Basket closing goes away.
 
-The [next post](/blog/liquity-stability-pool-check/) checks that model before we copy it.
+The [next post](/blog/liquity-stability-pool-check/) checks that model before we adopt it.
 
 ## Not verified
 

@@ -1,6 +1,6 @@
 ---
 title: "Gaze vault redesign: decisions"
-description: "Six decisions for the vault rewrite: Liquity v2 product-sum accounting on each side, merge-only rebalancing, a floor of one base unit, unchanged dust handling, third-party deposits that cannot reset cooldowns, and budget payouts that only update gains."
+description: "Six decisions for the vault rewrite: product-sum accounting on each side, merge-only rebalancing, a floor of one base unit, unchanged dust handling, third-party deposits that cannot reset cooldowns, and budget payouts that only update gains."
 pubDate: 2026-12-11
 order: 4
 ---
@@ -33,16 +33,20 @@ The upstream rebalance, `PMHookRouter._rebalanceBootstrapVault` (L2358-2492), ha
 - It merges `min(yesShares, noShares)` pairs into collateral (L2407-2413). Both sides lose the merged tokens, and the collateral goes out as fees through `_distributeFeesSplit` (L408-430). In Liquity terms that is one offset on each side, with gains paid in collateral. It maps exactly.
 - It then spends the rebalance budget, which is protocol money and not depositor tokens, to buy the scarce side. It adds the bought tokens to that side's inventory without minting vault shares (L2464-2481), which raises tokens per unit for every holder of that side. In Liquity terms that is a donation of tokens to the pool, and `P` would go up: `P *= (T + added)/T`. Liquity has no operation that raises `P`.
 
-## D1. Each side uses Liquity v2 product-sum accounting
+## D1. Each side uses product-sum accounting
 
-Each side tracks `P`, `S` per scale, and the scale, as Liquity v2 does. Pro-rata units go away.
+Each side tracks a running product `P`, a gain sum `S` per scale, and the scale. This is the product-sum method from Liquity's 2020 paper, "Scalable Reward Distribution with Compounding Stakes", which Liquity v1 and v2 both use. Pro-rata units go away.
 
-- `P_PRECISION` is 1e36 and `SCALE_FACTOR` is 1e9. The rescale runs `while newP < 1e27` on the untruncated numerator.
-- The check that `P > 0` runs after the rescale loop. v2 checks it before the loop, which our fuzz showed can revert at a small floor.
-- `SCALE_SPAN` is 2. The compounded deposit is `d*P/P_t/1e9^k` for `k <= 8`, and 0 beyond that.
+- `P` is kept with 36 decimal places (1e36). When a sale would push it below 1e27, the vault multiplies it by 1e9 and moves to the next scale, as many times as needed, computing from the untruncated product.
+- The check that `P > 0` runs after the rescaling. Liquity v2 checks it before, which our fuzz showed can revert at a small floor.
+- Gains count the deposit's own scale and at most two later scales. A deposit is worth `d*P/P_t/1e9^k` after `k` scale changes, and 0 after more than 8.
 - Every operation rounds down, toward the pool. There is no error carry: v1's carry over-claimed, and Liquity removed it.
 - Every touch re-bases the deposit. The vault settles gains to pending, overwrites the deposit with its compounded value, and takes fresh snapshots.
 - `min(gain, held)` stays only as a backstop. Tests assert that it never binds.
+
+These parameters match the choices in Liquity v2. They are design parameters, and we chose them for our own bounds: shares are backed one to one by int64 coin amounts, so a side holds fewer than $2^{63}$ tokens.
+
+**How we implement it.** Liquity v2's code is under the Business Source License 1.1, so Gaze does not port it. We wrote a specification of the method and of D1 to D6 in our own words. A separate implementer, who has not read the v2 source or our test ports of it, writes the Gno code from that specification, the 2020 paper and Liquity v1's MIT-licensed contracts. The process and who saw which source are recorded with the code. We will get a legal review before any production deployment.
 
 **Why.** Product-sum accounting removes the unit inflation, the index that rounds a sale to 0, the last-holder remainder, and the basket closing that hit healthy baskets. In about 2,700 fuzz runs it stayed solvent, with 0 over-claims and payouts identical across exit orders. The one exception in the fuzz was the LP that Liquity's floor kept from exiting; D3 handles the floor differently.
 
