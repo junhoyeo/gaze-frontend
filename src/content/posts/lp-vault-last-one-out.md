@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 1
 ---
 
-> **Update (2026-12-14).** This post is a dated account of the pro-rata vault as of 2026-12-11, and the text below is kept as written. The vault no longer counts units: each side uses product-sum accounting, as the [redesign decisions](/blog/vault-redesign-decisions/) describe. Pull request #14 now proposes offers at the pool's 30-minute high and incentives paid by share-time. [The proposed vault](/blog/vault-offers-and-share-time/) describes the current design. The only change below is in the records at the end, which no longer link to a private repository.
+> **Update (2026-12-14).** This post is a dated account of the pro-rata vault as of 2026-12-11, and the text below is kept as written. The vault no longer counts units: each side uses product-sum accounting, as the [redesign decisions](/blog/vault-redesign-decisions/) describe. Since 2026-12-14, the vault also sells at the pool's 30-minute high and pays incentives by share-time. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes the current design. The only change below is in the records at the end, which no longer link to a private repository.
 
 Gaze lets liquidity providers (LPs) deposit outcome tokens into a vault. A buyer can fill an order from the vault: the buyer takes YES or NO tokens and pays collateral, and that collateral belongs to the LPs of that side. Our vault started as a Gno port of the vault in the upstream z-fi/pm `PMHookRouter`.
 
@@ -110,9 +110,6 @@ That result sent us in two directions. First, we read how [production prediction
 
 ## Records
 
-The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gauge` repository:
+The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gauge` repository.
 
-- a comment on PR #1
-- a comment on PR #2
-
-**Update (2026-12-14).** The repository is private, so the links to these comments were removed.
+**Update (2026-12-14).** That repository is private, so the links to the two comments were removed.
