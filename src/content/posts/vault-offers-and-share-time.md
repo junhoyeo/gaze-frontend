@@ -1,25 +1,25 @@
 ---
-title: "The proposed vault: offers at the 30-minute high, incentives by share-time"
-description: "Pull request #14 proposes a vault whose sides sell at the pool's highest price of the last 1,800 seconds, only while the pool's thinnest reserve covers the whole offer, and whose incentive budget pays for shares supplied over time. The rules, worked integer examples, local node measurements and the limits."
+title: "Vault offers and share-time incentives"
+description: "Since 2026-12-14, Gaze's vault sells each side at the pool's highest price of the last 1,800 seconds, only while the pool's thinnest reserve covers the whole offer, and pays its incentive budget for shares supplied over time. The rules, worked integer examples, local node measurements and the limits."
 pubDate: 2026-12-14
 order: 1
 ---
 
-Gaze's vault holds outcome shares that liquidity providers deposit, and sells them to buyers. Our last vault post, [Claiming early changed LP payouts](/blog/claiming-early-changed-lp-payouts/) on 2026-12-13, ended with claims that no longer move value between providers. Pull request #14 proposes the next version of the vault. It changes three things:
+Gaze's vault holds outcome shares that liquidity providers deposit, and sells them to buyers. Our last vault post, [Claiming early changed LP payouts](/blog/claiming-early-changed-lp-payouts/) on 2026-12-13, ended with claims that no longer move value between providers. On 2026-12-14, the vault in Gaze's development code changed in three ways:
 
 1. **Offers.** A side sells at the highest price the pool showed in the last 1,800 seconds, plus half the spread. It sells only while the pool's thinnest reserve over that time covers everything the side offers.
 2. **Incentives.** The incentive budget is paid by share-time: the shares a provider supplied, multiplied by the seconds it supplied them.
 3. **Finalization.** A resolved market can be finalized while providers still hold deposits. Their shares and rewards stay theirs.
 
-This post describes the proposal as of commit `0568a0e`. The proposal is not merged and not deployed. Its constants are for evaluation and are not approved for production. Each measurement below names its source: an independent Python model of the specification, Gno tests with a simulated clock, or real transactions on a local development node.
+This post describes that code. It is not deployed to production, and its constants are evaluation values that are not approved for a deployment. Each measurement below names its source: an independent Python model of the specification, Gno tests with a simulated clock, or paid transactions on a local development chain. None of them ran against a real clock for long enough to cover the 30-minute window or the six-hour cooldown.
 
 ## What stays and what changes
 
 The accounting core from [the redesign decisions](/blog/vault-redesign-decisions/) stays. It is the product-sum method of the 2020 paper "Scalable Reward Distribution with Compounding Stakes" ([source](https://github.com/liquity/dev/blob/3e64ee1b52c50d51587c64c1cf75e0ba82934979/papers/Scalable_Reward_Distribution_with_Compounding_Stakes.tex)), which [our check of Liquity's Stability Pool](/blog/liquity-stability-pool-check/) explains. Each side, YES or NO, holds only its own token, $D$ shares in all, and a sale takes $Q$ of them. The side keeps a running product $P$ of the factors $(D - Q)/D$ that sales apply, and a running sum $S$ of the collateral they pay per unit of initial stake, so a sale updates two numbers instead of every deposit. Deposits are recorded in units of $10^{-36}$ share, and $U$ counts the inventory that no deposit owns, such as the fraction of a share that a full withdrawal leaves behind. A claim pays collateral already earned and changes nothing else. A sale never takes a side's last share.
 
-The table compares each published decision with the proposal.
+The table compares each published decision with the current code.
 
-| Topic | Published decision | Pull request #14 |
+| Topic | Published decision | Since 2026-12-14 |
 | --- | --- | --- |
 | D1, accounting | Product-sum on each side (2026-12-11). Gains read 8 later scales (2026-12-12). Claims do not settle, and deposits use 10^-36 share units (2026-12-13) | Unchanged. The same snapshots also measure share-time |
 | D2, rebalancing | Merge `min(YES, NO)` pairs and split the collateral by the time-weighted average price (TWAP) (2026-12-11) | Removed. Nothing merges vault pairs, also not at settlement, and the budget never pays for a sale |
@@ -29,7 +29,7 @@ The table compares each published decision with the proposal.
 | D6, budget | A gain-only update of $S$ at settlement (2026-12-11), split by share value (2026-12-12), then by owned inventory (2026-12-13) | Allocated once, at the close, by share-time over the market's life. The budget never enters $S$ |
 | Vault price | No numbered decision. D2 used the TWAP | The highest price of the last 1,800 seconds plus half the spread, capped at par, with sustained 1:1 depth. The TWAP is informational |
 
-Between the 2026-12-13 update and pull request #14, the vault price rule also changed in intermediate pull requests that this blog did not cover. This post describes only the rule in #14.
+Between the 2026-12-13 update and this change, the price rule also went through intermediate versions that this blog did not cover. This post describes only the current rule.
 
 ## How a side sells
 
@@ -111,7 +111,7 @@ Gno realm tests check these rules with a simulated clock that advances five seco
 - **The par cap.** With YES lifted to about 9,800, the high plus half the spread exceeds 10,000, so the vault sells at exactly 10,000: 12,345 units of collateral buy 12,345 shares.
 - **The warm-up.** One block before the pool has 1,800 seconds of two-sided history, the vault offers nothing. At 1,800 seconds it sells.
 
-The local node run met the warm-up rule with real transactions. Its pool was younger than 1,800 seconds, so `QuoteBuy` reported 448,798 shares with none from the vault, and the `Buy` delivered exactly 448,798 shares from the AMM. The vault's 100,000 YES stayed in place.
+The local node run met the warm-up rule with paid transactions. Its pool was younger than 1,800 seconds, so `QuoteBuy` reported 448,798 shares with none from the vault, and the `Buy` delivered exactly 448,798 shares from the AMM. The vault's 100,000 YES stayed in place.
 
 ## How the incentive budget is paid
 
@@ -162,7 +162,7 @@ once per side, also after a full withdrawal. `ClaimProceeds` collects it togethe
 
 ### A worked allocation from a local node
 
-The node check sends real paid transactions to a fresh local `gnodev` chain, built from Gno commit `a9d308e`, and reads the realms back. In its step 10:
+The node check sends paid transactions to a fresh local `gnodev` chain, built from gnolang/gno at commit `a9d308e`, and reads the realms back. In its step 10:
 
 1. A market is bootstrapped with a 200,000 ugnot pool seed at even odds. Nothing trades in the pool, so $p = 5{,}000$.
 2. 60,000 YES shares are deposited for an address that no key signs for, so that provider never acts. 40,000 NO shares are deposited for the signer.
@@ -237,7 +237,7 @@ Withdrawals and claims keep working after the close, after resolution and after 
 
 ## Finalization with inactive providers
 
-Finalization used to wait until no depositor remained. In #14, `FinalizeMarket` is a state transition that no position can block. On a resolved market it:
+Finalization used to wait until no depositor remained. Now `FinalizeMarket` is a state transition that no position can block. On a resolved market it:
 
 1. freezes the budget, if nothing has frozen it yet;
 2. redeems for the treasury at most $\lfloor U / 10^{36} \rfloor$ winning shares, the whole shares that no deposit owns, and lowers $D$ and $U$ by the same amount, so the owned inventory does not change. Losing shares are not redeemed;
@@ -246,7 +246,7 @@ Finalization used to wait until no depositor remained. In #14, `FinalizeMarket` 
 
 Deposits, pending collateral and uncollected rewards stay claimable. A repeat call sends only value that has become free since, such as the dust a final withdrawal leaves, and otherwise returns 0.
 
-The node run checked three cases with real transactions:
+The node run checked three cases with paid transactions on the local chain:
 
 - **Step 10**, above: the market was finalized with both deposits in place and one owner who can never sign. The treasury received 0, and both positions kept their shares and rewards.
 - **Step 11:** a market resolved NO and was finalized before anyone settled the budget. Finalization froze the budget itself. The provider kept its 50,000-share deposit and its whole 30,000 reward, and a later settlement allocated nothing.
@@ -270,15 +270,15 @@ Each pot leaves a remainder of 1. The YES remainder reached the treasury only af
 | --- | --- | --- |
 | Independent model | Python integer and exact-fraction models, written from the specification alone | Lifetime payouts with and without extra claims: 200 two-sided histories, 224,005 operations, 6,649 inserted claims, and no difference for any provider or the treasury |
 | Gno tests | The Gno code under `gno test`, with a simulated clock | Exact amounts for offers, depth, budget splits, exits and finalization; the window against an exact history over 4,840 reads; one side against the integer model, operation by operation |
-| Local node | Real paid transactions on a fresh `gnodev` chain, with measured chain times | 192 checks in one recorded run, including the 62,307 and 27,693 rewards and finalization with an inactive owner |
+| Local node | Paid transactions on a fresh local `gnodev` chain, with its measured block times | 192 checks in one recorded run, including the 62,307 and 27,693 rewards and finalization with an inactive owner |
 
-The model's replay compares, after every operation, what each provider and the treasury would receive if everyone exited then. Its 200 histories reached 200 settlements: both sides qualified in 140, one side in 40 and neither in 20. At those settlements, 1,001 rewards went to providers who had already withdrawn their whole deposit on that side. We ran the replay at commit `0568a0e`.
+The model's replay compares, after every operation, what each provider and the treasury would receive if everyone exited then. Its 200 histories reached 200 settlements: both sides qualified in 140, one side in 40 and neither in 20. At those settlements, 1,001 rewards went to providers who had already withdrawn their whole deposit on that side. We ran the replay on the merged code.
 
 Each source has gaps:
 
 - The model checks the arithmetic of the specification. It says nothing about the Gno code, except through the generated comparison test.
 - The Gno tests set the clock. They cover the 30-minute warm-up, vault fills and cooldowns, but not real block timing, and most of them skip cooldowns by back-dating deposits instead of waiting.
-- The node run uses real chain seconds, but only a few of them. The vault sold nothing in that run. It did not wait out the six-hour cooldown, so withdrawals and claims after a cooldown are covered only by the Gno tests. It ran once, on a local development chain, not on a public network.
+- The node run uses the block times of a local development chain, a few seconds apart. The vault sold nothing in that run. It did not wait out the six-hour cooldown, so withdrawals and claims after a cooldown are covered only by the Gno tests. It ran once, on a local development chain, not on a public network.
 
 ## Trade-offs and limits
 
@@ -297,16 +297,4 @@ Each source has gaps:
 - Whether 1,800 seconds, 150-second intervals and 1:1 depth suit real markets. They are evaluation constants.
 - How often the vault would fill at its high in real markets, and what providers would earn.
 - A formal proof of the arithmetic bounds. The tests and the model are not a proof.
-- Withdrawals and claims after the six-hour cooldown on a real chain.
-
-## Records
-
-Commits in pull request #14, up to `0568a0e`:
-
-- `efdb119`, `cbf52c5`: the specification of sustained depth, share-time incentives and independent finalization
-- `c4ddb25`, `9d085d6`: the pool's window and its comparison with an exact history
-- `43ac555`, `552239f`: share-time per deposit, the budget allocation and finalization
-- `520b911`, `ddfcbab`, `f23e555`: the offer, the depth rule and the router tests
-- `5d02807`: share-time in the independent model and the claim-timing replay
-- `d143066`, `48a416f`, `c21e743`: the node checks
-- `82a2fdf`, `d6dba56`: reward previews from the close
+- Any run against a real clock that covers the 30-minute warm-up, vault fills, and withdrawals and claims after the six-hour cooldown.
