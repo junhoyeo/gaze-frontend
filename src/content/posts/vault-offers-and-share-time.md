@@ -278,11 +278,26 @@ Each source has gaps:
 
 - The model checks the arithmetic of the specification. It says nothing about the Gno code, except through the generated comparison test.
 - The Gno tests set the clock. They cover the 30-minute warm-up, vault fills and cooldowns, but not real block timing, and most of them skip cooldowns by back-dating deposits instead of waiting.
-- The node run uses the block times of a local development chain, a few seconds apart. The vault sold nothing in that run. It did not wait out the six-hour cooldown, so withdrawals and claims after a cooldown are covered only by the Gno tests. It ran once, on a local development chain, not on a public network.
+- In that first local node run the vault sold nothing. The pool was too young. We ran a separate timed experiment to cover a fill.
+
+### A fill after the real 30-minute wait
+
+On a second local `gnodev` chain, we let blocks arrive in real time. The market opened and the provider deposited 100,000 YES in the same second. The budget was 90,000 ugnot. There was no vault offer at the start. An early order spent 50,000 ugnot at the AMM for 97,278 YES, leaving the vault inventory untouched.
+
+| Seconds after the deposit | What the local node recorded |
+| ---: | --- |
+| 1 | No vault offer. The AMM had 952,722 YES and 1,050,000 NO. |
+| 1,804 | 99,999 YES offered at 5,302 bps. A quote for 26,510 ugnot returned 50,000 shares, all from the vault. |
+| 1,806 | The purchase filled for that amount. The resolver closed the market early. |
+| 1,808 | The market was finalized with the provider’s 50,000 remaining YES still recorded. |
+
+The purchase cost exactly `50,000 × 5,302 / 10,000 = 26,510` ugnot. The provider had supplied all the eligible share-time, so its preview showed the whole 90,000 ugnot budget as well. The resulting **116,510 ugnot** was a claimable balance subject to the cooldown, not a payment at finalization. Both the claim and the withdrawal were refused while the cooldown was still running. Neither attempt changed the position.
+
+Setup passed 37 checks. The fill, close and finalization phase passed 51. The observation at second 1,804 is when the test read the offer, not a change to the 1,800-second rule.
 
 ## Trade-offs and limits
 
-- **A conservative offer, not a fair one.** The high protects providers. It is not an external fair value. A brief high keeps the vault's price up for 1,801 to 1,950 seconds after it ends, and fewer buyers use the vault in that time. The window cannot detect a price that was wrong for its whole length, and no quote promises anything about prices outside this pool.
+- **A conservative offer, not a fair one.** The high favors providers relative to other prices in the same pool. It cannot guarantee a fair price in another market. A brief high keeps the vault's price up for 1,801 to 1,950 seconds after it ends, and fewer buyers use the vault in that time. The window cannot detect a price that was wrong for its whole length, and no quote promises anything about prices outside this pool.
 - **The warm-up.** A pool needs 1,800 seconds of two-sided liquidity before the vault sells, and again after a reserve reaches zero. A market without a continuous price history may never sell from the vault.
 - **All-or-nothing depth.** A side larger than the pool's thinnest reserve plus one share sells nothing until the pool deepens or providers withdraw. One low observation keeps the offer away for up to 1,950 seconds after it ends. The rule limits each offer, not the total turnover when providers refill a side.
 - **Share-time counts shares.** A share-second counts the same at any price. Between the sides, the split uses the lifetime average inventory times the lifetime average price. That differs from the average value supplied when a side's inventory and its price move together.
@@ -297,4 +312,4 @@ Each source has gaps:
 - Whether 1,800 seconds, 150-second intervals and 1:1 depth suit real markets. They are evaluation constants.
 - How often the vault would fill at its high in real markets, and what providers would earn.
 - A formal proof of the arithmetic bounds. The tests and the model are not a proof.
-- Any run against a real clock that covers the 30-minute warm-up, vault fills, and withdrawals and claims after the six-hour cooldown.
+- Withdrawing and claiming after the full six-hour cooldown on a real clock. The timed results above cover the fill and the refusals before that deadline.
