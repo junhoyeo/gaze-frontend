@@ -5,6 +5,8 @@ pubDate: 2026-12-11
 order: 3
 ---
 
+> **Update (2026-12-14).** This check is dated 2026-12-11, and the text below is kept as written. How its three caveats were handled in the vault that followed is noted under [What we carry into our implementation](#what-we-carry-into-our-implementation). Pull request #14 also reuses the product-sum snapshots to measure share-time for incentives; [The proposed vault](/blog/vault-offers-and-share-time/) describes it.
+
 Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/blog/production-lp-accounting/) ended with a recommendation to adopt this design. Before adopting it, we checked its math, its history, and how it behaves under our traffic.
 
 **License note.** Liquity v2's contracts, including `StabilityPool.sol`, are published by Liquity AG under the Business Source License 1.1 ([LICENSE](https://github.com/liquity/bold/blob/main/contracts/LICENSE)). It allows copying, modification and non-production use. Production use needs Liquity AG's approval until 2027-09-01, when the license changes to GPL-2.0-or-later. The method itself is described in Liquity's 2020 paper, and Liquity v1's contract files carry an MIT license header. We read v2's code only to study and test the design. The Python ports described below were test oracles; they are not part of Gaze. Gaze's vault is written separately, from a specification in our own words, by an implementer who has not read the v2 source (see [the redesign decisions](/blog/vault-redesign-decisions/)).
@@ -176,6 +178,14 @@ At high prices the multiplication does overflow. We reproduced it with a deposit
 
 The model holds up under our usage. Decision D1 in the [redesign decisions](/blog/vault-redesign-decisions/) adopts it with one change from v2: it checks that $P > 0$ after the rescale loop, which fixes caveat 1. Caveats 2 and 3 remain limits to respect: gains past the span become stranded dust, and the gain multiplication needs prices at or below 1 in shared units or a 512-bit mulDiv.
 
+**Update (2026-12-14).** All three caveats are handled in the vault that followed:
+
+- **Caveat 1.** The vault checks $P > 0$ after the rescale loop, as D1 decided.
+- **Caveat 2.** Since 2026-12-12, gains read the snapshot scale and up to 8 later scales, the same range in which a deposit can still hold shares, so a deposit that still holds shares earns its part of later sales.
+- **Caveat 3.** Products that can exceed 256 bits use a 512-bit `MulDiv`. In pull request #14 the vault's offer is also capped at par, so a sale pays at most one unit of collateral per share.
+
+Pull request #14 adds a second use of the snapshots: next to $S$, each side keeps a time index of $P$ times the seconds it held, which measures each deposit's share-time for incentives. [The proposed vault](/blog/vault-offers-and-share-time/) describes it.
+
 ## Not verified
 
 - The technical root cause of the February 2025 Liquity v2 Stability Pool issue.
@@ -183,3 +193,5 @@ The model holds up under our usage. Decision D1 in the [redesign decisions](/blo
 - Equivalence of our Python ports with the deployed bytecode.
 - A formal proof that v2 never over-claims.
 - Which 256-bit integer type the Gno implementation will use for $P$, $S$ and their products.
+
+**Update (2026-12-14).** The last item is settled: the vault uses `gno.land/p/onbloc/uint256/v0` and the 512-bit `MulDiv` described in [Porting FullMath mulDiv to Gno](/blog/porting-fullmath-muldiv/).
