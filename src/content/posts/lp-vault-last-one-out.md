@@ -5,6 +5,8 @@ pubDate: 2026-12-11
 order: 1
 ---
 
+> **Update (2026-12-14).** This post is a dated account of the pro-rata vault as of 2026-12-11, and the text below is kept as written. The vault no longer counts units: each side uses product-sum accounting, as the [redesign decisions](/blog/vault-redesign-decisions/) describe. Pull request #14 now proposes offers at the pool's 30-minute high and incentives paid by share-time. [The proposed vault](/blog/vault-offers-and-share-time/) describes the current design. The only change below is in the records at the end, which no longer link to a private repository.
+
 Gaze lets liquidity providers (LPs) deposit outcome tokens into a vault. A buyer can fill an order from the vault: the buyer takes YES or NO tokens and pays collateral, and that collateral belongs to the LPs of that side. Our vault started as a Gno port of the vault in the upstream z-fi/pm `PMHookRouter`.
 
 A review of the vault found that two identical LPs could get completely different payouts. The only difference was the order in which they withdrew. This post explains how that happened, why our first fix did not hold, and why we stopped patching the old design.
@@ -110,5 +112,7 @@ That result sent us in two directions. First, we read how [production prediction
 
 The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gauge` repository:
 
-- [PR #1 comment](https://github.com/junhoyeo/gauge/pull/1#issuecomment-7621817373)
-- [PR #2 comment](https://github.com/junhoyeo/gauge/pull/2#issuecomment-7618133436)
+- a comment on PR #1
+- a comment on PR #2
+
+**Update (2026-12-14).** The repository is private, so the links to these comments were removed.
