@@ -5,6 +5,8 @@ pubDate: 2026-12-11
 order: 5
 ---
 
+> **Update (2026-12-14).** We clarified which contracts this analysis covers and how the adapter reports payouts. We explain how to check whether a market uses this contract rather than relying on a version label. Public sources replace the private links. The new section on block selection describes Gaze’s development code, not a production deployment.
+
 A Gaze market can settle from a proof of a result recorded by ConditionalTokens on Polygon. That raises a basic question: which contract and which storage slots hold the result? We checked on 2026-12-11. The result lives in the ConditionalTokens contract, not in the UMA adapter.
 
 ## The UMA adapter does not store the result
@@ -45,7 +47,7 @@ Our fix proves the numerator and the denominator at the same block and refuses a
 
 ## Update (2026-12-14): a lower bound is enough here
 
-Gaze now requires one exact block for a mutable storage value. A payout market instead names the earliest acceptable block. Before resolution the denominator is zero and neither side can settle. After resolution a proof of the same condition at any later finalized block gives the same fraction. We tested this with a recorded Polygon proof at block 98,850,642 and a minimum 1,000 blocks earlier.
+Gaze now requires one exact block for a mutable storage value. A payout market instead names the earliest acceptable block. Before resolution the denominator is zero and neither side can settle. After resolution a proof of the same condition at any later finalized block gives the same fraction. In a Gno test we replayed a Polygon proof from block 98,850,642 and a minimum 1,000 blocks earlier.
 
 That conclusion depends on the selected contract. The resolver verifies the two storage slots at the address supplied by the market creator. It does not prove that the code at that address implements the write-once rule. For the different choice we made for changing values, see [Which block decides the market?](/blog/which-block-decides-the-market/)
 

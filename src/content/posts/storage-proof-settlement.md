@@ -5,9 +5,9 @@ pubDate: 2026-12-12
 order: 4
 ---
 
-The Solidity resolver that Gaze ports reads foreign state with `staticcall`, which a Gno realm cannot do. Our first port replaced the read with a signed report and a dispute window. That puts the risk on the relayers, and every market pays for its own report.
+> **Update (2026-12-14).** We revised the sections on trust, cached slots, payouts and expiry to describe the current development code. It is not deployed to production. Storage markets now fix one block at creation. The updated live run is below; the December 11 measurements remain for comparison. See [Which block decides the market?](/blog/which-block-decides-the-market/)
 
-> **Update (2026-12-14).** Storage markets now fix one block at creation. Both proof and cache settlement use that height. Only a write-once payout can use a later block. Signed reports have a separate cutoff. See [Which block decides the market?](/blog/which-block-decides-the-market/)
+The Solidity resolver that Gaze ports reads foreign state with `staticcall`, which a Gno realm cannot do. Our first port replaced the read with a signed report and a dispute window. That puts the risk on the relayers, and every market pays for its own report.
 
 The state oracle takes the report out of settlement. A foreign chain commits to all of its state with one 32-byte root per block. A relayer submits that root once. Then any caller can prove a single storage value with a Merkle Patricia Trie (MPT) proof, and the realm checks the proof itself. The verifier establishes the value under the attested root. The relayers still choose which root to attest, and the market terms still determine which fact to read.
 
@@ -73,9 +73,11 @@ Three more commits made that check strict. `12fd867` fails the run on a failed t
 
 ### 4. Proof markets must not expire to NO
 
-The original `ResolveExpiredFalse` allowed settlement as NO at the close if no report existed. For report markets the current version waits for a grace period of at least an hour. It never applies to a proof market. A proof-bound market never takes reports. So after its close, any caller could settle a storage, average or payout market NO before the source chain reported. A fixed-term Polymarket mirror whose source resolved YES was settled NO this way.
+The original `ResolveExpiredFalse` allowed settlement as NO at the close if no report existed. Proof markets never take reports. That meant an expiry transaction could settle such a market as NO before the source chain reported. In a test, a fixed-term mirror of a market whose source resolved YES settled NO this way.
 
 Commit `3fe6761` makes `ResolveExpiredFalse` refuse any market with a proof binding. The close time now only ends trading, and the market waits for a proof. A test settles all three kinds from valid proofs after their close.
+
+For signed reports the current resolver waits until the close plus a grace period. The grace lasts as long as the dispute window, with a minimum of one hour. At that cutoff the resolver refuses a first report and allows expiry as NO if no report exists. A proof market never uses this deadline.
 
 Waiting has a cost. A market with a binding that settlement always rejects would now stay pending for good. Commit `390cc7b` refuses such bindings when the market opens: a zero chain, a malformed contract or slot, the same slot twice in two spellings, and decimals outside 0 to 36. A cancellation and refund path for markets whose source never reports is open design work.
 
@@ -151,7 +153,7 @@ We ran the changed resolver with public Ethereum and Polygon proofs and three tr
 
 The comparison with 1,400 USDC settled YES. The opposite comparison settled NO from the same average record. The node had three resolved markets, including the storage market, and one recorded average. The three transactions used 248,781,844, 527,207,446 and 55,224,325 gas respectively, in the same order as the node rows above. These are totals for those transactions on a local node, not a comparison of verifier costs in isolation.
 
-The pair’s elapsed time exceeded the header interval by 1,176 seconds. An old observation was already in the first block. Waiting longer between requests gave the pair a chance to update. It did not set the averaging window or make the observed blocks final.
+The pair’s elapsed time exceeded the header interval by 1,176 seconds. The first observation was 1,212 seconds old at its block, and the second was 36 seconds old. The difference in those ages adds 1,176 seconds to the 600-second header interval. Waiting longer between requests gave the pair a chance to update. It did not set the averaging window or make the observed blocks final.
 
 ## Not verified
 

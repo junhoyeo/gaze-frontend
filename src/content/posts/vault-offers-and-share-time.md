@@ -1,6 +1,6 @@
 ---
 title: "Vault offers and share-time incentives"
-description: "Since 2026-12-14, Gaze's vault sells each side at the pool's highest price of the last 1,800 seconds, only while the pool's thinnest reserve covers the whole offer, and pays its incentive budget for shares supplied over time. The rules, worked integer examples, local node measurements and the limits."
+description: "How Gaze prices a vault offer, divides an incentive budget by share-time and preserves unpaid claims. Worked examples and a local node sale after a 30-minute wait."
 pubDate: 2026-12-14
 order: 1
 ---
@@ -11,7 +11,7 @@ Gaze's vault holds outcome shares that liquidity providers deposit, and sells th
 2. **Incentives.** The incentive budget is paid by share-time: the shares a provider supplied, multiplied by the seconds it supplied them.
 3. **Finalization.** A resolved market can be finalized while providers still hold deposits. Their shares and rewards stay theirs.
 
-This post describes that code. It is not deployed to production, and its constants are evaluation values that are not approved for a deployment. Each measurement below names its source: an independent Python model of the specification, Gno tests with a simulated clock, or paid transactions on a local development chain. None of them ran against a real clock for long enough to cover the 30-minute window or the six-hour cooldown.
+This is development code. It has not been deployed to production. We used an independent Python model, Gno tests with a simulated clock and transactions on local development chains. One node ran long enough for the vault to sell after the 30-minute wait. At the time of writing, we had not verified payment after the full six-hour cooldown on a real clock.
 
 ## What stays and what changes
 
@@ -22,7 +22,7 @@ The table compares each published decision with the current code.
 | Topic | Published decision | Since 2026-12-14 |
 | --- | --- | --- |
 | D1, accounting | Product-sum on each side (2026-12-11). Gains read 8 later scales (2026-12-12). Claims do not settle, and deposits use 10^-36 share units (2026-12-13) | Unchanged. The same snapshots also measure share-time |
-| D2, rebalancing | Merge `min(YES, NO)` pairs and split the collateral by the time-weighted average price (TWAP) (2026-12-11) | Removed. Nothing merges vault pairs, also not at settlement, and the budget never pays for a sale |
+| D2, rebalancing | Merge `min(YES, NO)` pairs and split the collateral by the time-weighted average price (TWAP) (2026-12-11) | Removed. Nothing merges vault pairs, even at settlement, and the budget never pays for a sale |
 | D3, floor | A side with deposits keeps one share from sales (2026-12-11; sales only since 2026-12-12) | Unchanged. The depth rule below is a separate condition |
 | D4, dust | Leftovers go to the treasury once no depositor remains (2026-12-11, 2026-12-12) | Finalization does not wait for providers. It releases only value that no one owns |
 | D5, deposits for another account | Refused while the receiver holds a deposit or unclaimed collateral (2026-12-12) | Also refused while the receiver holds share-time that can still earn a reward. The cooldown is fixed when a deposit lands |
@@ -54,7 +54,7 @@ A state that the pool last held at second $\tau$ leaves the window at the first 
 
 The window is ready only after the pool has held reserves on both sides for 1,800 seconds. It starts again after a reserve reaches zero. It also starts again when a market opens on a pool that already holds liquidity and takes the pool's second token as YES, which turns the price around. Until the window is ready, the vault offers nothing.
 
-A package test compares the window with a slow scan of the exact pool history. It runs four random trajectories of 120 changes each. They include changes in the same second, changes on and just before interval boundaries, long idle gaps, large swings, deposits and removals, a market that turns the price around, and times past $2^{32}$ seconds. The test requires all 4,840 reads to equal the exact scan, and none to understate a high, overstate a low or overstate the depth of the last 1,800 seconds.
+A package test compares the window with a scan of the entire pool history using the same 150-second interval boundaries. It runs four random trajectories of 120 changes each. They include changes in the same second, changes on and just before interval boundaries, long idle gaps, large swings, deposits and removals, a market that turns the price around, and times past $2^{32}$ seconds. The test requires all 4,840 reads to equal the exact scan, and none to understate a high, overstate a low or overstate the depth of the last 1,800 seconds.
 
 ### The offer
 
@@ -97,7 +97,7 @@ These values are computed from the formula, not measured.
 
 ### Why the high and the depth
 
-The high includes every state of the last 1,800 seconds, also states earlier in the same block. So the vault never sells below a price that the pool showed in that time, and a trade just before a purchase cannot lower the vault's price. The high protects the providers. It is not an estimate of the fair price.
+The high includes every state of the last 1,800 seconds, including states earlier in the same block. So the vault never sells below a price that the pool showed in that time, and a trade just before a purchase cannot lower the vault's price. The high protects the providers. It is not an estimate of the fair price.
 
 A pool's price says little about a quantity larger than the pool. The depth rule ties the size of the offer to the liquidity that formed the price: the thinnest reserve over the whole window must cover every share the side offers, one share of depth per share. Removing pool liquidity takes the offer away at once, and adding it back cannot erase a low observation. Pool LP tokens are never locked. The rule only decides whether the vault sells.
 
@@ -158,7 +158,7 @@ $$
 \left\lfloor \frac{B_{\text{side}} \cdot \text{score}}{L} \right\rfloor
 $$
 
-once per side, also after a full withdrawal. `ClaimProceeds` collects it together with sale proceeds, after the same cooldown as a withdrawal. The floors leave a small remainder in each pot. It reaches the treasury only after every participant of that side has taken its part with a claim or a withdrawal ([see below](#finalization-with-inactive-providers)).
+once per side, even after a full withdrawal. `ClaimProceeds` collects it together with sale proceeds, after the same cooldown as a withdrawal. The floors leave a small remainder in each pot. It reaches the treasury only after every participant of that side has taken its part with a claim or a withdrawal ([see below](#finalization-with-inactive-providers)).
 
 ### A worked allocation from a local node
 
@@ -168,7 +168,7 @@ The node check sends paid transactions to a fresh local `gnodev` chain, built fr
 2. 60,000 YES shares are deposited for an address that no key signs for, so that provider never acts. 40,000 NO shares are deposited for the signer.
 3. A 90,000 ugnot budget is funded, and the resolver closes the market early.
 
-The chain recorded these times:
+We recorded this run on December 13, before the code merged on December 14 (Korea time). The merge preserved the tested code. The allocation depends on the observed block times, so runs with different timing can produce different amounts.
 
 | Event | Chain second |
 | --- | ---: |
@@ -221,13 +221,13 @@ A Gno test of one side shows the three parts together. Providers $a$ and $b$ dep
 | $a$ withdraws its 75 shares | 0 | 225 | 10,000 | 2,500 | 7,500 |
 | 4 s pass | 0 | 225 | 10,900 | 2,500 | 8,400 |
 
-The sale pays $a$ 250 and $b$ 750, a quarter and three quarters of 1,000. A pot of 1,090 then pays $a$ $\lfloor 1{,}090 \cdot 2{,}500 / 10{,}900 \rfloor = 250$ and $b$ $\lfloor 1{,}090 \cdot 8{,}400 / 10{,}900 \rfloor = 840$. So $a$ leaves with 75 of its 100 shares and 500 units of collateral, half of it from a pot awarded after it had left.
+The sale pays $a$ 250 and $b$ 750, a quarter and three quarters of 1,000. For a pot of 1,090, the amount for $a$ is $\lfloor 1{,}090 \cdot 2{,}500 / 10{,}900 \rfloor = 250$. The amount for $b$ is $\lfloor 1{,}090 \cdot 8{,}400 / 10{,}900 \rfloor = 840$. So $a$ leaves with 75 of its 100 shares and 500 units of collateral, half of it from a pot awarded after it had left.
 
 A late deposit earns only its own seconds. In a realm test, Bob supplies 1,000 YES for the market's whole 1,200 seconds, and the budget receives 3,000 and later 2,000 more. Carol deposits 1,000 YES five seconds before the close. Of the 1,205,000 YES share-seconds, Bob supplied 1,200,000, so the 5,000 budget pays Bob $\lfloor 5{,}000 \cdot 1{,}200{,}000 / 1{,}205{,}000 \rfloor = 4{,}979$ and Carol 20. A split by the inventory at the close would have paid each of them 2,500.
 
 ### Staying through the close
 
-The vault stops selling when the market stops trading, so sales stop taking a provider's shares at the close. Share-time ends at the actual close, also when the resolver closes early. In a realm test, a market closes after 1,800 seconds and then idles for 7,200 more, and $L$ still covers only the first 1,800 seconds. YES held 2,000 shares for all 1,800 seconds and NO held 1,000 shares for the last 600, so YES averaged 2,000 shares and NO 333.33. At $p = 5{,}000$, a 9,000 budget paid 7,714 and 1,286.
+The vault stops selling when the market stops trading, so sales stop taking a provider's shares at the close. Share-time ends at the actual close, even when the resolver closes early. In a realm test, a market closes after 1,800 seconds and then idles for 7,200 more, and $L$ still covers only the first 1,800 seconds. YES held 2,000 shares for all 1,800 seconds and NO held 1,000 shares for the last 600, so YES averaged 2,000 shares and NO 333.33. At $p = 5{,}000$, a 9,000 budget paid 7,714 and 1,286.
 
 After resolution, a provider withdraws its shares and redeems the winning ones in the market realm. Losing shares are worth nothing.
 
@@ -240,7 +240,7 @@ Withdrawals and claims keep working after the close, after resolution and after 
 Finalization used to wait until no depositor remained. Now `FinalizeMarket` is a state transition that no position can block. On a resolved market it:
 
 1. freezes the budget, if nothing has frozen it yet;
-2. redeems for the treasury at most $\lfloor U / 10^{36} \rfloor$ winning shares, the whole shares that no deposit owns, and lowers $D$ and $U$ by the same amount, so the owned inventory does not change. Losing shares are not redeemed;
+2. redeems for the treasury at most $\lfloor U / 10^{36} \rfloor$ winning shares, the whole shares that no deposit owns, and lowers $D$ by one share and $U$ by $10^{36}$ fine units for each share redeemed. Owned inventory does not change. Losing shares are not redeemed;
 3. sends the treasury the budget that no side qualified for, the sale collateral of a side whose last deposit has left, and the remainder of a pot once every participant of that side has taken its part;
 4. marks the market finalized and emits `MarketFinalized`, once.
 
@@ -271,8 +271,9 @@ Each pot leaves a remainder of 1. The YES remainder reached the treasury only af
 | Independent model | Python integer and exact-fraction models, written from the specification alone | Lifetime payouts with and without extra claims: 200 two-sided histories, 224,005 operations, 6,649 inserted claims, and no difference for any provider or the treasury |
 | Gno tests | The Gno code under `gno test`, with a simulated clock | Exact amounts for offers, depth, budget splits, exits and finalization; the window against an exact history over 4,840 reads; one side against the integer model, operation by operation |
 | Local node | Paid transactions on a fresh local `gnodev` chain, with its measured block times | 192 checks in one recorded run, including the 62,307 and 27,693 rewards and finalization with an inactive owner |
+| Timed local node | Separate run with real block times | 37 setup checks and 51 checks covering a vault fill after the 30-minute wait, early close, finalization and the refusal of early payouts |
 
-The model's replay compares, after every operation, what each provider and the treasury would receive if everyone exited then. Its 200 histories reached 200 settlements: both sides qualified in 140, one side in 40 and neither in 20. At those settlements, 1,001 rewards went to providers who had already withdrawn their whole deposit on that side. We ran the replay on the merged code.
+The model's replay compares, after every operation, what each provider and the treasury would receive if everyone exited then. Its 200 histories reached 200 settlements: both sides qualified in 140, one side in 40 and neither in 20. At those settlements, 1,001 rewards went to providers who had already withdrawn their whole deposit on that side. These counts describe the Python model. The separate comparison test checks the Gno implementation against the integer model.
 
 Each source has gaps:
 
@@ -282,13 +283,14 @@ Each source has gaps:
 
 ### A fill after the real 30-minute wait
 
-On a second local `gnodev` chain, we let blocks arrive in real time. The market opened and the provider deposited 100,000 YES in the same second. The budget was 90,000 ugnot. There was no vault offer at the start. An early order spent 50,000 ugnot at the AMM for 97,278 YES, leaving the vault inventory untouched.
+On a second local `gnodev` chain, we let blocks arrive in real time. One test account acted as both provider and buyer. The proceeds below are amounts owed by the vault, not a profit from trading with another person. The market opened and the provider deposited 100,000 YES in the same second. The budget was 90,000 ugnot. There was no vault offer at the start. An early order spent 50,000 ugnot at the AMM for 97,278 YES, leaving the vault inventory untouched.
 
 | Seconds after the deposit | What the local node recorded |
 | ---: | --- |
 | 1 | No vault offer. The AMM had 952,722 YES and 1,050,000 NO. |
 | 1,804 | 99,999 YES offered at 5,302 bps. A quote for 26,510 ugnot returned 50,000 shares, all from the vault. |
 | 1,806 | The purchase filled for that amount. The resolver closed the market early. |
+| 1,807 | The resolver recorded YES. |
 | 1,808 | The market was finalized with the provider’s 50,000 remaining YES still recorded. |
 
 The purchase cost exactly `50,000 × 5,302 / 10,000 = 26,510` ugnot. The provider had supplied all the eligible share-time, so its preview showed the whole 90,000 ugnot budget as well. The resulting **116,510 ugnot** was a claimable balance subject to the cooldown, not a payment at finalization. Both the claim and the withdrawal were refused while the cooldown was still running. Neither attempt changed the position.
@@ -303,8 +305,8 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 - **Share-time counts shares.** A share-second counts the same at any price. Between the sides, the split uses the lifetime average inventory times the lifetime average price. That differs from the average value supplied when a side's inventory and its price move together.
 - **Capital, not wallets.** A large deposit that stays briefly earns in proportion to its size and time, and time before a budget top-up counts. Rewards are not equal per wallet.
 - **Remainders and inactive owners.** Rounding leaves small remainders, which wait until every participant of a side has taken its part. An owner who never returns keeps its entitlement. Nothing expires, and its storage stays after finalization.
-- **No funded exits.** The budget never pays for a sale, so a sale with no AMM route reverts before it takes a share.
-- **Cooldowns.** Every deposit locks the provider's withdrawals and claims for six or 24 hours, and a top-up starts the lock again.
+- **No funded exits.** The budget never pays for a sale, so a seller needs an AMM route for any shares left after the book fills.
+- **Cooldowns.** Every deposit locks the provider's withdrawals and claims for six or 24 hours, and a further deposit starts the lock again. Adding to the incentive budget does not.
 
 ## Not verified
 

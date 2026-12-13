@@ -9,7 +9,7 @@ We asked the same question about the same contract ten Ethereum blocks apart. Th
 
 The difference was a number in the market terms. When a value changes over time, “at block 26,603,408” and “at or after block 26,603,408” describe different bets. The second wording leaves a choice to the person who submits the proof.
 
-We changed how the Gaze resolver records that number. A market on a storage value now names one nonzero block when it opens. A market on an average names two. A market on a result that can be written only once has a different rule. Here are the measurements and the reasons for the distinction.
+We changed how the Gaze resolver records that number in the development code. This version has not been deployed to production. A market on a storage value now names one nonzero block when it opens. A market on an average names two. A market on a result that can be written only once has a different rule. Here are the measurements and the reasons for the distinction.
 
 ## Two answers from one slot
 
@@ -28,9 +28,9 @@ We put only B in the cache first. The order matters: the resolver has a perfectl
 
 | Market | Input | Result |
 | --- | --- | --- |
-| A | Cache containing only B | Remains open for settlement |
+| A | Cache containing only B | Stays unsettled |
 | A | B’s proof checked against A’s root | Proof rejected |
-| 26,603,419 | B’s proof, no registered header for the required block | Remains open for settlement |
+| 26,603,419 | B’s proof, no registered header for the required block | Stays unsettled |
 | B | Cached value at B | YES |
 | A | Proof at A | NO |
 
@@ -62,7 +62,7 @@ There are two clocks in a Uniswap V2 observation. Ethereum timestamps the block.
 
 ## A deadline for a different kind of market
 
-A signed report has no storage proof. The decision here is how long to accept a first report. In Gaze the market and its condition now open together. A later caller cannot add a condition to an existing market. Naming the resolver when opening a bare collateral market is not enough to register a condition.
+A signed report has no storage proof. The decision here is how long to accept a first report. In Gaze the market and its condition now open together. A later caller cannot add a condition to an existing market. If you open a market directly in the collateral contract, naming the resolver does not register a condition. Use the resolver’s constructor instead.
 
 For a report-based market the grace period is the longer of the dispute window and **3,600 seconds**. Consider a market that closes at 12:00 UTC with a 15-minute dispute window:
 
