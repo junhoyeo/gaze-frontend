@@ -5,7 +5,7 @@ pubDate: 2026-12-13
 order: 1
 ---
 
-> **Update (2026-12-14).** This post records the fix of 2026-12-13, and the text below is kept as written. The fix still holds: a claim pays earned collateral and changes nothing else. Pull request #14 proposes a vault without the settlement merge, and its incentive budget no longer enters $S$: it is paid by share-time at the close. [The proposed vault](/blog/vault-offers-and-share-time/) describes it, and the [update at the end](#update-2026-12-14-claims-and-budgets-in-pull-request-14) lists what changed here.
+> **Update (2026-12-14).** This post records the fix of 2026-12-13, and the text below is kept as written. The fix still holds: a claim pays earned collateral and changes nothing else. Since 2026-12-14, the vault has no settlement merge, and its incentive budget no longer enters $S$: it is paid by share-time at the close. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes the current design, and the [update at the end](#update-2026-12-14-claims-and-budgets-in-the-current-code) lists what changed here.
 
 Gaze rebuilt its LP vault on product-sum accounting, as described in [Gaze vault redesign: decisions](/blog/vault-redesign-decisions/). A review of pull request #1 then ran the same scenario twice. The deposits, the trades and the 30,000 ugnot settlement budget were identical. The only difference was when the providers claimed their earnings.
 
@@ -79,9 +79,9 @@ Both of the review's runs passed every conservation invariant: shares and collat
 
 So our tests and the model now check one more invariant: claiming collateral that a provider has already earned cannot change that provider's, or anyone else's, entitlement to future distributions.
 
-## Update (2026-12-14): claims and budgets in pull request #14
+## Update (2026-12-14): claims and budgets in the current code
 
-Pull request #14 keeps the claim rule of this post and changes the budget around it. The proposal is not merged or deployed. [The proposed vault](/blog/vault-offers-and-share-time/) describes it in full.
+On 2026-12-14 the vault in Gaze's development code kept the claim rule of this post and changed the budget around it. That code is not deployed to production. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it in full.
 
 - **Claims.** A claim still pays `pending + (gain - claimed)` and changes nothing else. It also leaves the deposit's share-time snapshot alone, so claim timing cannot change an incentive reward either.
 - **No settlement merge.** Settlement no longer merges the YES and NO shares that the sides have for sale, so it no longer drives a side to its one-share floor just before the budget is divided. That merge is what made the effect in this post large. A side can still reach the floor through sales, and the tests below cover that case.
