@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 3
 ---
 
-> **Update (2026-12-14).** This check is dated 2026-12-11, and the text below is kept as written. How its three caveats were handled in the vault that followed is noted under [What we carry into our implementation](#what-we-carry-into-our-implementation). Pull request #14 also reuses the product-sum snapshots to measure share-time for incentives; [The proposed vault](/blog/vault-offers-and-share-time/) describes it.
+> **Update (2026-12-14).** This check is dated 2026-12-11, and the text below is kept as written. How its three caveats were handled in the vault that followed is noted under [What we carry into our implementation](#what-we-carry-into-our-implementation). Since 2026-12-14, the vault also uses the product-sum snapshots to measure share-time for incentives; [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it.
 
 Liquity's Stability Pool has the same shape as our vault. Depositors put in one token, BOLD. Liquidations use it up and pay the depositors in collateral. In our vault, buyers use up outcome tokens and pay collateral. The [previous post](/blog/production-lp-accounting/) ended with a recommendation to adopt this design. Before adopting it, we checked its math, its history, and how it behaves under our traffic.
 
@@ -182,9 +182,9 @@ The model holds up under our usage. Decision D1 in the [redesign decisions](/blo
 
 - **Caveat 1.** The vault checks $P > 0$ after the rescale loop, as D1 decided.
 - **Caveat 2.** Since 2026-12-12, gains read the snapshot scale and up to 8 later scales, the same range in which a deposit can still hold shares, so a deposit that still holds shares earns its part of later sales.
-- **Caveat 3.** Products that can exceed 256 bits use a 512-bit `MulDiv`. In pull request #14 the vault's offer is also capped at par, so a sale pays at most one unit of collateral per share.
+- **Caveat 3.** Products that can exceed 256 bits use a 512-bit `MulDiv`. The vault's offer is also capped at par, so a sale pays at most one unit of collateral per share.
 
-Pull request #14 adds a second use of the snapshots: next to $S$, each side keeps a time index of $P$ times the seconds it held, which measures each deposit's share-time for incentives. [The proposed vault](/blog/vault-offers-and-share-time/) describes it.
+Since 2026-12-14, the snapshots have a second use: next to $S$, each side keeps a time index of $P$ times the seconds it held, which measures each deposit's share-time for incentives. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it.
 
 ## Not verified
 
