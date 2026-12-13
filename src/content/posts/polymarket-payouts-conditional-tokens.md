@@ -5,11 +5,13 @@ pubDate: 2026-12-11
 order: 5
 ---
 
-A Gaze market can settle from a storage proof of a Polymarket result on Polygon. That raises a basic question: which contract and which storage slots hold the result? We checked on 2026-12-11. The result lives in the ConditionalTokens contract, not in the UMA adapter.
+> **Update (2026-12-14).** We clarified which contracts this analysis covers and how the adapter reports payouts. We explain how to check whether a market uses this contract rather than relying on a version label. Public sources replace the private links. The new section on block selection describes Gaze’s development code, not a production deployment.
+
+A Gaze market can settle from a proof of a result recorded by ConditionalTokens on Polygon. That raises a basic question: which contract and which storage slots hold the result? We checked on 2026-12-11. The result lives in the ConditionalTokens contract, not in the UMA adapter.
 
 ## The UMA adapter does not store the result
 
-`UmaCtfAdapter` stores only `questions[questionID]`: timestamps, bond, reward and flags. To resolve a question, it calls `ctf.reportPayouts(questionID, payouts)`, which writes the result into ConditionalTokens.
+The [UMA adapter](https://github.com/Polymarket/uma-ctf-adapter/blob/8b76cc9e0d46c6f7450a0adb0ddc0f5b0568c9cc/src/UmaCtfAdapter.sol#L255-L270) tracks the question, including timestamps, bond, reward and flags. To resolve it, the adapter calls `ctf.reportPayouts(questionID, payouts)`. That call writes the result into ConditionalTokens.
 
 ## Where ConditionalTokens stores it
 
@@ -29,7 +31,7 @@ We verified these locations by comparing `eth_getStorageAt` with `eth_call` on a
 
 ## The result is write-once
 
-`reportPayouts` requires the denominator and every numerator to be 0 before it writes. A condition can therefore be resolved only once. Index 0 is YES:
+[`reportPayouts`](https://github.com/gnosis/conditional-tokens-contracts/blob/eeefca66eb46c800a9aaab88db2064a99026fde5/contracts/ConditionalTokens.sol#L78-L97) requires the denominator and every numerator to be 0 before it writes. It also requires a positive sum. The denominator therefore changes from zero to a positive value exactly once for a resolved condition. In the binary markets we checked, index 0 is YES:
 
 | Numerators | Result |
 | --- | --- |
@@ -43,13 +45,18 @@ An open condition reads [0, 0] with a denominator of 0. A condition that resolve
 
 Our fix proves the numerator and the denominator at the same block and refuses a denominator of 0.
 
-## Polymarket V2 markets do not use this path
+## Update (2026-12-14): a lower bound is enough here
 
-Polymarket Protocol V2 markets, live since 2026-11-23 and marked with Gamma version "v2", resolve through `OracleAggregator`. They do not write to ConditionalTokens, so a proof against ConditionalTokens cannot settle them.
+Gaze now requires one exact block for a mutable storage value. A payout market instead names the earliest acceptable block. Before resolution the denominator is zero and neither side can settle. After resolution a proof of the same condition at any later finalized block gives the same fraction. In a Gno test we replayed a Polygon proof from block 98,850,642 and a minimum 1,000 blocks earlier.
 
-## Records
+That conclusion depends on the selected contract. The resolver verifies the two storage slots at the address supplied by the market creator. It does not prove that the code at that address implements the write-once rule. For the different choice we made for changing values, see [Which block decides the market?](/blog/which-block-decides-the-market/)
 
-These findings are recorded in pull request comments in the `junhoyeo/gauge` repository:
+## Scope of the result
 
-- [PR #1 comment](https://github.com/junhoyeo/gauge/pull/1#issuecomment-7621817373)
-- [PR #2 comment](https://github.com/junhoyeo/gauge/pull/2#issuecomment-7618133436)
+A separate settlement system, such as one that records a result only through `OracleAggregator`, needs its own proof path. A market label or a Polymarket URL does not establish which contract holds the payout. Check the deployment and condition ID before relying on this layout.
+
+## Sources
+
+- [Polygon ConditionalTokens deployment and verified source](https://polygonscan.com/address/0x4D97DCd97eC945f40cF65F87097ACe5EA0476045#code)
+- [Polymarket contract addresses](https://docs.polymarket.com/resources/contracts)
+- [Ethereum storage proofs (EIP-1186)](https://eips.ethereum.org/EIPS/eip-1186)

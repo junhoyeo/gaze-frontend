@@ -5,6 +5,8 @@ pubDate: 2026-12-11
 order: 4
 ---
 
+> **Update (2026-12-14).** The decisions below are a dated record of 2026-12-11, with the changes of 2026-12-12 and 2026-12-13 listed at the end, and the text is kept as written. On 2026-12-14 the vault changed again: D1 and D3 stay, D2 is removed, D4 and D6 are replaced, D5 is extended, and a price rule is added. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes the current design, and the [last update](#update-2026-12-14-the-vault-in-the-current-code) lists the change for each decision.
+
 This post records the decisions we made for the Gaze vault on 2026-12-11, with the reason for each. They build on the [vault bug story](/blog/lp-vault-last-one-out/), the [survey of production systems](/blog/production-lp-accounting/), and the [check of Liquity's Stability Pool](/blog/liquity-stability-pool-check/). The code we compared against is the upstream z-fi/pm `PMHookRouter.sol` at commit `ef1bbd9` and Liquity v2 `StabilityPool.sol` at commit `d262669`.
 
 **Updates:** five details changed during implementation and review on 2026-12-12, and claims and budgets changed after a further review on 2026-12-13. Both are listed at the [end of this post](#update-2026-12-12-changes-during-implementation).
@@ -54,6 +56,8 @@ These parameters match the choices in Liquity v2. They are design parameters, an
 
 ## D2. Rebalancing follows upstream, so each side holds one token
 
+**Update (2026-12-14):** This decision was removed. See the [last update](#update-2026-12-14-the-vault-in-the-current-code).
+
 - The vault merges `min(YES, NO)` pairs into collateral. That is a sale on both sides: each side's depositors lose `merged` tokens and earn collateral.
 - The collateral is split between the sides by the TWAP price `p`. The YES side gets `merged * p`, and the NO side gets `merged * (1-p)`. This follows the intent of upstream `_distributeFeesSplit`, without its fee and budget split. Our port has no budget split on merges today.
 - Upstream then spends the budget to buy the scarce side. We drop that leg for now. It needs an operation that raises `P`, which Liquity does not have and which no research source covers.
@@ -80,11 +84,15 @@ With a floor of 1, `P` never reaches 0.
 
 ## D4. Dust after resolution stays where it is today
 
+**Update (2026-12-14):** This decision was replaced. See the [last update](#update-2026-12-14-the-vault-in-the-current-code).
+
 Rounding dust, meaning tokens and collateral that no depositor owns, stays in the router. This matches today's code and upstream. `FinalizeMarket` already sends the router's remaining winning shares and the budget to the treasury once no depositor remains. Upstream sends them to its DAO.
 
 **Why.** The existing finalization already moves these leftovers out, so dust needs no new path.
 
 ## D5. Third-party deposits cannot reset the receiver's cooldown
+
+**Update (2026-12-14):** This decision was extended. See the [last update](#update-2026-12-14-the-vault-in-the-current-code).
 
 A vault deposit credits a position whose holder is the caller, or the `to` of a mint path that the caller pays for: the Buy mint fallback, `MintAndVault`, `ProvideLiquidity` and `Multicall`.
 
@@ -96,6 +104,8 @@ Under product-sum accounting, a deposit for someone else only adds tokens to the
 **Why.** QuickSwap H-01, Munchables H-01 and Velocimeter H-1 share this root cause, and all three were rated High. Liquity, the FPMM and Azuro all credit only the caller. Our own earlier review also found that a 1-token deposit for another provider restarted their withdrawal cooldown.
 
 ## D6. Budget payouts at settlement only update gains
+
+**Update (2026-12-14):** This decision was replaced. See the [last update](#update-2026-12-14-the-vault-in-the-current-code).
 
 Budget distribution at settlement (`distributeBudget`) becomes a gain-only update on each side that has depositors:
 
@@ -124,3 +134,15 @@ A further review found that the time at which providers claimed their earnings c
 - **Claims (D1).** A claim pays the collateral earned so far and no longer settles the deposit. Only deposits and withdrawals settle.
 - **Units (D1).** Deposits are recorded in units of 10^-36 share, so settling never cuts a deposit to whole shares.
 - **Budget (D6).** Each side tracks the inventory no deposit owns, and a budget is divided by the inventory deposits do own, both within a side and between the two sides. A side takes part only if it owns at least 10^-18 share after the settlement merge, and the budget can be funded only while the market trades.
+
+## Update (2026-12-14): the vault in the current code
+
+On 2026-12-14 the vault in Gaze's development code changed again. That code is not deployed to production, and its constants are for evaluation. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it in full. For each decision:
+
+- **D1.** Kept, with the changes of 2026-12-12 and 2026-12-13. The same snapshots also measure share-time: next to $S$, each side adds $P$ times the elapsed seconds to a time index.
+- **D2.** Removed. Nothing merges vault pairs, also not at settlement, and no budget pays for a sale. `SettleRebalanceBudget` only allocates the budget and always reports zero merged pairs. Each side sells only its own shares.
+- **D3.** Kept. Sales still leave one share. A side also needs sustained pool depth before it sells, which is a separate condition.
+- **D4.** Replaced. `FinalizeMarket` no longer waits for depositors to leave. It redeems only whole winning shares that no deposit owns, sends the treasury only value that no one can claim, and can run again for new dust.
+- **D5.** Extended. A deposit for another account is also refused while the receiver holds share-time that can still earn a reward. The withdrawal cooldown, six hours or 24 hours for a deposit within 12 hours of the scheduled close, is fixed when the deposit lands.
+- **D6.** Replaced. The budget is allocated once, at the close, by share-time over the market's life: between the sides by average owned inventory times the lifetime price, and inside a side by each provider's share-time. The budget never enters $S$.
+- **Price.** New. A side sells at the highest pool price of the last 1,800 seconds plus half the spread, capped at par, and only while the pool's thinnest reserve over that time covers the whole offer. The TWAP that D2 used is now informational.

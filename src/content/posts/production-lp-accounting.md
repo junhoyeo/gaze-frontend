@@ -5,6 +5,8 @@ pubDate: 2026-12-11
 order: 2
 ---
 
+> **Update (2026-12-14).** This survey is dated 2026-12-11, and the text below is kept as written. We adopted the product-sum model it recommends; see [the redesign decisions](/blog/vault-redesign-decisions/). Since 2026-12-14, the vault also pays incentives by share-time, measured on-chain, and its finalization no longer waits for every provider. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes the current design, and a [note under the recommendations](#update-2026-12-14-where-the-recommendations-stand) maps each recommendation to it.
+
 Our pro-rata vault broke under dust and under ordinary turnover, as the [previous post](/blog/lp-vault-last-one-out/) describes. Before we redesigned it, we read how production prediction markets and DeFi protocols handle the same problems. Code links below are pinned to commits.
 
 We tracked five problems:
@@ -133,6 +135,19 @@ We recommended the Liquity product-sum model for each side of our vault:
 - Basket closing goes away.
 
 The [next post](/blog/liquity-stability-pool-check/) checks that model before we adopt it.
+
+### Update (2026-12-14): where the recommendations stand
+
+The recommendations above, compared with the vault in Gaze's development code since 2026-12-14, which is not deployed to production:
+
+- **Deposit, snapshots and a running product and sum.** Adopted. Deposits are recorded in units of 10^-36 share, so settling never cuts them to whole shares.
+- **Rescaling `P` by 1e9.** Adopted, with the check that `P > 0` after the rescale.
+- **A minimum inventory floor.** Adopted as a floor of one share that limits sales only. A provider can always withdraw its own shares.
+- **Payouts independent of exit order.** A withdrawal changes neither `P` nor `S`, and a claim changes nothing but the collateral already earned.
+- **Deposits credit only the caller.** Adopted in part. A deposit for another account is allowed only while the receiver holds nothing in the vault: no deposit, no unclaimed collateral and no share-time that can still earn a reward.
+- **No basket closing.** Gone.
+
+The survey's reward programs also bear on the current vault. Polymarket samples its book once per minute and pays liquidity rewards off-chain, as described above. The vault instead measures each deposit's share-time exactly between state changes, on-chain, and pays a funded budget once, at the close. Azuro gives a market's profit only to liquidity that was present when the market was created. Similarly, a deposit in the vault earns nothing for the time before it arrived.
 
 ## Not verified
 
