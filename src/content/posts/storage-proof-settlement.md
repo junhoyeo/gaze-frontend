@@ -135,6 +135,24 @@ node state checked: 3 resolved markets, opposite average outcomes, 1 recorded av
 
 The storage market (liquidity at least one unit) and the first average market (at or above 1400 USDC) resolved YES. The opposite market settled NO from the record. The gas of each transaction is in the table above.
 
+## Update (2026-12-14): a live run with the block fixed
+
+We ran the changed resolver with public Ethereum and Polygon proofs and three transactions on a fresh local Gno node. The first run sampled the pair every 45 seconds. Six attempts returned unchanged values, so the script stopped without reporting an average. We ran it again with a 120-second sampling interval. The first four comparisons were unchanged. The fifth gave us an update.
+
+| Measurement | Result |
+| --- | ---: |
+| Polygon block | [98,995,785](https://polygonscan.com/block/98995785) |
+| Slot 4, active liquidity | 7,434,640,244,077,257 |
+| Ethereum blocks | [26,624,185](https://etherscan.io/block/26624185) and [26,624,235](https://etherscan.io/block/26624235) |
+| Time between block headers | 600 seconds |
+| Time between the pair’s observations | 1,776 seconds |
+| Raw cumulative-price average | 7,661,426,870,878,953,026,327,217 |
+| Decoded price | 1,475.537142735877640274 USDC per WETH |
+
+The comparison with 1,400 USDC settled YES. The opposite comparison settled NO from the same average record. The node had three resolved markets, including the storage market, and one recorded average. The three transactions used 248,781,844, 527,207,446 and 55,224,325 gas respectively, in the same order as the node rows above. These are totals for those transactions on a local node, not a comparison of verifier costs in isolation.
+
+The pair’s elapsed time exceeded the header interval by 1,176 seconds. An old observation was already in the first block. Waiting longer between requests gave the pair a chance to update. It did not set the averaging window or make the observed blocks final.
+
 ## Not verified
 
 - A breakdown of the node transaction gas. The node rows are whole `gnokey maketx run` transactions and include work that the `gno test` rows do not, such as market creation in the last row.
