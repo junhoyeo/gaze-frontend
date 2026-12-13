@@ -7,7 +7,7 @@ order: 4
 
 This post records the decisions we made for the Gaze vault on 2026-12-11, with the reason for each. They build on the [vault bug story](/blog/lp-vault-last-one-out/), the [survey of production systems](/blog/production-lp-accounting/), and the [check of Liquity's Stability Pool](/blog/liquity-stability-pool-check/). The code we compared against is the upstream z-fi/pm `PMHookRouter.sol` at commit `ef1bbd9` and Liquity v2 `StabilityPool.sol` at commit `d262669`.
 
-**Update, 2026-12-12:** five details changed during implementation and review. They are listed at the [end of this post](#update-2026-12-12-changes-during-implementation).
+**Updates:** five details changed during implementation and review on 2026-12-12, and claims and budgets changed after a further review on 2026-12-13. Both are listed at the [end of this post](#update-2026-12-12-changes-during-implementation).
 
 ## How the vault maps onto Liquity
 
@@ -116,3 +116,11 @@ The vault is now implemented. An implementer who had not read the Liquity v2 sou
 - **Dust (D4).** Once no depositor remains, `FinalizeMarket` also sends each side's leftover collateral to the treasury. Collateral that a depositor has earned but not claimed stays claimable.
 - **Deposits for another account (D5).** A deposit credited to another account is refused if that account holds a deposit or unclaimed collateral on either side. Claims wait for the same cooldown as withdrawals, so such a deposit could otherwise delay a claim.
 - **Budget split (D6).** The budget is split between the two sides by the value of each side's shares (shares times price), measured before the settlement merge. Upstream z-fi/pm does the same. Our earlier port split it by price alone.
+
+## Update (2026-12-13): claims and budgets
+
+A further review found that the time at which providers claimed their earnings changed how much they received. [Claiming early changed LP payouts](/blog/claiming-early-changed-lp-payouts/) explains the cause and the fix. The decisions above changed as follows:
+
+- **Claims (D1).** A claim pays the collateral earned so far and no longer settles the deposit. Only deposits and withdrawals settle.
+- **Units (D1).** Deposits are recorded in units of 10^-36 share, so settling never cuts a deposit to whole shares.
+- **Budget (D6).** Each side tracks the inventory no deposit owns, and a budget is divided by the inventory deposits do own, both within a side and between the two sides. A side takes part only if it owns at least 10^-18 share after the settlement merge, and the budget can be funded only while the market trades.
