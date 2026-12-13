@@ -308,6 +308,10 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 - **No funded exits.** The budget never pays for a sale, so a seller needs an AMM route for any shares left after the book fills.
 - **Cooldowns.** Every deposit locks the provider's withdrawals and claims for six or 24 hours, and a further deposit starts the lock again. Adding to the incentive budget does not.
 
+## What happened when prices moved
+
+**Update (2026-12-14).** In a [replay of two historical price windows](/blog/vault-prices-in-a-moving-market/), we gave the pool the outside quote immediately, one minute late or five minutes late. With no delay, the trailing high included the current quote by construction. With a five-minute delay, 4.7 to 13.2 percent of modeled vault fills in the more volatile window were below the current outside midpoint. Those were simulated sales against one market's recorded quotes. The quotes do not tell us how much liquidity a Gaze pool would have held, who would have traded, or what real providers would have earned.
+
 ## Not verified
 
 - Behavior on a public network, and the gas cost of window writes and reads under real traffic. The node run reports no gas for the vault steps.
