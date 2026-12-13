@@ -7,7 +7,9 @@ order: 4
 
 The Solidity resolver that Gaze ports reads foreign state with `staticcall`, which a Gno realm cannot do. Our first port replaced the read with a signed report and a dispute window. That puts the risk on the relayers, and every market pays for its own report.
 
-The state oracle takes the report out of settlement. A foreign chain commits to all of its state with one 32-byte root per block. A relayer submits that root once. Then any caller can prove a single storage value with a Merkle Patricia Trie (MPT) proof, and the realm checks the proof itself. A false settlement needs a false root, not a false report.
+> **Update (2026-12-14).** Storage markets now fix one block at creation. Both proof and cache settlement use that height. Only a write-once payout can use a later block. Signed reports have a separate cutoff. See [Which block decides the market?](/blog/which-block-decides-the-market/)
+
+The state oracle takes the report out of settlement. A foreign chain commits to all of its state with one 32-byte root per block. A relayer submits that root once. Then any caller can prove a single storage value with a Merkle Patricia Trie (MPT) proof, and the realm checks the proof itself. The verifier establishes the value under the attested root. The relayers still choose which root to attest, and the market terms still determine which fact to read.
 
 This post covers the design, four review findings and their fixes, three details that are easy to get wrong, and a live run on 2026-12-11.
 
@@ -32,15 +34,15 @@ average record     (chain, contract, two slots, two blocks) -> average, seconds
 resolver           compare with threshold -> resolve market -> claim
 ```
 
-**Header registry.** `r/gauge/stateoracle` maps a chain and a block to a timestamp and a state root. A registered relayer signs `<chainId>|<blockNumber>|<timestamp>|<stateRoot>` with Ed25519, and the owner can require several relayers per header. The registry refuses a second, different root for the same block. The header is the only trust anchor, so relayers must apply the source chain's finality rules before they sign. A market's minimum block is an absolute lower bound and does not count confirmations.
+**Header registry.** `r/gauge/stateoracle` maps a chain and a block to a timestamp and a state root. A registered relayer signs `<chainId>|<blockNumber>|<timestamp>|<stateRoot>` with Ed25519, and the owner can require several relayers per header. The registry refuses a second, different root for the same block. The header is the only trust anchor, so relayers must apply the source chain's finality rules before they sign. An exact block number or a payout market’s lower bound says nothing about how many confirmations the relayers waited for.
 
 **Proof walk.** `p/gauge/mpt` checks the answer of `eth_getProof`. It accepts only canonical RLP, recomputes the hash of every node that it reaches by hash, and follows the key from the state root through branch, extension and leaf nodes. The account trie, keyed by the Keccak-256 hash of the address, gives the storage root. The storage trie is keyed by the hash of the 32-byte slot word. A valid proof that a slot is empty reads as 0. A hash mismatch aborts with `PROOF`.
 
-**Slot cache.** The first caller pays for a proof, and the realm caches the value. Later markets on the same slot settle with `ResolveFromVerifiedSlot` and no proof.
+**Slot cache.** The first caller pays for a proof, and the realm caches the value. Later markets on the same chain, block, contract and slot can call `ResolveFromVerifiedSlot` without submitting the proof again. A cached value at a different block cannot substitute.
 
 **Average record.** A price market settles on a time-weighted average from a Uniswap V2 pair. `ResolveTwapFromStateOracle` verifies six proofs: the account, the cumulative price slot and the timestamp slot, at each of two blocks. It records the average under the chain, the contract, both slots and both blocks. Later markets on the same range settle with `ResolveTwapFromVerifiedAverage` and no proof.
 
-**Payout markets.** A Polymarket result is stored in ConditionalTokens on Polygon, as an [earlier post](/blog/polymarket-payouts-conditional-tokens/) explains. `CreatePayoutMarket` binds both the YES numerator and the denominator of one condition. `ResolvePayoutFromStateOracle` proves both at the same block and refuses a denominator of 0.
+**Payout markets.** For markets that use ConditionalTokens on Polygon, the payout is written once, as an [earlier post](/blog/polymarket-payouts-conditional-tokens/) explains. `CreatePayoutMarket` binds both the YES numerator and the denominator of one condition. `ResolvePayoutFromStateOracle` proves both at the same block and refuses a denominator of 0.
 
 ## Four findings from review
 
@@ -71,7 +73,7 @@ Three more commits made that check strict. `12fd867` fails the run on a failed t
 
 ### 4. Proof markets must not expire to NO
 
-`ResolveExpiredFalse` settles a market that closed without a report as NO. A proof-bound market never takes reports. So after its close, any caller could settle a storage, average or payout market NO before the source chain reported. A fixed-term Polymarket mirror whose source resolved YES was settled NO this way.
+The original `ResolveExpiredFalse` allowed settlement as NO at the close if no report existed. For report markets the current version waits for a grace period of at least an hour. It never applies to a proof market. A proof-bound market never takes reports. So after its close, any caller could settle a storage, average or payout market NO before the source chain reported. A fixed-term Polymarket mirror whose source resolved YES was settled NO this way.
 
 Commit `3fe6761` makes `ResolveExpiredFalse` refuse any market with a proof binding. The close time now only ends trading, and the market waits for a proof. A test settles all three kinds from valid proofs after their close.
 
@@ -132,6 +134,24 @@ node state checked: 3 resolved markets, opposite average outcomes, 1 recorded av
 ```
 
 The storage market (liquidity at least one unit) and the first average market (at or above 1400 USDC) resolved YES. The opposite market settled NO from the record. The gas of each transaction is in the table above.
+
+## Update (2026-12-14): a live run with the block fixed
+
+We ran the changed resolver with public Ethereum and Polygon proofs and three transactions on a fresh local Gno node. The first run sampled the pair every 45 seconds. Six attempts returned unchanged values, so the script stopped without reporting an average. We ran it again with a 120-second sampling interval. The first four comparisons were unchanged. The fifth gave us an update.
+
+| Measurement | Result |
+| --- | ---: |
+| Polygon block | [98,995,785](https://polygonscan.com/block/98995785) |
+| Slot 4, active liquidity | 7,434,640,244,077,257 |
+| Ethereum blocks | [26,624,185](https://etherscan.io/block/26624185) and [26,624,235](https://etherscan.io/block/26624235) |
+| Time between block headers | 600 seconds |
+| Time between the pair’s observations | 1,776 seconds |
+| Raw cumulative-price average | 7,661,426,870,878,953,026,327,217 |
+| Decoded price | 1,475.537142735877640274 USDC per WETH |
+
+The comparison with 1,400 USDC settled YES. The opposite comparison settled NO from the same average record. The node had three resolved markets, including the storage market, and one recorded average. The three transactions used 248,781,844, 527,207,446 and 55,224,325 gas respectively, in the same order as the node rows above. These are totals for those transactions on a local node, not a comparison of verifier costs in isolation.
+
+The pair’s elapsed time exceeded the header interval by 1,176 seconds. An old observation was already in the first block. Waiting longer between requests gave the pair a chance to update. It did not set the averaging window or make the observed blocks final.
 
 ## Not verified
 
