@@ -5,6 +5,8 @@ pubDate: 2026-12-13
 order: 1
 ---
 
+> **Update (2026-12-14).** This post records the fix of 2026-12-13, and the text below is kept as written. The fix still holds: a claim pays earned collateral and changes nothing else. Pull request #14 proposes a vault without the settlement merge, and its incentive budget no longer enters $S$: it is paid by share-time at the close. [The proposed vault](/blog/vault-offers-and-share-time/) describes it, and the [update at the end](#update-2026-12-14-claims-and-budgets-in-pull-request-14) lists what changed here.
+
 Gaze rebuilt its LP vault on product-sum accounting, as described in [Gaze vault redesign: decisions](/blog/vault-redesign-decisions/). A review of pull request #1 then ran the same scenario twice. The deposits, the trades and the 30,000 ugnot settlement budget were identical. The only difference was when the providers claimed their earnings.
 
 | Payout (ugnot) | Claim after settlement | Claim before and after settlement |
@@ -76,3 +78,12 @@ As before, the implementers and reviewers worked from our own specification and 
 Both of the review's runs passed every conservation invariant: shares and collateral added up. A model that faithfully reproduces a flawed specification passes too, and ours did. What caught the problem was a property about fairness between two histories, not a property of one history.
 
 So our tests and the model now check one more invariant: claiming collateral that a provider has already earned cannot change that provider's, or anyone else's, entitlement to future distributions.
+
+## Update (2026-12-14): claims and budgets in pull request #14
+
+Pull request #14 keeps the claim rule of this post and changes the budget around it. The proposal is not merged or deployed. [The proposed vault](/blog/vault-offers-and-share-time/) describes it in full.
+
+- **Claims.** A claim still pays `pending + (gain - claimed)` and changes nothing else. It also leaves the deposit's share-time snapshot alone, so claim timing cannot change an incentive reward either.
+- **No settlement merge.** Settlement no longer merges the YES and NO shares that the sides have for sale, so it no longer drives a side to its one-share floor just before the budget is divided. That merge is what made the effect in this post large. A side can still reach the floor through sales, and the tests below cover that case.
+- **Budget.** The budget is no longer a gain-only update of $S$, divided by owned inventory at settlement. It is allocated once, at the close, by share-time: shares supplied times seconds supplied. The sides split it by average owned inventory times the lifetime price, and each provider receives its part of its side's share-time. The participation floor of 10^-18 share now applies to a side's average owned inventory over the market's life. The bounds above on the floor of the $S$ increment applied to budgets in $S$, and budgets no longer use $S$.
+- **Tests.** The model's replay now runs on two sides that share one clock and one budget: 200 histories, 224,005 operations and 6,649 inserted claims, with no difference for any provider or the treasury. At the 200 settlements, 312 sides were at their one-share floor. An adapted version of the regression test above, with two providers, both sides sold down to three shares and an 80,500 ugnot budget, requires exactly equal payouts with and without extra claims. The treasury receives at most 10 ugnot of rounding.
