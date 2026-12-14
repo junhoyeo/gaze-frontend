@@ -10,11 +10,11 @@ This record distinguishes the evidence collected for each integration layer. The
 
 | Check | Recorded result |
 | --- | --- |
-| `bun test` | 68 tests passed, zero failed, 799 assertions across four test files. |
-| `bun run check` | Zero errors and zero warnings; ten informational type-checker hints. |
+| `bun test` | 92 tests passed, zero failed, 947 assertions across five test files. |
+| `bun run check` | 60 files checked: zero errors, zero warnings and 18 informational hints. |
 | `bun run build` | 37 pages generated successfully. |
 | Live browser integration | Passed against the built application with a test-only wallet and RPC. |
-| Accessibility | Four automated WCAG A/AA audits reported zero violations. This does not replace manual accessibility review. |
+| Accessibility | Five automated WCAG A/AA audits reported zero violations. This does not replace manual accessibility review. |
 | Responsive layout | No horizontal overflow at 1440 px desktop or 390 px mobile. |
 | Runtime errors | No uncaught browser errors or unexpected query failures in the browser scenarios. |
 
@@ -33,8 +33,12 @@ The browser scenarios verified:
 - Editing the trade invalidates the previous quote.
 - A 40 GNOT fixture buy acquires 100 YES. A partial sale followed by reload reads **60.000003 YES and 0.000007 NO** from RPC, ignoring the Practice ledger.
 - Buy + vault requires explicit opposite-side and cooldown consent. The fixture credits the displayed wallet and opposite vault assets.
-- Wallet rejection preserves balances.
-- An interrupted lookup stays unknown. Reload recovery queries the original hash and does not request another signature.
+- A fixture wallet decline without execution preserves balances and retains the unresolved request until explicit acknowledgment.
+- An interrupted lookup stays unknown. Reload recovery queries the original hash and validates the full reviewed receipt identity without requesting another signature.
+- A signing attempt is retained before the wallet opens. A hashless or ambiguous wallet response survives reload and blocks another submission.
+- A hash pasted from wallet activity must match the included bytes, saved native calls and unique attempt memo. An unrelated same-account transaction cannot clear the request.
+- Explicit not-submitted acknowledgment clears only the saved request; it neither cancels nor resubmits a transaction.
+- Missing bank-query data is an error instead of an invented zero balance. Pre-dispatch failures are distinguished from hashless post-dispatch responses, including popup-close rejection after a transaction was accepted.
 - The executed route is decoded from the transaction receipt; the estimated route is not reused as execution evidence.
 
 These amounts are browser fixtures. They are not results of real wallet signing or Gno execution.
@@ -55,9 +59,11 @@ The built frontend was also rendered against a fresh real Gno node, with no inje
 
 The compact read report and served-source verification are in [`evidence/live-node-reads.json`](./evidence/live-node-reads.json) and [`evidence/live-node-source.json`](./evidence/live-node-source.json). The report's RPC address and anchor identify that disposable local session; they are not a reusable deployment configuration.
 
-## Actual native CLI round trip
+## Uniform pinned runtime and actual native CLI round trip
 
-The companion protocol work executed real native contract calls using the available `gnodev` and `gnokey` v1.8.1 binaries. These calls used the integration working tree. Its later JSON-only halted-fee correction was followed by focused tests; the fresh source-verified browser-read capture above uses the published commit.
+The same-source runtime gate is now complete locally. `gno`, `gnodev` and `gnokey` were built together from **`9956370d367859acac54491ab8b6a57022ed8662`**, using Go 1.25.9. Every binary embeds that revision and `vcs.modified=false`; checksums are retained in the companion evidence. The full suite passed: **17 protocol test packages plus four dependency test packages**, with one protocol package containing no tests. The ten focused Live scenarios and both parimutuel odds regressions are included.
+
+A fresh persistent node then served protocol commit `88619ac0a2e5b87b8b2f36b5a8d4c3e027a7f9bc`. All 48 production Gno files matched the clean checkout. Native buy/sell calls, an independent verifier and production frontend wire decoders all ran against this same pinned build.
 
 | Step | Observed state |
 | --- | --- |
@@ -65,27 +71,46 @@ The companion protocol work executed real native contract calls using the availa
 | Partial sale | 9,913,731 raw YES requested; 9,913,730 consumed; one raw YES returned. |
 | Sale proceeds | 4,975,106 ugnot, before separate chain charges. |
 | Reloaded position | **9,913,732 raw YES and zero NO**, matching independent token-balance queries. |
+| Buy chain charges | 1,353,100 ugnot, including signed gas fee and storage. |
+| Sale chain charges | 1,170,100 ugnot, including signed gas fee and storage. |
 
-Buy transaction: `184F0432C25F97D6E84EB00EAE56D9DF4CC9C51EAFBDF661A99DFC1F4F53C002`, inclusion height 105.
+Buy transaction: `B2A2ECF7CC5AC4F0DF7431B93AF386D9C21C4DCA92619FCBF4B56A0A5118916E`, inclusion height 5.
 
-Sale transaction: `22DF2DC751DB3E113CECA49B908794A5A74546BF431DB1672227F03AB9FA3DF0`, inclusion height 107.
+Sale transaction: `094A9C72E4E27505202BEACEDC672AE6613F028B12A1330976A6BAB28EF839E6`, inclusion height 7.
 
-The independent verifier reconciled route input/output, both outcome balances, gas/storage charges and the returned share. The production frontend's RPC and receipt decoders accepted actual node responses, including the large integer and native event encodings. Unmodified examples are retained in `tests/fixtures/live/native/`.
+The independent verifier fetched the hashes and position again from the running node. It reconciled route input/output, both outcome balances, actual signed gas fees, storage deposits and the returned share. The frontend's production Amino, market/position, quote, transaction, bank and receipt decoders accepted unmodified responses.
 
-The full chain-side evidence is in [the protocol PR's native record](https://github.com/junhoyeo/gauge/blob/88619ac0a2e5b87b8b2f36b5a8d4c3e027a7f9bc/docs/evidence/2026-12-14-live-native.json).
+The [same-runtime evidence](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) supersedes the earlier mixed-runtime result as the local runtime acceptance basis. The earlier v1.8.1 response fixtures remain in `tests/fixtures/live/native/` and the earlier read-only screenshots above retain their original runtime label.
 
-## Protocol tests and remaining gates
+## Two-account native lifecycle
 
-The protocol suite passed under Gno `9956370d367859acac54491ab8b6a57022ed8662`: 18 test packages and three packages without tests. Ten focused Live tests passed after the final halted-fee JSON correction. The two added parimutuel odds regressions also passed.
+The companion [native lifecycle runner](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/tools/live-devnet/lifecycle.py) passed **32 checks across 31 included transactions** on the uniform pinned build. Thirty succeeded; one immediate vault withdrawal deliberately failed on chain because its cooldown had not elapsed, preserving both wallet and vault inventories.
 
-That suite runtime differs from the available v1.8.1 native node/key binaries. The new builder and CI configuration pin all three binaries to the same source, but this local environment could not download the missing Go modules needed to complete that build. These two successful results do not satisfy the unified-runtime gate.
+Coverage includes split/merge; pooled ask and bid fills, claims, migration, withdrawal and depleted exit; a distinct recipient; explicit mint-and-vault; existing-share deposits; incentive funding; close, budget settlement, resolution, finalization and redemption. Both accounts' final YES and NO positions agreed with independent RPC and `gnokey` reads. Five bank-delta checks distinguish proceeds from gas, storage deposits and eligible storage unlock refunds. Seven offline verifier tests cover actual signed fees and malformed accounting data.
+
+One observed depleted ask exit returned 900,000 ugnot of sale proceeds and 974,400 ugnot of released storage. After its 1,000,000 ugnot signed fee, the bank balance increased by 874,400 ugnot. A storage refund must not be labeled as trading proceeds or vault yield.
+
+See the [lifecycle record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md) and its linked raw evidence. This run exercises actual native execution, but does not establish elapsed-time vault acceptance or real wallet approvals.
+
+## Real Adena desktop acceptance
+
+The opt-in [desktop acceptance runner](../tests/acceptance/README.md) loads the production UI and official Adena extension, requires human approval, captures observed extension-origin broadcasts and verifies the resulting native transactions and independent balances. It preserves the exact frontend/protocol revisions, manifest, binary hashes, extension version/hash, native calls, memo, fees, receipts and reloaded UI positions. No test provider or RPC relay is injected into that run.
+
+The official **Adena 1.24.0** release archive was downloaded and its SHA-256 verified. The actual extension release and a full Chrome 159 build are available. Read-only preflight succeeded against a fresh pinned node, including manifest, source, toolchain and release-archive checks. The container then prevented full Chrome startup because AF_UNIX process-singleton sockets are forbidden (`socket() failed: Operation not permitted`). The extension could not be loaded, so no real Adena signature or completed desktop round trip is claimed.
+
+The six acceptance-evidence helper tests are included in the 92-test frontend result. These helper tests and the browser fixture run do not replace the unexecuted human-approved extension flow. Follow the README on a desktop host with normal Chrome IPC support; the runner supplies the concrete remaining acceptance procedure.
+
+## Onyx preflight and remaining gates
+
+A read-only preflight confirmed `onyx-1`, HTTPS status/application responses and an advertised `v1.8.1-rc.1` runtime. CORS headers allowed the preview origin's request shape. `vm/qeval_json` reached the VM, but the configured `gno.land/r/gauge/router` package was absent. Exact-hash lookup accepted a nonexistent hash; a known included lookup and native simulation are still unverified. No package or transaction was submitted. See the [Onyx readiness record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
 
 Release acceptance still requires:
 
-1. A complete build and suite/native-call replay with all three binaries from the selected revision.
-2. A real Adena extension buy → partial sale → reload, independently verified through CLI queries.
-3. Two-account recipient behavior, wallet/network switching and rejection/lock behavior in the actual extension.
-4. Mature vault history, real elapsed cooldown, maker actions, settlement and redemption scenarios.
-5. Deployed Onyx runtime, namespace/import, query/simulation and browser-access compatibility checks, then the same wallet scenario there.
+1. A real Adena extension buy → partial sale → reload, with independent CLI evidence from the desktop runner.
+2. Two-wallet recipient behavior, account/network switching and extension lock/rejection cases.
+3. Mature vault history/depth and actual elapsed cooldown coverage, followed by the applicable wallet lifecycle scenarios.
+4. Review of per-action gas/storage budgets and a tested unsigned encoder before claiming automatic transaction simulation.
+5. Onyx namespace/publication rights, deployed-runtime compatibility, known-hash lookup, simulation and browser access, then the same two-account wallet flow there.
+6. Hosted CI execution. The original Actions jobs failed before runner assignment and before any workflow step; their specific startup cause was unavailable through the connector. Local passes do not establish hosted CI success.
 
 See the [implementation and release plan](./LIVE-INTEGRATION.md) for ownership, protocol semantics, source references and deployment sequencing.

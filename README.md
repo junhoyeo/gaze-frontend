@@ -99,6 +99,10 @@ The blog used to live at the root of the site. `vercel.json` redirects `/posts/<
 - `vercel.json`: the redirects from the old blog URLs
 - `astro.config.mjs`: the site URL and the Markdown and KaTeX setup
 
+## Real Adena acceptance
+
+The [desktop acceptance runner](tests/acceptance/README.md) uses the verified official Adena release, an isolated disposable profile, a pinned local node, and human wallet approvals. It records the buy → partial sale → reload flow and invokes independent CLI verification. This opt-in workflow is distinct from the injected-provider browser regression suite.
+
 ## Styling
 
 The blog's styling is intentionally minimal until the brand pass. Blog pages use black text on white, inverted to white on black for `prefers-color-scheme: dark`, with system fonts and a single column. The only other color is the `#f4f4f4` code background. Only blog pages load `src/styles/blog.css`, so the brand pass can replace that one file without touching the landing page.

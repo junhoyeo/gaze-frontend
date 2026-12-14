@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadManifest, validateManifest, type DeploymentManifest } from '../core/manifest';
 import { RpcClient, type DeploymentReadiness, type TransactionResult } from '../core/rpc';
 import { getAdenaAdapter, type AdenaAdapter, type WalletSnapshot } from '../core/wallet';
-import { TransactionController, type TransactionState, type PendingTransaction } from '../core/transactions';
+import { TransactionController, type TransactionState, type PendingTransaction, type ReceiptExpectation, type SigningAttempt } from '../core/transactions';
 import type { MsgCall } from '../core/messages';
 import { LiveApi } from '../data/api';
 import type { LiveMarket, RouteQuote } from '../data/types';
-import { decodeReceipts, receiptFromEvents } from '../data/schema';
+import { receiptForTransaction } from '../data/schema';
 import { errorText } from './primitives';
 
 const PREFERENCE_KEY = 'gaze.live.deployment.v1';
@@ -138,28 +138,11 @@ export function useLive(defaultManifestURL: string) {
 	}
 
 	async function afterExecution(execution: TransactionResult, context: {
-		account: string; marketId?: string; recipient?: string; expectsReceipt?: boolean; review?: Review;
+		account: string; marketId?: string; recipient?: string; expectsReceipt?: boolean; receiptExpectation?: ReceiptExpectation;
 	}, epoch: number) {
 		if (!rpc || !api || !manifest || epoch !== generation.current) throw new Error('Deployment changed before the transaction could be refreshed.');
 		const owner = context.account, recipient = context.recipient ?? owner;
-		const route = context.review?.route;
-		let actual: RouteQuote | null = null;
-		if (route) {
-			actual = receiptFromEvents(execution.events, {
-				action: route.action, marketId: route.marketId, account: owner, recipient,
-				buyYes: route.buyYes, input: route.inputAmount, allowVaultMint: route.allowVaultMint,
-				routerPath: manifest.realms.router, deadline: route.deadline,
-				minimumOutput: route.minimumOutput ?? undefined,
-			});
-		} else {
-			const emitted = decodeReceipts(execution.events, manifest.realms.router);
-			const matches = emitted.filter(item => item.account === owner && item.recipient === recipient
-				&& (!context.marketId || item.marketId === context.marketId));
-			if (matches.length > 1 || (context.expectsReceipt && matches.length !== 1) || (emitted.length > 0 && matches.length === 0)) {
-				throw new Error('No unique executed receipt matches the original pending account, recipient and market.');
-			}
-			actual = matches[0] ?? null;
-		}
+		const actual = receiptForTransaction(execution.events, context, manifest.realms.router);
 		const includedHeight = BigInt(execution.height);
 		if (actual && actual.observedHeight !== includedHeight) throw new Error('The receipt height differs from its transaction inclusion height.');
 		const request = ++readinessRequest.current;
@@ -195,12 +178,19 @@ export function useLive(defaultManifestURL: string) {
 		try {
 			if (account !== intent.account) throw new Error('Account changed. Review the transaction again.');
 			if (intent.deadline && intent.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired. Request a fresh quote.');
+			const route = intent.route;
+			if (route && route.minimumOutput === null) throw new Error('The reviewed trade is missing its minimum output. Request a new quote.');
+			const receiptExpectation: ReceiptExpectation | undefined = route ? {
+				action: route.action, buyYes: route.buyYes, allowVaultMint: route.allowVaultMint,
+				inputRaw: route.inputAmount.toString(), minimumOutputRaw: route.minimumOutput!.toString(),
+				bookLimitBps: route.bookLimitBps, deadline: route.deadline.toString(),
+			} : undefined;
 			await controller.submit({
 				account: intent.account, label: intent.label, messages: intent.messages, marketId: intent.market?.id,
-				recipient: intent.recipient ?? intent.route?.recipient ?? intent.account, deadline: intent.deadline?.toString(), expectsReceipt: !!intent.route,
+				recipient: intent.recipient ?? route?.recipient ?? intent.account, deadline: intent.deadline?.toString(), expectsReceipt: !!route, receiptExpectation,
 			}, execution => afterExecution(execution, {
 				account: intent.account, marketId: intent.market?.id, recipient: intent.recipient ?? intent.route?.recipient ?? intent.account,
-				expectsReceipt: !!intent.route, review: intent,
+				expectsReceipt: !!route, receiptExpectation,
 			}, epoch));
 		} catch (e) { if (epoch === generation.current) setError(errorText(e)); }
 	}
@@ -208,14 +198,35 @@ export function useLive(defaultManifestURL: string) {
 	async function recover(pending: PendingTransaction) {
 		if (!controller) return;
 		const epoch = generation.current;
-		setError('');
+		setError(''); setReceipt(null); setReceiptMarket(null);
 		try { await controller.recover(pending, execution => afterExecution(execution, pending, epoch)); }
 		catch (e) { if (epoch === generation.current) setError(errorText(e)); }
 	}
 
+	async function recoverSigningAttempt(attempt: SigningAttempt, hash: string) {
+		if (!controller) return;
+		const epoch = generation.current;
+		setError(''); setReceipt(null); setReceiptMarket(null);
+		try {
+			if (account !== attempt.account) throw new Error('Connect the account that requested this transaction.');
+			await controller.recoverSigningAttempt(attempt, hash, execution => afterExecution(execution, attempt, epoch));
+		} catch (e) { if (epoch === generation.current) setError(errorText(e)); }
+	}
+
+	function markNotSubmitted(attempt: SigningAttempt, checkedWallet: boolean) {
+		if (!controller) return;
+		setError('');
+		try {
+			if (account !== attempt.account) throw new Error('Connect the account that requested this transaction.');
+			controller.markNotSubmitted(attempt, checkedWallet);
+			setReceipt(null); setReceiptMarket(null);
+		} catch (e) { setError(errorText(e)); }
+	}
+
 	function openReview(next: Review) {
-		if (busy || controller?.getSnapshot().phase === 'unknown') throw new Error('Finish checking the current transaction before starting another.');
-		if (controller?.listPending(next.account).length) throw new Error('Check this account’s existing pending transaction in Activity before signing again.');
+		const current = controller?.getSnapshot();
+		if (busy || (current?.phase === 'unknown' && current.intent?.account === next.account)) throw new Error('Finish checking this account’s current transaction before starting another.');
+		if (controller?.listPending(next.account).length || controller?.listSigningAttempts(next.account).length) throw new Error('Resolve this account’s existing transaction or signing request in Activity before signing again.');
 		if (!readiness?.canSign) throw new Error(readiness?.reason ?? 'This deployment is not ready to sign.');
 		if (!account || next.account !== account) throw new Error('Connect the account that will sign this transaction.');
 		setReview(next);
@@ -224,6 +235,7 @@ export function useLive(defaultManifestURL: string) {
 	return { manifest, api, rpc, readiness, adapter, wallet, account, balance, revision, loading, error, setError,
 		configure, connect, refresh, review, openReview, closeReview: () => setReview(null), submit,
 		transaction, receipt, receiptMarket, busy, recover, pending: controller && account ? controller.listPending(account) : [],
+		signingAttempts: controller && account ? controller.listSigningAttempts(account) : [], recoverSigningAttempt, markNotSubmitted,
 	};
 }
 

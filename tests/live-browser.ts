@@ -184,17 +184,29 @@ try {
   await screenshot('06-live-mobile-vault-position.png');
   report.checks.push('Buy + vault requires explicit opposite-side and cooldown consent; native mint credits the displayed wallet and vault assets');
 
-  // Rejected wallet approval remains distinct from unknown execution.
+  // Adena uses the same rejection response for explicit Cancel and popup close
+  // after dispatch. The dApp must retain both until Activity resolves them.
   await ticket().getByRole('button', { name: 'Trade', exact: true }).click();
   await ticket().getByRole('button', { name: 'Buy', exact: true }).click();
   await quote('1'); await review();
   const beforeRejected = { ...fixture.assets() };
   fixture.nextWalletOutcome = 'reject';
   await confirm();
-  await page.getByRole('heading', { name: 'Request rejected', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
   assert.deepEqual(fixture.assets(), beforeRejected);
   assert.equal(fixture.walletCalls.length, 4);
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByText('If this request was not submitted', { exact: true }).click();
+  assert(await button('Mark as not submitted').isDisabled());
+  await page.getByRole('checkbox', { name: 'I checked Adena’s activity and confirm this request was not submitted.', exact: true }).check();
+  await button('Mark as not submitted').click();
+  await page.getByRole('heading', { name: 'Request marked not submitted', exact: true }).waitFor();
+  assert.deepEqual(fixture.assets(), beforeRejected);
+  assert.equal(fixture.walletCalls.length, 4, 'Acknowledging an unsubmitted request must not send a replacement');
+  report.checks.push('A rejection response retains its request across reload; clearing it requires explicit wallet-inspection acknowledgment and never sends a replacement');
 
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
   await quote('1'); await review();
   fixture.nextWalletOutcome = 'lookup-unavailable';
   await confirm();
@@ -210,10 +222,58 @@ try {
   assert.equal(fixture.walletCalls.length, 5, 'Recovery must only query the original hash');
   await screenshot('07-live-mobile-recovered-transaction.png');
   await audit('Mobile recovered activity');
-  report.checks.push('Rejection preserves balances; interrupted lookup stays unknown; reload and recovery query the original hash without another wallet request');
+  report.checks.push('Interrupted lookup stays unknown; reload and recovery query the original hash without another wallet request');
+
+  // A successful wallet response can still lose the hash. The saved request must
+  // survive reload and only match the transaction with its exact call and memo.
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await quote('1'); await review();
+  fixture.nextWalletOutcome = 'hashless';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 6);
+  const hashlessHash = [...fixture.transactions.keys()].at(-1)!;
+  const otherHash = [...fixture.transactions.keys()][0]!;
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 6, 'A hashless response must not be rebroadcast on reload');
+  assert(await button('Verify supplied hash').isDisabled());
+  await page.getByText('If this request was not submitted', { exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await screenshot('08-live-desktop-unresolved-request.png');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(otherHash);
+  await button('Verify supplied hash').click();
+  await page.getByText('This transaction has a different signing-attempt memo. Check the hash in Adena.', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(hashlessHash);
+  await button('Verify supplied hash').click(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 6, 'Manual hash recovery must never request another signature');
+  assert.equal(await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).count(), 0);
+  await screenshot('09-live-mobile-hashless-recovery.png');
+  await audit('Mobile hashless request recovery');
+  report.checks.push('Hashless signing attempts survive reload; a different same-account transaction is rejected; the matching hash verifies native bytes and memo without another signature');
+
+  // The same popup rejection can arrive after successful submission. Retaining
+  // this request is necessary even though an earlier identical response was unsent.
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await quote('1'); await review();
+  fixture.nextWalletOutcome = 'closed-after-submit';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  const closedHash = [...fixture.transactions.keys()].at(-1)!;
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(closedHash);
+  await button('Verify supplied hash').click(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 7);
+  assert.equal(await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).count(), 0);
+  report.checks.push('A popup-close rejection after accepted submission remains unresolved across reload and recovers by its exact hash without another signature');
 
   await page.goto(`${origin}/app/live/portfolio/`); await ready();
-  await positionMetric('YES in wallet').filter({ hasText: '67.500003' }).waitFor();
+  await positionMetric('YES in wallet').filter({ hasText: '72.500003' }).waitFor();
   await noOverflow('Mobile portfolio');
   await audit('Mobile live portfolio');
   assert.deepEqual(errors, [], 'Browser errors');

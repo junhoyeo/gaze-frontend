@@ -14,12 +14,13 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 	const desk = useLive(manifestURL);
 	const [settings, setSettings] = useState(false);
 	const selected = view as View;
+	const unresolved = desk.pending.length + desk.signingAttempts.length;
 	return <div className="live-app">
 		<a href="#live-main" className="skip-link">Skip to content</a>
 		<header className="live-header"><div className="wrap live-header-row">
 			<a className="live-brand" href="/" aria-label="Gaze home"><img src="/landing/gaze-wordmark.svg" width="103" height="29" alt="Gaze" /></a>
 			<nav className="live-mode" aria-label="Market mode"><a href="/app/markets/">Practice</a><a href="/app/live/markets/" aria-current="page">Live</a></nav>
-			<nav className="live-nav" aria-label="Live navigation"><a href="/app/live/markets/" aria-current={selected === 'markets' || selected === 'market' ? 'page' : undefined}>Markets</a><a href="/app/live/portfolio/" aria-current={selected === 'portfolio' ? 'page' : undefined}>Portfolio</a><a href="/app/live/activity/" aria-current={selected === 'activity' ? 'page' : undefined}>Activity{desk.pending.length > 0 ? ` (${desk.pending.length})` : ''}</a></nav>
+			<nav className="live-nav" aria-label="Live navigation"><a href="/app/live/markets/" aria-current={selected === 'markets' || selected === 'market' ? 'page' : undefined}>Markets</a><a href="/app/live/portfolio/" aria-current={selected === 'portfolio' ? 'page' : undefined}>Portfolio</a><a href="/app/live/activity/" aria-current={selected === 'activity' ? 'page' : undefined}>Activity{unresolved > 0 ? ` (${unresolved})` : ''}</a></nav>
 			<button className="live-network" onClick={() => setSettings(true)} disabled={desk.busy}><span className="status-dot" />{desk.readiness ? desk.manifest?.label ?? desk.manifest?.chainId : 'Configure network'}<Settings2 size={13} /></button>
 			<button className="live-wallet" onClick={() => desk.account ? setSettings(true) : void desk.connect()} disabled={desk.loading}><Wallet size={15} />{desk.account ? short(desk.account, 5) : 'Connect Adena'}</button>
 		</div></header>

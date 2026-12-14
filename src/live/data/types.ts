@@ -202,6 +202,7 @@ export interface ReceiptBinding {
   routerPath?: string;
   deadline?: bigint;
   minimumOutput?: bigint;
+  bookLimitBps?: number;
 }
 
 export interface RoutePercentage {

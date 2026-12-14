@@ -135,9 +135,9 @@ export class AdenaAdapter {
     let response: AdenaResponse;
     try { response = await this.provider.DoContract(structuredClone(request)); }
     catch (error) {
-      if (isRejected(error)) throw new WalletRequestError('The wallet request was rejected.', 'rejected', error);
       throw new WalletRequestError('Adena did not return a transaction result. Check wallet activity before creating another transaction.', 'unknown', error);
     }
+    if (!response || typeof response !== 'object') throw new WalletRequestError('Adena returned no transaction response. Check wallet activity before creating another transaction.', 'unknown', response);
     // A hash is enough to begin independent verification, even if wallet-side status is ambiguous.
     const data = response.data && typeof response.data === 'object' ? response.data as Record<string, unknown> : {};
     if (typeof data.hash === 'string') {
@@ -145,11 +145,12 @@ export class AdenaAdapter {
       catch { throw new WalletRequestError('Adena returned an invalid hash. Check wallet activity before retrying.', 'unknown', response); }
     }
     if (response.status !== 'success') {
-      try { requireSuccess(response); }
-      catch (error) {
-        if (error instanceof WalletRequestError && (error.kind === 'rejected' || error.kind === 'locked')) throw error;
-        throw new WalletRequestError('Adena reported a transaction error without a hash. Check wallet activity before creating another transaction.', 'unknown', response);
-      }
+      // In Adena 1.24.0 TRANSACTION_REJECTED is also the popup-close fallback.
+      // It can be delivered after signing/broadcast started, so even an explicit
+      // rejection response cannot establish that this dispatched call was unsent.
+      throw new WalletRequestError(isRejected(response)
+        ? 'Adena closed or rejected the request without a hash. It may already have been submitted; check wallet activity before creating another transaction.'
+        : 'Adena reported a transaction error without a hash. Check wallet activity before creating another transaction.', 'unknown', response);
     }
     throw new WalletRequestError('Adena returned no transaction hash. Check wallet activity before creating another transaction.', 'unknown', response);
   }
@@ -192,7 +193,9 @@ function isRejected(value: unknown): boolean {
   if (value instanceof Error) return /\buser\s+(?:has\s+)?(?:rejected|cancelled|canceled|denied)\b|\b(?:request|signature)\s+(?:was\s+)?(?:rejected|cancelled|canceled)\s+by\s+(?:the\s+)?user\b/i.test(value.message);
   if (typeof value !== 'object' || value === null) return false;
   const response = value as Record<string, unknown>;
-  return typeof response.type === 'string' && /REJECT|CANCEL|DENIED/.test(response.type);
+  // These names identify a wallet decision/close response for UI wording only.
+  // After DoContract, none of them establishes that submission did not happen.
+  return typeof response.type === 'string' && /^(TRANSACTION_REJECTED|SIGN_REJECTED|CONNECTION_REJECTED|ADD_NETWORK_REJECTED|SWITCH_NETWORK_REJECTED)$/.test(response.type);
 }
 
 function readAccount(value: unknown): WalletAccount {

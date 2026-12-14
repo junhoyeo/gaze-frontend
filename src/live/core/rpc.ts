@@ -1,6 +1,7 @@
 import { int64Amount, rawAmount } from './amounts';
 import { assertGnoAddress, assertRealmPath, base64ToBytes, bytesToBase64, decodeText, normalizeTxHash, record, txHashToBase64 } from './encoding';
 import { normalizeRpcUrl, type DeploymentManifest } from './manifest';
+import { decodeNativeTransaction } from './native-transaction';
 
 export type GnoPrimitive = string | bigint | boolean | number | null;
 export interface NodeStatus {
@@ -24,6 +25,8 @@ export interface TransactionResult {
   error?: string;
   gasWantedRaw: string;
   gasUsedRaw: string;
+  /** Actual ugnot fee in included native Tx bytes, when the supported ABI decodes. */
+  feeRaw?: string;
   events: unknown[];
   data?: string;
   raw: unknown;
@@ -179,7 +182,10 @@ export class RpcClient {
 
   async getBalance(address: string, height = '0', signal?: AbortSignal): Promise<bigint> {
     const response = await this.abciQuery(`bank/balances/${assertGnoAddress(address)}`, new Uint8Array(), height, signal);
-    return response.data ? parseBankBalance(decodeText(response.data)) : 0n;
+    // Even an empty bank balance is an encoded JSON coin string (\"\"). A
+    // missing query payload is not evidence that the account owns zero coins.
+    if (!response.data) throw new RpcError('The node returned no bank balance data.', 'format');
+    return parseBankBalance(decodeText(response.data));
   }
 
   async blockHash(height: string, signal?: AbortSignal): Promise<string> {
@@ -266,10 +272,16 @@ export function decodeTransactionResult(value: unknown, expectedHash?: string): 
     try { events = JSON.parse(events); } catch { throw new RpcError('Malformed execution events.', 'format'); }
   }
   if (!Array.isArray(events)) throw new RpcError('Execution events must be an array.', 'format');
+  let feeRaw: string | undefined;
+  if (typeof tx.tx === 'string') {
+    try { feeRaw = decodeNativeTransaction(tx.tx).fee.gasFeeRaw; }
+    catch { /* Unsupported bytes never become an invented actual fee. */ }
+  }
   return {
     hash, height, success: !error, ...(error ? { error } : {}),
     gasWantedRaw: wireInteger(deliver.GasWanted ?? '0', 'Gas wanted'),
     gasUsedRaw: wireInteger(deliver.GasUsed ?? '0', 'Gas used'), events,
+    ...(feeRaw !== undefined ? { feeRaw } : {}),
     ...(typeof base.Data === 'string' ? { data: base.Data } : {}), raw: value,
   };
 }

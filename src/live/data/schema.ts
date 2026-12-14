@@ -1,5 +1,6 @@
 import { INT64_MAX, UINT256_MAX } from '../core/amounts';
 import { assertGnoAddress, assertRealmPath, record } from '../core/encoding';
+import type { TransactionIntent } from '../core/transactions';
 import { marketId } from './actions';
 import type {
   BookLevel, BookPosition, LiveMarket, LivePosition, MarketPage, OutcomeBook,
@@ -148,9 +149,28 @@ export function receiptFromEvents(events: unknown[], binding: ReceiptBinding): R
     && receipt.account === binding.account && receipt.recipient === binding.recipient && receipt.buyYes === binding.buyYes
     && receipt.inputAmount === binding.input && receipt.allowVaultMint === binding.allowVaultMint
     && (binding.deadline === undefined || receipt.deadline === binding.deadline)
-    && (binding.minimumOutput === undefined || receipt.minimumOutput === binding.minimumOutput));
+    && (binding.minimumOutput === undefined || receipt.minimumOutput === binding.minimumOutput)
+    && (binding.bookLimitBps === undefined || receipt.bookLimitBps === binding.bookLimitBps));
   if (matches.length !== 1) throw new Error('No unique executed receipt matches the signed trade. Refresh balances and inspect this transaction; do not resubmit automatically.');
   return matches[0]!;
+}
+
+/** Uses the same reviewed parameters during submission and query-only recovery. */
+export function receiptForTransaction(events: unknown[], context: Pick<TransactionIntent,
+  'account' | 'recipient' | 'marketId' | 'expectsReceipt' | 'receiptExpectation'>, routerPath: string): RouteQuote | null {
+  if (!context.expectsReceipt) {
+    if (decodeReceipts(events, routerPath).length > 0) throw new Error('The transaction emitted a trade receipt for a different reviewed action.');
+    return null;
+  }
+  const expected = context.receiptExpectation;
+  if (!expected || !context.marketId || !context.recipient) {
+    throw new Error('This pending trade has no complete reviewed parameters. Its receipt cannot be confirmed automatically; inspect the original transaction.');
+  }
+  return receiptFromEvents(events, {
+    action: expected.action, marketId: context.marketId, account: context.account, recipient: context.recipient,
+    buyYes: expected.buyYes, input: BigInt(expected.inputRaw), allowVaultMint: expected.allowVaultMint,
+    deadline: BigInt(expected.deadline), minimumOutput: BigInt(expected.minimumOutputRaw), bookLimitBps: expected.bookLimitBps, routerPath,
+  });
 }
 
 function decodeAllocation(value: unknown): RouteAllocation {

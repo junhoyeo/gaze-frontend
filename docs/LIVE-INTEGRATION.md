@@ -92,7 +92,8 @@ Corrections to the issue’s original specification are deliberate:
 | Deployment identity | `src/live/core/manifest.ts` | Versioned manifest, RPC normalization, realm paths, runtime/protocol revisions, gas/storage budgets and immutable anchor. |
 | Wallet | `src/live/core/wallet.ts` | Browser-only Adena detection, establishment, account/network reads and events, explicit network selection and native signing. |
 | RPC | `src/live/core/rpc.ts` | JSON-RPC errors, Amino primitive decoding, structured query envelopes, exact bank balances, anchor checks and transaction lookup. |
-| Transaction controller | `src/live/core/transactions.ts` | Frozen reviewed intent, funds checks, sign request, exact-hash polling, failure classification, pending references and recovery. |
+| Transaction controller | `src/live/core/transactions.ts` | Frozen reviewed intent, durable signing attempts, funds checks, exact-hash polling, failure classification and recovery. |
+| Native transaction identity | `src/live/core/native-transaction.ts` | Bounded decoding of actual native calls, memo and signed fees for hash verification and manual recovery. |
 | Data contract | `src/live/data/types.ts`, `schema.ts` | Strict versioned models, raw amount validation, receipt emitter/binding checks and conservation. |
 | Chain queries | `src/live/data/api.ts` | Bounded market discovery, wallet-inclusive portfolio scans, policy-aware buy/sell/mint quotes and public view calls. |
 | Native actions | `src/live/data/actions.ts` | Reviewed primitive `MsgCall` builders for trading, maker, vault, complete-set and lifecycle actions. |
@@ -100,7 +101,7 @@ Corrections to the issue’s original specification are deliberate:
 | Presentation | `src/live/ui/` | Setup, market discovery/detail, trading, route visualization, review, portfolio, transaction status and recovery. |
 | Runtime routes | `src/pages/app/live/` | Static shells whose market IDs are resolved from query parameters at runtime. |
 
-The existing `src/app/` stays the Practice implementation. Live imports no practice simulator or ledger. Browser storage holds deployment preferences and pending transaction references, never authoritative balances. Pending references include the deployment, chain, account, RPC, protocol revision and immutable block anchor.
+The existing `src/app/` stays the Practice implementation. Live imports no practice simulator or ledger. Browser storage holds deployment preferences, reviewed signing instructions and pending references, never authoritative balances. Signing attempts and references include the deployment, chain, account, RPC, protocol revision and immutable block anchor.
 
 ## 5. Wallet strategy and source decisions
 
@@ -153,9 +154,11 @@ Before signing, the controller rechecks node identity, the immutable anchor, the
 
 Adena’s submission response is not execution evidence. The controller normalizes the returned hash, polls that exact transaction, checks the authoritative execution result and only then refreshes state. HTTP 200 responses can still contain RPC or execution errors.
 
-During the original submission, the actual receipt must match the configured emitter and reviewed action, market, caller, recipient, outcome, amount, policy, deadline and minimum-output floor. A missing or ambiguous receipt prevents the UI from inventing a route. Reload recovery verifies the exact transaction and stored account, recipient, market and receipt requirement, then decodes its actual receipt and rereads both parties’ affected positions where applicable. The complete original quote is not retained as authoritative state.
+During submission and reload recovery, the actual receipt must match the configured emitter and reviewed action, market, caller, recipient, outcome, amount, policy, book limit, deadline and minimum-output floor. A missing or ambiguous receipt prevents the UI from inventing a route. The exact reviewed trade identity persists through reload; legacy references without it cannot automatically confirm. The complete quote is not retained as an authoritative balance or executed allocation. Both parties’ affected positions are reread where applicable.
 
-A timeout remains unknown. Recovery is query-only. It never calls the wallet a second time. The UI blocks another submission while an unresolved transaction reference remains, and directs the user to Activity. If the wallet provides no usable hash, the interface preserves the uncertainty and asks the user to inspect wallet activity.
+Before opening Adena, the controller writes and reads back a scoped signing-attempt record. A timeout or response without a usable hash remains unknown across reload and blocks another submission. Activity supports checking a hash supplied from wallet activity; the included native transaction must match the saved calls and unique attempt memo. Alternatively, the user can explicitly mark the request as not submitted after checking the wallet. Neither path automatically signs again. A failure detected before `DoContract` dispatch clears the attempt; every hashless result after dispatch retains it.
+
+That includes Adena's `TRANSACTION_REJECTED` response: the inspected 1.24.0 extension uses it when an approval popup is manually closed, which can happen after broadcast has begun. The app cannot infer a failed submission from that response. See the pinned [popup-close handler](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/inject/message/methods/common.ts#L174-L191), [DoContract fallback](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/inject/message/methods/transaction.ts#L136-L156), and [broadcast order](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/pages/popup/wallet/approve-transaction-main/index.tsx#L592-L618).
 
 ## 8. Financial presentation and position completeness
 
@@ -167,7 +170,7 @@ average price = actual acquisition cost / desired shares
 gross payout multiple = gross winning redemption / acquisition cost
 ```
 
-The estimate uses quote fills; the confirmed view uses actual receipt fills. Best visible ask and pool spot are never substituted for the average price of the requested size. Settlement fees, gas and storage charges have separate labels. The displayed winning-profit estimate explicitly excludes future claim/redemption gas and unknown storage charges.
+The estimate uses quote fills; the confirmed view uses actual receipt fills. Best visible ask and pool spot are never substituted for the average price of the requested size. Adena may recalculate the fee and gas limit during approval, so the pre-signing amount is labeled a configured gas estimate. After execution, the actual included native fee is used when decoded. Settlement fees, gas, storage deposits and storage unlock refunds remain distinct. The displayed winning-profit estimate excludes future claim/redemption gas and unknown storage charges.
 
 Buy + vault displays wallet shares, opposite inventory and an outcome-dependent asset table. Current portfolio values include wallet and vault assets and combined claimable collateral; future vault sales and maker fills can change them. No cost basis is reconstructed from current balances alone.
 
@@ -179,7 +182,7 @@ Use the companion protocol’s launcher, deterministic fixture seeder, manifest 
 
 Required manifest fields are `schemaVersion`, `deploymentId`, `chainId`, `rpcUrl`, `protocolRevision`, `gnoRevision`, `realms`, `coinDenom`, `shareDecimals`, `gas`, `capabilities` and an immutable `anchor` for signing. Gas fees and storage caps are explicit decimal strings. Remote RPC URLs require HTTPS; local loopback development may use HTTP.
 
-The selected protocol-suite runtime is Gno `9956370d367859acac54491ab8b6a57022ed8662`. Build `gno`, `gnodev` and `gnokey` together from that source revision before calling the environment fully pinned. This task also obtained successful native CLI transactions with available v1.8.1 node/key binaries; that mixed-runtime smoke result is recorded separately and does not satisfy the uniform-runtime gate.
+The selected runtime is Gno `9956370d367859acac54491ab8b6a57022ed8662`. All three binaries were built from that clean source with Go 1.25.9. The clean-cache suite and real native buy/partial-sale/reload scenario now pass together under that pin; the earlier mixed-runtime v1.8.1 result remains a separate historical record. A two-account native lifecycle run also passed 32 assertions across 31 included transactions, including one expected cooldown rejection. See the protocol’s [pinned evidence](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) and [lifecycle acceptance](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md).
 
 Frontend commands:
 
@@ -200,9 +203,9 @@ Load the generated manifest in Live settings, or place it at `public/deployments
 | Protocol correctness | Full suite, policy opt-out, partial fill/refund, three-venue allocation, explicit mint cooldown, sale leftovers, odds regression. | Automated contract tests. |
 | Data/runtime compatibility | Actual node status/ABI/bank/qeval/anchor/transaction responses decoded by frontend code; unknown/failed/rejected cases tested. | Automated and native-node checks. |
 | Browser integration | Actual UI exercised with a test provider/RPC: buy, partial sale, reload, consent, quote invalidation, recovery, responsive layout and accessibility. | Regression coverage, not extension signing. |
-| Uniform runtime | All three binaries built from the selected Gno revision; same suite and direct calls rerun together. | Required before local wallet acceptance is called reproducible. |
+| Uniform runtime | All three binaries built from the selected Gno revision; same suite and direct calls rerun together. | Passed locally; hosted CI remains separate. |
 | Real Adena local acceptance | User approves buy and sale in the actual extension; independent CLI reads match the reloaded UI. | Release gate. |
-| Full lifecycle | Mature vault depth, real elapsed cooldown, maker claims/withdrawals, recipient account, settlement and redemption. | Scenario acceptance after the reference trade. |
+| Full lifecycle | Mature vault depth, real elapsed cooldown, maker claims/withdrawals, recipient account, settlement and redemption. | Two-account native maker/recipient/settlement checks passed; mature-vault and elapsed-time wallet scenarios remain. |
 | Onyx | Deployed runtime/API compatibility, HTTPS RPC/CORS, namespace/import review and the same two-account Adena scenario. | Separate release candidate. |
 
 The verified native CLI example bought 19,827,462 raw YES for 10,000,000 ugnot. A requested sale of 9,913,731 raw YES consumed 9,913,730 and returned one raw YES. Fresh position reads and independent CLI balance queries showed **9,913,732 raw YES and zero NO**. This is a useful regression for the UI’s exact accounting, and is explicitly not a wallet-extension signing result.
@@ -215,12 +218,12 @@ The accompanying [validation record](./LIVE-VALIDATION.md) separates unit, brows
 
 The draft is intended for code review and local integration testing. Before a public Live launch:
 
-1. Complete the unified-runtime build and real Adena reference round trip.
+1. Complete the real Adena reference round trip using the [desktop acceptance runner](../tests/acceptance/README.md). Its official extension archive, pinned-node preflight and read-only collector were checked. Full Chrome could not start in the authoring environment because local IPC sockets are prohibited; no real extension signature is claimed.
 2. Exercise two accounts, recipient semantics, network/account switching during review and wallet lock/rejection behavior in the extension.
 3. Complete mature-vault and elapsed-time lifecycle acceptance. Unit time manipulation does not replace that evidence.
 4. Wire a tested unsigned transaction encoder to `simulateEncodedTransaction` if automatic simulation is offered. The current UI accurately labels its configured gas budget and does not claim a simulation ran.
 5. Review gas limits and storage caps for every action against the deployed runtime; do not rely on one fixture’s defaults for a public deployment.
-6. Validate Onyx (`onyx-1`) and its [documented RPC](https://docs.gno.land/resources/gnoland-networks/), `https://rpc.onyx.testnets.gno.land:443`, separately. Fixed protocol imports and trusted realm paths require coordinated deployment changes if the namespace changes.
+6. Complete Onyx deployment acceptance. Read-only preflight confirmed `onyx-1`, advertised build `v1.8.1-rc.1`, structured query handling and permissive CORS headers at the [documented RPC](https://docs.gno.land/resources/gnoland-networks/), `https://rpc.onyx.testnets.gno.land:443`. The Gaze router was absent at its trusted path. Simulation, known-transaction lookup and wallet execution still need the deployed package set. Fixed protocol imports require coordinated changes if the namespace changes. See the [Onyx readiness record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
 7. Add a complete ownership/history index when bounded market scans are no longer sufficient. Historical charts and cost basis stay unavailable until real history exists.
 
 The [official wallet documentation](https://docs.gno.land/users/wallets/), [Adena documentation](https://docs.adena.app/) and inspected source revisions above are the implementation references. They describe capabilities; actual deployment and browser acceptance evidence determines when the feature is ready to release.

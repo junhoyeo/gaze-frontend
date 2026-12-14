@@ -12,7 +12,8 @@ import {
   conditionalBidShares, formatRatio, maxSpendable, minimumOutput, outcomeValues,
   payoutPreview, quoteOutcomeValues, routePercentages,
 } from '../src/live/data/pricing';
-import { decodeMarket, decodePosition, decodeReceipts, decodeRouteQuote, receiptFromEvents } from '../src/live/data/schema';
+import { decodeMarket, decodePosition, decodeReceipts, decodeRouteQuote, receiptForTransaction, receiptFromEvents } from '../src/live/data/schema';
+import type { ReceiptExpectation } from '../src/live/core/transactions';
 import type { ReceiptBinding } from '../src/live/data/types';
 
 // Canonical addresses from the protocol's native-node fixture. No secrets.
@@ -236,6 +237,26 @@ describe('chain-bound quote and receipt reads', () => {
     expect(() => receiptFromEvents([event(actual)], { ...binding, recipient: ACCOUNT })).toThrow('unique');
     expect(() => receiptFromEvents([event(actual), event(actual)], binding)).toThrow('unique');
     expect(() => receiptFromEvents([event(buyWire())], binding)).toThrow('estimated quote');
+  });
+
+  test('uses every persisted reviewed trade field when confirming a recovered receipt', () => {
+    const actual = { ...buyWire(), kind: 'receipt', minimumOutputRaw: '248750000' };
+    const receiptExpectation: ReceiptExpectation = {
+      action: 'buy', buyYes: true, inputRaw: '100000000', allowVaultMint: false,
+      minimumOutputRaw: '248750000', bookLimitBps: 9999, deadline: EXPIRY.toString(),
+    };
+    const pending = { account: ACCOUNT, recipient: RECIPIENT, marketId: ID, expectsReceipt: true, receiptExpectation };
+    expect(receiptForTransaction([event(actual)], pending, ROUTER)?.kind).toBe('receipt');
+    const mismatches: Partial<ReceiptExpectation>[] = [
+      { action: 'sell' }, { buyYes: false }, { inputRaw: '1' }, { allowVaultMint: true },
+      { minimumOutputRaw: '248749999' }, { bookLimitBps: 9998 }, { deadline: (EXPIRY + 1n).toString() },
+    ];
+    for (const changed of mismatches) {
+      expect(() => receiptForTransaction([event(actual)], { ...pending, receiptExpectation: { ...receiptExpectation, ...changed } }, ROUTER)).toThrow('unique');
+    }
+    expect(() => receiptForTransaction([event(actual)], { ...pending, receiptExpectation: undefined }, ROUTER)).toThrow('complete reviewed parameters');
+    expect(() => receiptForTransaction([event(actual)], { ...pending, expectsReceipt: false }, ROUTER)).toThrow('different reviewed action');
+    expect(receiptForTransaction([], { account: ACCOUNT }, ROUTER)).toBeNull();
   });
 
   test('queries the exact policy ABI and rejects a quote bound to another account', async () => {

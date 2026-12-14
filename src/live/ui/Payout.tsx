@@ -7,7 +7,7 @@ function ratio(numerator: bigint, denominator: bigint, digits = 2) {
 	return formatRatio(numerator, denominator, digits);
 }
 
-export function Payout({ route, gasFee }: { route: RouteQuote; market: LiveMarket; gasFee: bigint }) {
+export function Payout({ route, gasFee, gasFeeIsActual = false }: { route: RouteQuote; market: LiveMarket; gasFee: bigint; gasFeeIsActual?: boolean }) {
 	const separateRecipient = route.recipient !== route.account;
 	if (route.action === 'sell') return <dl className="live-metrics">
 		<Metric label="Collateral received" value={amount(route.collateralOut, 'GNOT')} />
@@ -32,6 +32,6 @@ export function Payout({ route, gasFee }: { route: RouteQuote; market: LiveMarke
 		<Metric label="Average execution price" value={`${ratio(cost, gross, 6)} GNOT`} />
 		<Metric label="Gross payout multiple" value={`${ratio(gross, cost)}×`} detail="Gross winning redemption ÷ acquisition cost." />
 		<Metric label="Gross winning payout" value={amount(gross, 'GNOT')} />
-		{separateRecipient ? <Metric label="Recipient’s estimated net winning redemption" value={amount(gross - settlementFee, 'GNOT')} detail="The caller pays the acquisition cost and chain charges. These assets belong to a different recipient." /> : <Metric label="Estimated profit if selected outcome wins" value={amount(gross - settlementFee - cost - gasFee, 'GNOT')} detail={`After estimated ${route.resolverFeeBps} bps settlement fee and this transaction’s gas; excludes storage charges and future claim/redemption gas.`} />}
+		{separateRecipient ? <Metric label="Recipient’s estimated net winning redemption" value={amount(gross - settlementFee, 'GNOT')} detail="The caller pays the acquisition cost and chain charges. These assets belong to a different recipient." /> : <Metric label="Estimated profit if selected outcome wins" value={amount(gross - settlementFee - cost - gasFee, 'GNOT')} detail={`After estimated ${route.resolverFeeBps} bps settlement fee and ${gasFeeIsActual ? 'the signed transaction fee' : 'the configured gas estimate'}; excludes storage charges and future claim/redemption gas.`} />}
 	</dl>;
 }

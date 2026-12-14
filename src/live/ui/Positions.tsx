@@ -81,7 +81,7 @@ function BookOrder({ desk, market, order }: { desk: LiveDesk; market: LiveMarket
 		try {
 			const ctx = { manifest: desk.manifest, account: desk.account };
 			const params = { marketId: market.id, isYes: order.isYes, isBid: order.isBid, priceBps: order.priceBps };
-			const nextPrice = parseUnits(price || '0', 4);
+			const nextPrice = kind === 'migrate' ? parseUnits(price || '0', 4) : 0n;
 			if (nextPrice >= 10000n) throw new Error('Choose a price below 1 GNOT per share.');
 			const message = kind === 'claim' ? actions.claimBook(ctx, params) : kind === 'withdraw' ? actions.withdrawBook(ctx, params) : kind === 'exit' ? actions.exitBook(ctx, params) : actions.migrateBook(ctx, { ...params, newPriceBps: Number(nextPrice) });
 			desk.openReview({ label: `${kind === 'claim' ? 'Claim filled' : kind === 'withdraw' ? 'Withdraw remaining' : kind === 'exit' ? 'Close depleted' : 'Move'} ${side} limit position`, account: desk.account, market, messages: [message], summary: [

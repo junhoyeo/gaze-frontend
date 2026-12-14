@@ -2,18 +2,31 @@ import { int64Amount, rawAmount } from './amounts';
 import { assertGnoAddress, normalizeTxHash, record } from './encoding';
 import { deploymentKey, type DeploymentManifest } from './manifest';
 import { makeTransaction, type MsgCall } from './messages';
+import { assertNativeTransactionMatches, readNativeCall } from './native-transaction';
 import type { RpcClient, TransactionResult } from './rpc';
 import { WalletRequestError, type AdenaAdapter } from './wallet';
 
-export type TransactionPhase = 'idle' | 'review' | 'awaiting_wallet' | 'submitted' | 'checking' | 'refreshing' | 'confirmed' | 'rejected' | 'failed' | 'unknown';
+export type TransactionPhase = 'idle' | 'review' | 'awaiting_wallet' | 'submitted' | 'checking' | 'refreshing' | 'confirmed' | 'rejected' | 'failed' | 'unknown' | 'not_submitted';
+/** Reviewed call parameters retained for receipt verification after a reload. */
+export interface ReceiptExpectation {
+  action: 'buy' | 'sell' | 'mint-vault';
+  buyYes: boolean;
+  inputRaw: string;
+  allowVaultMint: boolean;
+  minimumOutputRaw: string;
+  bookLimitBps: number;
+  deadline: string;
+}
 export interface TransactionIntent {
   account: string;
   label: string;
   messages: MsgCall[];
+  memo?: string;
   marketId?: string;
   recipient?: string;
   deadline?: string;
   expectsReceipt?: boolean;
+  receiptExpectation?: ReceiptExpectation;
 }
 export interface PendingTransaction {
   schemaVersion: 1;
@@ -28,7 +41,15 @@ export interface PendingTransaction {
   marketId?: string;
   recipient?: string;
   expectsReceipt?: boolean;
+  receiptExpectation?: ReceiptExpectation;
   submittedAt: number;
+  signingAttemptId?: string;
+}
+export interface SigningAttempt extends Omit<PendingTransaction, 'hash' | 'submittedAt' | 'signingAttemptId'> {
+  id: string;
+  requestedAt: number;
+  messages: MsgCall[];
+  memo: string;
 }
 export interface TransactionState {
   phase: TransactionPhase;
@@ -36,6 +57,7 @@ export interface TransactionState {
   intent?: TransactionIntent;
   hash?: string;
   pending?: PendingTransaction;
+  signingAttempt?: SigningAttempt;
   execution?: TransactionResult;
   error?: string;
   notice?: string;
@@ -59,6 +81,7 @@ export class TransactionController {
   private disposed = false;
   private abort = new AbortController();
   private memory = new Map<string, PendingTransaction>();
+  private attempts = new Map<string, SigningAttempt>();
   private readonly storage: ReferenceStorage | null;
   readonly manifest: DeploymentManifest;
 
@@ -73,20 +96,22 @@ export class TransactionController {
   };
 
   review(intent: TransactionIntent): TransactionState {
-    this.assertAvailable();
+    this.assertAvailable(intent.account);
     const reviewed = this.validateIntent(intent);
     return this.set({ phase: 'review', intent: reviewed });
   }
 
   async submit(intent: TransactionIntent, onConfirmed?: RefreshAfterExecution): Promise<TransactionState> {
-    this.assertAvailable();
+    this.assertAvailable(intent.account);
     this.busy = true;
     this.set({ phase: 'review' });
     let reviewed: TransactionIntent;
+    let attempt: SigningAttempt | undefined;
+    let walletRequested = false;
     try {
       reviewed = this.validateIntent(intent);
       this.set({ phase: 'review', intent: reviewed });
-      if (this.listPending(reviewed.account).length) throw new Error('Check the existing pending transaction in Activity before signing another transaction.');
+      if (this.listPending(reviewed.account).length || this.listSigningAttempts(reviewed.account).length) throw new Error('Resolve the existing transaction or signing request in Activity before signing another transaction.');
       const readiness = await this.options.rpc.verifyDeployment(this.manifest, this.abort.signal);
       if (!readiness.canSign || !this.manifest.anchor) throw new Error(readiness.reason ?? 'The deployment is not ready for signing.');
       if (reviewed.deadline) {
@@ -98,37 +123,38 @@ export class TransactionController {
       const maximumDebit = reviewed.messages.reduce((sum, message) => sum + attachedCoins(message.value.send) + attachedCoins(message.value.max_deposit), rawAmount(this.manifest.gas.feeRaw));
       if (available < maximumDebit) throw new Error('Insufficient GNOT for the input, gas fee, and maximum storage deposit.');
       this.abort.signal.throwIfAborted();
-      this.set({ ...this.state, phase: 'awaiting_wallet' });
-      const broadcast = await this.options.wallet.send(makeTransaction(this.manifest, reviewed.messages), {
+      attempt = this.createAttempt(reviewed);
+      if (!this.retainAttempt(attempt)) {
+        this.forgetAttempt(attempt);
+        throw new Error('This browser cannot retain a signing request across reload. Enable site storage before signing. Adena was not asked to submit a transaction.');
+      }
+      this.set({ ...this.state, phase: 'awaiting_wallet', signingAttempt: attempt, intent: { ...reviewed, memo: attempt.memo } });
+      walletRequested = true;
+      const broadcast = await this.options.wallet.send(makeTransaction(this.manifest, reviewed.messages, attempt.memo), {
         account: reviewed.account, chainId: this.manifest.chainId, rpcUrl: this.manifest.rpcUrl,
       });
-      const pending: PendingTransaction = {
-        schemaVersion: 1, deploymentId: this.manifest.deploymentId, chainId: this.manifest.chainId,
-        rpcUrl: this.manifest.rpcUrl, protocolRevision: this.manifest.protocolRevision,
-        anchor: structuredClone(this.manifest.anchor), account: reviewed.account, hash: normalizeTxHash(broadcast.hash),
-        label: reviewed.label, ...(reviewed.marketId ? { marketId: reviewed.marketId } : {}),
-        ...(reviewed.recipient ? { recipient: reviewed.recipient } : {}), submittedAt: Date.now(),
-        expectsReceipt: reviewed.expectsReceipt ?? false,
-      };
-      const retained = this.retain(pending);
-      this.set({ ...this.state, phase: 'submitted', hash: pending.hash, pending,
-        ...(!retained ? { notice: 'This browser cannot retain pending references. Copy the transaction hash before closing this page.' } : {}),
-      });
+      const pending = this.promoteAttempt(attempt, broadcast.hash);
       return await this.verify(pending, onConfirmed);
     } catch (error) {
-      const phase: TransactionPhase = this.state.hash || (error instanceof WalletRequestError && error.kind === 'unknown')
+      const notRequested = !walletRequested || (error instanceof WalletRequestError && ['locked', 'context_changed', 'unavailable'].includes(error.kind));
+      if (attempt && notRequested) this.forgetAttempt(attempt);
+      const phase: TransactionPhase = this.state.hash || (walletRequested && !notRequested)
         ? 'unknown' : error instanceof WalletRequestError && error.kind === 'rejected' ? 'rejected' : 'failed';
-      return this.set({ ...this.state, phase, error: messageOf(error) });
+      return this.set({ ...this.state, phase, signingAttempt: notRequested ? undefined : this.state.signingAttempt, error: messageOf(error) });
     } finally { this.busy = false; }
   }
 
   /** Verifies an already submitted hash. This path has no wallet-signing call. */
   async recover(pending: PendingTransaction, onConfirmed?: RefreshAfterExecution): Promise<TransactionState> {
     if (this.busy || this.disposed) throw new Error('A transaction is already being checked or this controller was disposed.');
-    if (!matchesDeployment(pending, this.manifest, pending.account)) throw new Error('This pending reference belongs to a different deployment.');
+    const retained = readPending(pending);
+    if (!retained || !matchesDeployment(retained, this.manifest, retained.account)) throw new Error('This pending reference is invalid or belongs to a different deployment.');
+    pending = retained;
     this.busy = true;
     this.set({ phase: 'checking', hash: normalizeTxHash(pending.hash), pending,
-      intent: { account: pending.account, label: pending.label, messages: [], marketId: pending.marketId, recipient: pending.recipient, expectsReceipt: pending.expectsReceipt },
+      intent: { account: pending.account, label: pending.label, messages: [], marketId: pending.marketId, recipient: pending.recipient,
+        expectsReceipt: pending.expectsReceipt, receiptExpectation: pending.receiptExpectation,
+        ...(pending.signingAttemptId ? { memo: `Gaze Live ${pending.signingAttemptId}` } : {}) },
     });
     try {
       const readiness = await this.options.rpc.verifyDeployment(this.manifest, this.abort.signal);
@@ -137,6 +163,40 @@ export class TransactionController {
     } catch (error) {
       return this.set({ ...this.state, phase: 'unknown', error: messageOf(error) });
     } finally { this.busy = false; }
+  }
+
+  /** A supplied hash is query-only and must identify the exact retained request. */
+  async recoverSigningAttempt(attempt: SigningAttempt, hash: string, onConfirmed?: RefreshAfterExecution): Promise<TransactionState> {
+    if (this.busy || this.disposed) throw new Error('A transaction is already being checked or this controller was disposed.');
+    const saved = this.savedAttempt(attempt);
+    const candidate = normalizeTxHash(hash.trim());
+    this.busy = true;
+    this.set({ phase: 'checking', signingAttempt: saved, intent: intentFromAttempt(saved) });
+    try {
+      const readiness = await this.options.rpc.verifyDeployment(this.manifest, this.abort.signal);
+      if (!readiness.anchorVerified) throw new Error('The signing request deployment could not be verified.');
+      const execution = await this.options.rpc.pollTransaction(candidate, {
+        timeoutMs: this.options.pollTimeoutMs, intervalMs: this.options.pollIntervalMs, signal: this.abort.signal,
+      });
+      if (!execution) throw new Error('That hash is not included yet. The signing request remains unresolved; check wallet activity before trying another transaction.');
+      if (normalizeTxHash(execution.hash) !== candidate) throw new Error('The node returned a different transaction hash.');
+      await assertNativeTransactionMatches(execution, saved);
+      const pending = this.promoteAttempt(saved, candidate);
+      return await this.verify(pending, onConfirmed, execution);
+    } catch (error) {
+      return this.set({ ...this.state, phase: 'unknown', error: messageOf(error) });
+    } finally { this.busy = false; }
+  }
+
+  /** Explicit user resolution, never inferred from a timeout or an absent hash. */
+  markNotSubmitted(attempt: SigningAttempt, checkedWallet: boolean): TransactionState {
+    if (this.busy || this.disposed) throw new Error('Finish the current wallet request or execution check first.');
+    if (checkedWallet !== true) throw new Error('Check wallet activity and explicitly confirm that this request was not submitted.');
+    const saved = this.savedAttempt(attempt);
+    if (!this.forgetAttempt(saved)) throw new Error('The browser could not clear this recovery record. Enable site storage and try again.');
+    return this.set({ phase: 'not_submitted', intent: intentFromAttempt(saved),
+      notice: 'You marked this request as not submitted after checking wallet activity. No replacement transaction was sent.',
+    });
   }
 
   listPending(account: string): PendingTransaction[] {
@@ -153,7 +213,25 @@ export class TransactionController {
       }
     } catch { /* Storage is optional. Chain reads remain authoritative. */ }
     for (const [hash, pending] of this.memory) if (matchesDeployment(pending, this.manifest, account)) references.set(hash, pending);
-    return [...references.values()].sort((a, b) => b.submittedAt - a.submittedAt);
+    return [...references.values()].sort((a, b) => b.submittedAt - a.submittedAt).map(value => structuredClone(value));
+  }
+
+  listSigningAttempts(account: string): SigningAttempt[] {
+    assertGnoAddress(account);
+    const references = new Map<string, SigningAttempt>();
+    try {
+      const saved = this.storage?.getItem(this.attemptKey(account));
+      if (saved && saved.length < 512_000) {
+        const values: unknown = JSON.parse(saved);
+        if (Array.isArray(values)) for (const value of values.slice(0, 100)) {
+          const item = readSigningAttempt(value);
+          if (item && matchesDeployment(item, this.manifest, account)) references.set(item.id, item);
+        }
+      }
+    } catch { /* Signing is separately blocked if a fresh request cannot be retained. */ }
+    for (const [id, attempt] of this.attempts) if (matchesDeployment(attempt, this.manifest, account)) references.set(id, attempt);
+    const promoted = new Set(this.listPending(account).map(item => item.signingAttemptId));
+    return [...references.values()].filter(item => !promoted.has(item.id)).sort((a, b) => b.requestedAt - a.requestedAt).map(value => structuredClone(value));
   }
 
   dispose(): void {
@@ -162,9 +240,9 @@ export class TransactionController {
     this.listeners.clear();
   }
 
-  private async verify(pending: PendingTransaction, onConfirmed?: RefreshAfterExecution): Promise<TransactionState> {
+  private async verify(pending: PendingTransaction, onConfirmed?: RefreshAfterExecution, included?: TransactionResult): Promise<TransactionState> {
     this.set({ ...this.state, phase: 'checking', error: undefined });
-    const execution = await this.options.rpc.pollTransaction(pending.hash, {
+    const execution = included ?? await this.options.rpc.pollTransaction(pending.hash, {
       timeoutMs: this.options.pollTimeoutMs, intervalMs: this.options.pollIntervalMs, signal: this.abort.signal,
     });
     if (!execution) return this.set({ ...this.state, phase: 'unknown', error: 'The transaction is still unconfirmed or not yet indexed. Check this hash again; do not submit a replacement automatically.' });
@@ -192,6 +270,13 @@ export class TransactionController {
   private validateIntent(intent: TransactionIntent): TransactionIntent {
     assertGnoAddress(intent.account);
     if (intent.expectsReceipt !== undefined && typeof intent.expectsReceipt !== 'boolean') throw new Error('Receipt expectation must be an explicit boolean.');
+    if (intent.expectsReceipt && (!intent.receiptExpectation || !intent.marketId || !intent.recipient)) {
+      throw new Error('A trade must retain its reviewed receipt parameters, market, and recipient.');
+    }
+    if (intent.receiptExpectation) {
+      readReceiptExpectation(intent.receiptExpectation);
+      if (!intent.expectsReceipt || intent.deadline !== intent.receiptExpectation.deadline) throw new Error('Reviewed receipt parameters do not match the transaction intent.');
+    }
     if (intent.recipient) assertGnoAddress(intent.recipient);
     if (!intent.label || intent.label.length > 200) throw new Error('A transaction needs a concise review label.');
     if (intent.deadline) int64Amount(intent.deadline);
@@ -208,28 +293,75 @@ export class TransactionController {
     const cloned = structuredClone(intent);
     for (const message of cloned.messages) { Object.freeze(message.value.args); Object.freeze(message.value); Object.freeze(message); }
     Object.freeze(cloned.messages);
+    if (cloned.receiptExpectation) Object.freeze(cloned.receiptExpectation);
     return Object.freeze(cloned);
   }
 
-  private assertAvailable(): void {
+  private assertAvailable(account: string): void {
     if (this.disposed) throw new Error('This transaction controller was disposed.');
     if (this.busy) throw new Error('A transaction is already in progress.');
-    if (this.state.phase === 'unknown') throw new Error('Resolve the existing transaction in wallet activity or check its hash before signing again.');
+    if (this.state.phase === 'unknown' && this.state.intent?.account === account) throw new Error('Resolve the existing transaction in wallet activity or check its hash before signing again.');
   }
   private retain(pending: PendingTransaction): boolean {
     this.memory.set(pending.hash, pending);
     if (!this.storage) return false;
-    try { this.storage.setItem(this.key(pending.account), JSON.stringify(this.listPending(pending.account))); return true; } catch { return false; }
+    return this.writeReferences(this.key(pending.account), this.listPending(pending.account));
   }
   private forget(pending: PendingTransaction): void {
+    if (pending.signingAttemptId && !this.forgetAttempt({ account: pending.account, id: pending.signingAttemptId })) return;
     const remaining = this.listPending(pending.account).filter(item => item.hash !== pending.hash);
-    this.memory.delete(pending.hash);
-    try {
-      if (remaining.length) this.storage?.setItem(this.key(pending.account), JSON.stringify(remaining));
-      else this.storage?.removeItem(this.key(pending.account));
-    } catch { /* A stale reference is harmless: recovery only queries the known hash. */ }
+    if (this.writeReferences(this.key(pending.account), remaining)) this.memory.delete(pending.hash);
   }
   private key(account: string): string { return `gaze.live.pending.v1:${deploymentKey(this.manifest, account)}`; }
+  private attemptKey(account: string): string { return `gaze.live.signing.v1:${deploymentKey(this.manifest, account)}`; }
+  private createAttempt(intent: TransactionIntent): SigningAttempt {
+    const id = crypto.randomUUID();
+    return {
+      schemaVersion: 1, id, requestedAt: Date.now(), memo: `Gaze Live ${id}`, messages: structuredClone(intent.messages),
+      deploymentId: this.manifest.deploymentId, chainId: this.manifest.chainId, rpcUrl: this.manifest.rpcUrl,
+      protocolRevision: this.manifest.protocolRevision, anchor: structuredClone(this.manifest.anchor!),
+      account: intent.account, label: intent.label, marketId: intent.marketId, recipient: intent.recipient,
+      expectsReceipt: intent.expectsReceipt ?? false, receiptExpectation: intent.receiptExpectation,
+    };
+  }
+  private savedAttempt(attempt: SigningAttempt): SigningAttempt {
+    if (!matchesDeployment(attempt, this.manifest, attempt.account)) throw new Error('This signing request belongs to a different deployment.');
+    const saved = this.listSigningAttempts(attempt.account).find(item => item.id === attempt.id);
+    if (!saved) throw new Error('This signing request was already resolved or promoted to a transaction hash.');
+    return saved;
+  }
+  private retainAttempt(attempt: SigningAttempt): boolean {
+    this.attempts.set(attempt.id, attempt);
+    return this.writeReferences(this.attemptKey(attempt.account), this.listSigningAttempts(attempt.account));
+  }
+  private forgetAttempt(attempt: Pick<SigningAttempt, 'account' | 'id'>): boolean {
+    const remaining = this.listSigningAttempts(attempt.account).filter(item => item.id !== attempt.id);
+    const cleared = this.writeReferences(this.attemptKey(attempt.account), remaining);
+    if (cleared) this.attempts.delete(attempt.id);
+    return cleared;
+  }
+  private promoteAttempt(attempt: SigningAttempt, hash: string): PendingTransaction {
+    const { id, requestedAt, messages: _messages, memo: _memo, ...identity } = attempt;
+    const pending: PendingTransaction = { ...identity, hash: normalizeTxHash(hash), submittedAt: requestedAt, signingAttemptId: id };
+    const retained = this.retain(pending);
+    if (retained) this.forgetAttempt(attempt);
+    this.set({ ...this.state, phase: 'submitted', hash: pending.hash, pending, signingAttempt: retained ? undefined : attempt,
+      ...(!retained ? { notice: 'The transaction hash could not be retained. The original signing request remains saved; copy this hash before closing the page.' } : {}),
+    });
+    return pending;
+  }
+  private writeReferences(key: string, values: unknown[]): boolean {
+    if (!this.storage) return false;
+    try {
+      if (values.length) {
+        const encoded = JSON.stringify(values);
+        this.storage.setItem(key, encoded);
+        return this.storage.getItem(key) === encoded;
+      }
+      this.storage.removeItem(key);
+      return this.storage.getItem(key) === null;
+    } catch { return false; }
+  }
   private set(state: Omit<TransactionState, 'updatedAt'> & { updatedAt?: number }): TransactionState {
     this.state = { ...state, updatedAt: Date.now() };
     for (const listener of this.listeners) listener(this.state);
@@ -244,7 +376,7 @@ function attachedCoins(value: string): bigint {
   return BigInt(int64Amount(match[1], true));
 }
 
-function matchesDeployment(pending: PendingTransaction, manifest: DeploymentManifest, account: string): boolean {
+function matchesDeployment(pending: Pick<PendingTransaction, 'account' | 'deploymentId' | 'chainId' | 'rpcUrl' | 'protocolRevision' | 'anchor'>, manifest: DeploymentManifest, account: string): boolean {
   return pending.account === account && pending.deploymentId === manifest.deploymentId && pending.chainId === manifest.chainId
     && pending.rpcUrl === manifest.rpcUrl && pending.protocolRevision === manifest.protocolRevision
     && pending.anchor?.height === manifest.anchor?.height && pending.anchor?.blockHash === manifest.anchor?.blockHash;
@@ -260,16 +392,55 @@ function readPending(value: unknown): PendingTransaction | null {
       || typeof anchor.height !== 'string' || typeof anchor.blockHash !== 'string'
       || typeof item.submittedAt !== 'number' || !Number.isSafeInteger(item.submittedAt) || item.submittedAt < 0) return null;
     assertGnoAddress(item.account);
+    if (item.recipient !== undefined) assertGnoAddress(item.recipient as string);
     int64Amount(anchor.height);
     if (!/^[A-Fa-f0-9]{64}$/.test(anchor.blockHash)) return null;
+    const receiptExpectation = item.receiptExpectation === undefined ? undefined : readReceiptExpectation(item.receiptExpectation);
+    if (receiptExpectation && (item.expectsReceipt !== true || typeof item.marketId !== 'string' || typeof item.recipient !== 'string')) return null;
     return { schemaVersion: 1, deploymentId: item.deploymentId, chainId: item.chainId, rpcUrl: item.rpcUrl,
       protocolRevision: item.protocolRevision, anchor: { height: anchor.height, blockHash: anchor.blockHash.toUpperCase() },
       account: item.account, hash: normalizeTxHash(item.hash), label: item.label, submittedAt: item.submittedAt,
       ...(typeof item.marketId === 'string' ? { marketId: item.marketId } : {}),
       ...(typeof item.recipient === 'string' ? { recipient: item.recipient } : {}),
       ...(typeof item.expectsReceipt === 'boolean' ? { expectsReceipt: item.expectsReceipt } : {}),
+      ...(receiptExpectation ? { receiptExpectation } : {}),
+      ...(typeof item.signingAttemptId === 'string' && validAttemptId(item.signingAttemptId) ? { signingAttemptId: item.signingAttemptId } : {}),
     };
   } catch { return null; }
+}
+
+function readSigningAttempt(value: unknown): SigningAttempt | null {
+  try {
+    const item = record(value, 'Signing request');
+    if (typeof item.id !== 'string' || !validAttemptId(item.id) || item.memo !== `Gaze Live ${item.id}`
+      || !Array.isArray(item.messages) || item.messages.length < 1 || item.messages.length > 16) return null;
+    const pending = readPending({ ...item, hash: '0'.repeat(64), submittedAt: item.requestedAt });
+    if (!pending) return null;
+    const { hash: _hash, submittedAt, signingAttemptId: _id, ...identity } = pending;
+    const messages = item.messages.map(readNativeCall);
+    if (messages.some(message => message.value.caller !== identity.account)) return null;
+    return { ...identity, id: item.id, requestedAt: submittedAt, memo: item.memo, messages };
+  } catch { return null; }
+}
+
+function validAttemptId(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value); }
+
+function intentFromAttempt(attempt: SigningAttempt): TransactionIntent {
+  return { account: attempt.account, label: attempt.label, messages: structuredClone(attempt.messages), marketId: attempt.marketId,
+    recipient: attempt.recipient, expectsReceipt: attempt.expectsReceipt, receiptExpectation: attempt.receiptExpectation,
+    deadline: attempt.receiptExpectation?.deadline, memo: attempt.memo,
+  };
+}
+
+function readReceiptExpectation(value: unknown): ReceiptExpectation {
+  const expected = record(value, 'Reviewed receipt parameters');
+  if (expected.action !== 'buy' && expected.action !== 'sell' && expected.action !== 'mint-vault') throw new Error('Invalid reviewed trade action.');
+  if (typeof expected.buyYes !== 'boolean' || typeof expected.allowVaultMint !== 'boolean') throw new Error('Reviewed trade outcome and mint policy must be explicit.');
+  if (typeof expected.inputRaw !== 'string' || typeof expected.minimumOutputRaw !== 'string' || typeof expected.deadline !== 'string') throw new Error('Reviewed trade quantities must be exact strings.');
+  if (typeof expected.bookLimitBps !== 'number' || !Number.isSafeInteger(expected.bookLimitBps) || expected.bookLimitBps < 0 || expected.bookLimitBps >= 10_000) throw new Error('Invalid reviewed book limit.');
+  return { action: expected.action, buyYes: expected.buyYes, allowVaultMint: expected.allowVaultMint,
+    inputRaw: int64Amount(expected.inputRaw), minimumOutputRaw: int64Amount(expected.minimumOutputRaw),
+    deadline: int64Amount(expected.deadline), bookLimitBps: expected.bookLimitBps };
 }
 
 function browserStorage(): ReferenceStorage | null {

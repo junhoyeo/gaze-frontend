@@ -5,6 +5,7 @@
  */
 import type { DeploymentManifest } from '../../../src/live/core/manifest';
 import type { WalletTransactionRequest } from '../../../src/live/core/messages';
+import { fixtureTransaction } from './transaction';
 
 export const LIVE_ACCOUNT = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
 export const LIVE_MARKET = 'a'.repeat(64);
@@ -23,7 +24,7 @@ export class LiveNodeFixture {
   readonly reads: Array<{ method: string; query?: string; height?: string }> = [];
   readonly errors: string[] = [];
   height = 42n;
-  nextWalletOutcome: 'success' | 'reject' | 'lookup-unavailable' = 'success';
+  nextWalletOutcome: 'success' | 'reject' | 'lookup-unavailable' | 'hashless' | 'closed-after-submit' = 'success';
   unavailableHash: string | null = null;
   origin = '';
   get rpcUrl() { return `${this.origin}/__test/rpc`; }
@@ -141,14 +142,16 @@ export class LiveNodeFixture {
     } else throw new Error(`Unimplemented test-only native call ${message.value.func}`);
     owner.balance -= BigInt(request.gasFee);
     this.height += 1n;
-    const hash = this.walletCalls.length.toString(16).padStart(64, '0').toUpperCase();
+    const { hash, tx } = fixtureTransaction(request);
     receipt.kind = 'receipt'; receipt.observedHeight = this.height.toString();
     const transaction = {
-      hash: base64Hex(hash), height: this.height.toString(),
+      hash: base64Hex(hash), height: this.height.toString(), tx,
       tx_result: { ResponseBase: { Error: null, Log: '', Data: '', Events: [{ '@type': '/gno.Event', type: 'TradeReceipt', pkg_path: ROUTER, attrs: [{ key: 'receipt', value: JSON.stringify(receipt) }] }] }, GasWanted: '100000000', GasUsed: '1234567' },
     };
     this.transactions.set(hash, transaction);
     if (outcome === 'lookup-unavailable') this.unavailableHash = hash;
+    if (outcome === 'hashless') return { code: 0, status: 'success', type: 'CONTRACT_EXECUTION_SUCCESS', message: '', data: {} };
+    if (outcome === 'closed-after-submit') return { code: 4000, status: 'failure', type: 'TRANSACTION_REJECTED', message: 'Request rejected by test wallet', data: null };
     return { code: 0, status: 'success', type: 'CONTRACT_EXECUTION_SUCCESS', message: '', data: { hash: base64Hex(hash) } };
   }
 

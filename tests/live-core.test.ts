@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { formatUnits, int64Amount, INT64_MAX, parseUnits, rawAmount, safeGasInteger, uint256Amount } from '../src/live/core/amounts';
 import { assertGnoAddress, bytesToBase64, decodeText, encodeText, normalizeTxHash, txHashToBase64 } from '../src/live/core/encoding';
 import { deploymentKey, validateManifest, type DeploymentManifest } from '../src/live/core/manifest';
 import { makeCall, makeTransaction } from '../src/live/core/messages';
+import { assertNativeTransactionMatches, decodeNativeTransaction } from '../src/live/core/native-transaction';
 import { decodeEvalResponse, decodeTransactionResult, decodeTypedValue, parseBankBalance, RpcClient, type DeploymentReadiness, type TransactionResult } from '../src/live/core/rpc';
 import { TransactionController, type ControllerOptions, type ReferenceStorage, type TransactionIntent } from '../src/live/core/transactions';
 import { AdenaAdapter, WalletRequestError, type AdenaProvider, type AdenaResponse } from '../src/live/core/wallet';
+import { fixtureTransaction } from './fixtures/live/transaction';
 
 const ACCOUNT = 'g1ts7jplv6dfx4p02af03aeth8ck5d3zc2dzf0hw';
 const OTHER = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
@@ -45,6 +48,13 @@ function intent(): TransactionIntent {
     deadline: String(Math.floor(Date.now() / 1000) + 300),
     messages: [makeCall({ caller: ACCOUNT, packagePath: manifest().realms.router, functionName: 'BuyWithPolicy', args: ['fixture', 'true'], sendRaw: '1000', maxDepositRaw: '200' })],
   };
+}
+function tradeIntent(): TransactionIntent {
+  const reviewed = intent();
+  return { ...reviewed, expectsReceipt: true, receiptExpectation: {
+    action: 'buy', buyYes: true, inputRaw: '1000', allowVaultMint: false,
+    minimumOutputRaw: '800', bookLimitBps: 9999, deadline: reviewed.deadline!,
+  } };
 }
 function memoryStorage(): ReferenceStorage {
   const data = new Map<string, string>();
@@ -139,6 +149,57 @@ describe('wire decoding', () => {
   });
 });
 
+describe('included native transaction identity', () => {
+  test('reads exact calls and signed fees from captured real-node transaction bytes', async () => {
+    const native = JSON.parse(readFileSync(new URL('./fixtures/live/native/buy-tx.json', import.meta.url), 'utf8')).result;
+    const decoded = decodeNativeTransaction(native.tx);
+    expect(decoded.messages).toHaveLength(1);
+    expect(decoded.messages[0].value.func).toBe('BuyWithPolicy');
+    expect(decoded.messages[0].value.send).toBe('10000000ugnot');
+    expect(decoded.messages[0].value.max_deposit).toBe('100000000ugnot');
+    expect(decoded.messages[0].value.args).toEqual([
+      '9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277', 'true', '10000000', '19629187',
+      '9999', OTHER, 'false', '1797236920',
+    ]);
+    expect(decoded.fee).toEqual({ gasWantedRaw: '1000000000', gasFeeRaw: '1000000' });
+    const included = decodeTransactionResult(native);
+    expect(included.feeRaw).toBe('1000000');
+    await expect(assertNativeTransactionMatches(included, decoded)).resolves.toBeUndefined();
+  });
+  test('binds a supplied hash to its bytes, memo, calls and storage cap while permitting wallet fee recalculation', async () => {
+    const reviewed = { ...makeTransaction(manifest(), intent().messages), memo: 'Gaze Live attempt reference' };
+    const encoded = fixtureTransaction({ ...reviewed, gasFee: 333, gasWanted: 8_000_000 });
+    const included = { ...execution(), hash: encoded.hash, raw: { tx: encoded.tx } };
+    expect(decodeNativeTransaction(encoded.tx).fee).toEqual({ gasWantedRaw: '8000000', gasFeeRaw: '333' });
+    await expect(assertNativeTransactionMatches(included, reviewed)).resolves.toBeUndefined();
+    await expect(assertNativeTransactionMatches({ ...included, hash: HASH }, reviewed)).rejects.toThrow('bytes do not match');
+    await expect(assertNativeTransactionMatches(included, { ...reviewed, memo: 'different request' })).rejects.toThrow('different signing-attempt memo');
+    for (const change of [{ args: ['different-market', 'true'] }, { max_deposit: '201ugnot' }, { func: 'SellWithSweep' }]) {
+      const different = structuredClone(reviewed);
+      Object.assign(different.messages[0].value, change);
+      await expect(assertNativeTransactionMatches(included, different)).rejects.toThrow('different native calls');
+    }
+  });
+  test('fails closed on unsupported message types, ambiguous fields, truncation and size overflow', () => {
+    const native = JSON.parse(readFileSync(new URL('./fixtures/live/native/buy-tx.json', import.meta.url), 'utf8')).result;
+    const payload = Buffer.from(native.tx, 'base64');
+    const other = makeTransaction(manifest(), intent().messages);
+    (other.messages[0] as { type: string }).type = '/vm.m_run';
+    expect(() => decodeNativeTransaction(fixtureTransaction(other).tx)).toThrow('Only native MsgCall');
+    const malformed = [
+      Buffer.concat([payload, Buffer.from([0x22, 0, 0x22, 0])]), // Duplicate memo.
+      Buffer.concat([payload, Buffer.from([0x2a, 0])]), // Unknown top-level field.
+      Buffer.concat([payload, Buffer.from([0x20, 0])]), // Memo with the wrong wire type.
+      payload.subarray(0, -1), Buffer.from([0x0a, 0x80]), Buffer.from([0x8a, 0, 0]),
+    ];
+    for (const bytes of malformed) expect(() => decodeNativeTransaction(bytes.toString('base64'))).toThrow();
+    expect(() => decodeNativeTransaction('A'.repeat(350_004))).toThrow('supported size');
+    const unsupported = decodeTransactionResult({ hash: HASH, height: '6', tx: fixtureTransaction(other).tx,
+      tx_result: { ResponseBase: { Error: null }, GasWanted: '10', GasUsed: '9' } });
+    expect(unsupported.feeRaw).toBeUndefined();
+  });
+});
+
 describe('deployment and RPC', () => {
   test('binds native fetch to its global receiver in the browser adapter', async () => {
     const original = globalThis.fetch;
@@ -180,6 +241,14 @@ describe('deployment and RPC', () => {
       return new Response(JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'Internal error', data: 'node unavailable' } }));
     }) as typeof fetch);
     await expect(rpc.getBalance(ACCOUNT)).rejects.toThrow('node unavailable');
+  });
+  test('distinguishes an explicit zero bank balance from missing query data', async () => {
+    for (const data of [undefined, null, '']) {
+      const rpc = new RpcClient(manifest().rpcUrl, mockFetch(() => ({ response: { ResponseBase: { Error: null, Data: data } } })));
+      await expect(rpc.getBalance(ACCOUNT)).rejects.toThrow('no bank balance data');
+    }
+    const zero = new RpcClient(manifest().rpcUrl, mockFetch(() => ({ response: { ResponseBase: { Error: null, Data: encodeText('""') } } })));
+    expect(await zero.getBalance(ACCOUNT)).toBe(0n);
   });
   test('confirms chain, ABI and immutable anchor before allowing a signature', async () => {
     const fixture = manifest();
@@ -253,7 +322,7 @@ describe('Adena adapter', () => {
       expect((error as WalletRequestError).kind).toBe('unknown');
     }
   });
-  test('does not interpret an untracked wallet transaction error as a user rejection', async () => {
+  test('keeps post-dispatch transaction errors and popup-close rejection responses unresolved', async () => {
     const adapter = new AdenaAdapter(provider({ DoContract: async () => ({ code: 1, status: 'failure', type: 'TRANSACTION_FAILED', message: 'Node connection lost.', data: {} }) }));
     try {
       await adapter.send(makeTransaction(manifest(), intent().messages), { account: ACCOUNT, chainId: 'dev', rpcUrl: manifest().rpcUrl });
@@ -262,8 +331,195 @@ describe('Adena adapter', () => {
     const rejected = new AdenaAdapter(provider({ DoContract: async () => ({ code: 1, status: 'failure', type: 'TRANSACTION_REJECTED', message: 'User rejected transaction.', data: {} }) }));
     try {
       await rejected.send(makeTransaction(manifest(), intent().messages), { account: ACCOUNT, chainId: 'dev', rpcUrl: manifest().rpcUrl });
-      throw new Error('Expected rejected result');
-    } catch (error) { expect((error as WalletRequestError).kind).toBe('rejected'); }
+      throw new Error('Expected unknown result');
+    } catch (error) { expect((error as WalletRequestError).kind).toBe('unknown'); }
+  });
+  test('keeps null, thrown transport errors and post-dispatch lock errors ambiguous', async () => {
+    for (const doContract of [
+      async () => null as unknown as AdenaResponse,
+      async () => { throw new Error('Connection closed after submission'); },
+      async () => { throw new Error('User rejected transaction'); },
+      async () => ({ code: 1, status: 'failure' as const, type: 'WALLET_LOCKED', message: 'Wallet locked', data: null }),
+      async () => ({ code: 1, status: 'failure' as const, type: 'NODE_CONNECTION_CANCELED', message: 'Connection canceled', data: null }),
+    ]) {
+      const adapter = new AdenaAdapter(provider({ DoContract: doContract }));
+      try {
+        await adapter.send(makeTransaction(manifest(), intent().messages), { account: ACCOUNT, chainId: 'dev', rpcUrl: manifest().rpcUrl });
+        throw new Error('Expected ambiguous response');
+      } catch (error) { expect((error as WalletRequestError).kind).toBe('unknown'); }
+    }
+  });
+});
+
+describe('durable signing attempts', () => {
+  test('retains the request before opening Adena and restores a hashless response after reload', async () => {
+    const storage = memoryStorage();
+    let requests = 0;
+    const wallet = new AdenaAdapter(provider({ DoContract: async request => {
+      requests++;
+      const duringSigning = controller({ storage }).listSigningAttempts(ACCOUNT);
+      expect(duringSigning).toHaveLength(1);
+      expect(duringSigning[0].messages).toEqual(request.messages);
+      expect(request.memo).toBe(duringSigning[0].memo);
+      return success({});
+    } }));
+    const first = controller({ storage, wallet });
+    const result = await first.submit(tradeIntent());
+    expect(result.phase).toBe('unknown');
+    expect(result.intent?.memo).toBe(first.listSigningAttempts(ACCOUNT)[0].memo);
+    const reloaded = controller({ storage, wallet });
+    expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
+    const saved = reloaded.listSigningAttempts(ACCOUNT);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].receiptExpectation).toEqual(result.intent?.receiptExpectation);
+    expect((await reloaded.submit(tradeIntent())).phase).toBe('failed');
+    expect(requests).toBe(1);
+  });
+  test('preserves an ambiguous provider exception across reload', async () => {
+    const storage = memoryStorage();
+    const wallet = new AdenaAdapter(provider({ DoContract: async () => { throw new Error('Response channel closed'); } }));
+    expect((await controller({ storage, wallet }).submit(intent())).phase).toBe('unknown');
+    expect(controller({ storage }).listSigningAttempts(ACCOUNT)).toHaveLength(1);
+  });
+  test('promotes to a retained exact hash before removing the original attempt', async () => {
+    const backing = memoryStorage();
+    let pendingWritten = false;
+    const storage: ReferenceStorage = { getItem: key => backing.getItem(key), setItem: (key, value) => {
+      if (key.startsWith('gaze.live.pending.')) {
+        expect(controller({ storage: backing }).listSigningAttempts(ACCOUNT)).toHaveLength(1);
+        pendingWritten = true;
+      }
+      backing.setItem(key, value);
+    }, removeItem: key => { if (key.startsWith('gaze.live.signing.')) expect(pendingWritten).toBe(true); backing.removeItem(key); } };
+    const first = controller({ storage, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => null } });
+    expect((await first.submit(intent())).phase).toBe('unknown');
+    const reloaded = controller({ storage });
+    expect(reloaded.listSigningAttempts(ACCOUNT)).toHaveLength(0);
+    expect(reloaded.listPending(ACCOUNT)[0].hash).toBe(HASH);
+    expect(reloaded.listPending(ACCOUNT)[0].signingAttemptId).toBeDefined();
+  });
+  test('keeps the durable original attempt when retaining the returned hash fails', async () => {
+    const backing = memoryStorage();
+    const storage: ReferenceStorage = { ...backing, setItem: (key, value) => {
+      if (key.startsWith('gaze.live.pending.')) throw new Error('Storage quota changed');
+      backing.setItem(key, value);
+    } };
+    const first = controller({ storage, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => null } });
+    const result = await first.submit(intent());
+    expect(result.hash).toBe(HASH);
+    expect(result.notice).toContain('copy this hash');
+    const reloaded = controller({ storage: backing });
+    expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
+    expect(reloaded.listSigningAttempts(ACCOUNT)).toHaveLength(1);
+  });
+  test('blocks signing when durable storage is absent, throws or silently discards the write', async () => {
+    let requests = 0;
+    const wallet = { send: async () => { requests++; return { hash: HASH, raw: success({}) }; } };
+    const broken = memoryStorage();
+    const unavailable: Array<ReferenceStorage | null> = [null,
+      { ...broken, setItem: () => { throw new Error('Quota exceeded'); } },
+      { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    ];
+    for (const storage of unavailable) {
+      const result = await controller({ storage, wallet }).submit(intent());
+      expect(result.phase).toBe('failed');
+      expect(result.error).toContain('Adena was not asked');
+    }
+    expect(requests).toBe(0);
+  });
+  test('clears pre-dispatch account or lock failures without leaving a reload blocker', async () => {
+    for (const adena of [
+      provider({ GetAccount: async () => success(accountData(OTHER)), DoContract: async () => { throw new Error('Must not dispatch'); } }),
+      provider({ GetAccount: async () => ({ code: 1, status: 'failure', type: 'WALLET_LOCKED', message: 'Wallet locked', data: {} }), DoContract: async () => { throw new Error('Must not dispatch'); } }),
+    ]) {
+      const storage = memoryStorage();
+      const result = await controller({ storage, wallet: new AdenaAdapter(adena) }).submit(intent());
+      expect(result.phase).toBe('failed');
+      const reloaded = controller({ storage });
+      expect(reloaded.listSigningAttempts(ACCOUNT)).toHaveLength(0);
+      expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
+    }
+  });
+  test('scopes unresolved requests to the account and immutable deployment', async () => {
+    const storage = memoryStorage();
+    let requests = 0;
+    const tx = controller({ storage, wallet: { send: async () => {
+      if (++requests === 1) throw new WalletRequestError('No result', 'unknown');
+      return { hash: HASH, raw: success({}) };
+    } } });
+    await tx.submit(intent());
+    expect(tx.listSigningAttempts(OTHER)).toHaveLength(0);
+    const another = intent(); another.account = OTHER; another.recipient = OTHER; another.messages[0].value.caller = OTHER;
+    expect((await tx.submit(another)).phase).toBe('confirmed');
+    expect(tx.listSigningAttempts(ACCOUNT)).toHaveLength(1);
+    const reset = controller({ storage, manifest: { ...manifest(), deploymentId: 'new-node-generation' } });
+    expect(reset.listSigningAttempts(ACCOUNT)).toHaveLength(0);
+    await expect(reset.recoverSigningAttempt(tx.listSigningAttempts(ACCOUNT)[0], HASH)).rejects.toThrow('different deployment');
+    const endpoint = controller({ storage, manifest: { ...manifest(), rpcUrl: 'http://localhost:26657' } });
+    expect(endpoint.listSigningAttempts(ACCOUNT)).toHaveLength(0);
+  });
+  test('recovers an accepted transaction after a popup-close rejection response without another signature', async () => {
+    const storage = memoryStorage();
+    let requests = 0;
+    let included = execution();
+    const wallet = new AdenaAdapter(provider({ DoContract: async request => {
+      requests++;
+      const encoded = fixtureTransaction({ ...request, gasFee: 250 });
+      included = { ...execution(), hash: encoded.hash, feeRaw: '250', raw: { tx: encoded.tx } };
+      // Adena uses this same response for explicit Cancel and manual popup close,
+      // including closing the popup after it has already sent the transaction.
+      return { code: 1, status: 'failure', type: 'TRANSACTION_REJECTED', message: 'Transaction rejected', data: null };
+    } }));
+    expect((await controller({ storage, wallet }).submit(tradeIntent())).phase).toBe('unknown');
+    const reloaded = controller({ storage, wallet, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async hash => {
+      expect(hash).toBe(included.hash); return included;
+    } } });
+    const saved = reloaded.listSigningAttempts(ACCOUNT)[0];
+    expect((await reloaded.submit(tradeIntent())).phase).toBe('failed');
+    expect(requests).toBe(1);
+    let refreshes = 0;
+    const result = await reloaded.recoverSigningAttempt(saved, included.hash, async () => {
+      expect(reloaded.getSnapshot().intent?.receiptExpectation).toEqual(saved.receiptExpectation); refreshes++;
+    });
+    expect(result.phase).toBe('confirmed');
+    expect(result.intent?.memo).toBe(saved.memo);
+    expect(result.execution?.feeRaw).toBe('250');
+    expect(refreshes).toBe(1);
+    expect(requests).toBe(1);
+    expect(controller({ storage }).listSigningAttempts(ACCOUNT)).toHaveLength(0);
+    expect(controller({ storage }).listPending(ACCOUNT)).toHaveLength(0);
+  });
+  test('rejects another same-account transaction with a different memo or call and retains the unresolved request', async () => {
+    const storage = memoryStorage();
+    await controller({ storage, wallet: { send: async () => { throw new WalletRequestError('Hash response lost', 'unknown'); } } }).submit(intent());
+    const saved = controller({ storage }).listSigningAttempts(ACCOUNT)[0];
+    let signatures = 0;
+    for (const change of ['memo', 'call', 'hash', 'missing-bytes']) {
+      const request = makeTransaction(manifest(), saved.messages, saved.memo);
+      if (change === 'memo') request.memo = 'Gaze Live another request';
+      if (change === 'call') request.messages[0].value.args[0] = 'different-market';
+      const encoded = fixtureTransaction(request);
+      const included = { ...execution(), hash: change === 'hash' ? HASH : encoded.hash, raw: change === 'missing-bytes' ? {} : { tx: encoded.tx } };
+      const reloaded = controller({ storage, wallet: { send: async () => { signatures++; return { hash: HASH, raw: success({}) }; } },
+        rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => included } });
+      expect((await reloaded.recoverSigningAttempt(saved, included.hash)).phase).toBe('unknown');
+      expect(reloaded.listSigningAttempts(ACCOUNT)).toHaveLength(1);
+      expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
+    }
+    expect(signatures).toBe(0);
+  });
+  test('requires explicit wallet inspection to clear an unresolved request and never resubmits it', async () => {
+    const storage = memoryStorage();
+    let requests = 0;
+    const tx = controller({ storage, wallet: { send: async () => { requests++; throw new WalletRequestError('Unknown result', 'unknown'); } } });
+    await tx.submit(intent());
+    const saved = tx.listSigningAttempts(ACCOUNT)[0];
+    expect(() => tx.markNotSubmitted(saved, false)).toThrow('explicitly confirm');
+    expect(tx.listSigningAttempts(ACCOUNT)).toHaveLength(1);
+    expect(tx.markNotSubmitted(saved, true).phase).toBe('not_submitted');
+    expect(controller({ storage }).listSigningAttempts(ACCOUNT)).toHaveLength(0);
+    expect(requests).toBe(1);
+    expect(() => tx.markNotSubmitted(saved, true)).toThrow('already resolved');
   });
 });
 
@@ -313,9 +569,10 @@ describe('transaction lifecycle and recovery', () => {
     expect(calls).toBe(1);
     expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
   });
-  test('separates wallet rejection and failed chain execution', async () => {
+  test('retains a post-dispatch wallet rejection separately from failed chain execution', async () => {
     const rejected = controller({ wallet: { send: async () => { throw new WalletRequestError('Canceled', 'rejected'); } } });
-    expect((await rejected.submit(intent())).phase).toBe('rejected');
+    expect((await rejected.submit(intent())).phase).toBe('unknown');
+    expect(rejected.listSigningAttempts(ACCOUNT)).toHaveLength(1);
     const failed = controller({ rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => execution(false) } });
     const result = await failed.submit(intent());
     expect(result.phase).toBe('failed');
@@ -332,10 +589,36 @@ describe('transaction lifecycle and recovery', () => {
   });
   test('cannot confirm a routed trade without its receipt and position verifier', async () => {
     const tx = controller();
-    const result = await tx.submit({ ...intent(), expectsReceipt: true });
+    const result = await tx.submit(tradeIntent());
     expect(result.phase).toBe('unknown');
     expect(result.execution?.success).toBe(true);
     expect(tx.listPending(ACCOUNT)[0].expectsReceipt).toBe(true);
+  });
+  test('retains the reviewed trade parameters across reload for receipt verification', async () => {
+    const storage = memoryStorage();
+    const original = tradeIntent();
+    const expected = structuredClone(original.receiptExpectation);
+    const first = controller({ storage, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => null } });
+    expect((await first.submit(original)).phase).toBe('unknown');
+    original.receiptExpectation!.minimumOutputRaw = '1';
+    const reloaded = controller({ storage });
+    const pending = reloaded.listPending(ACCOUNT)[0];
+    expect(pending.receiptExpectation).toEqual(expected);
+    let verified = false;
+    const result = await reloaded.recover(pending, async () => {
+      expect(reloaded.getSnapshot().intent?.receiptExpectation).toEqual(expected);
+      verified = true;
+    });
+    expect(verified).toBe(true);
+    expect(result.phase).toBe('confirmed');
+  });
+  test('does not sign a trade whose receipt parameters were omitted', async () => {
+    let calls = 0;
+    const tx = controller({ wallet: { send: async () => { calls++; return { hash: HASH, raw: success({}) }; } } });
+    const result = await tx.submit({ ...intent(), expectsReceipt: true });
+    expect(result.phase).toBe('failed');
+    expect(result.error).toContain('reviewed receipt parameters');
+    expect(calls).toBe(0);
   });
   test('cannot attach another account, restarted deployment, or endpoint to a pending reference', async () => {
     const storage = memoryStorage();
