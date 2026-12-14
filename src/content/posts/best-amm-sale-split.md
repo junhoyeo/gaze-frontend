@@ -5,7 +5,7 @@ pubDate: 2026-12-12
 order: 3
 ---
 
-> **Update (2026-12-14).** Both Gaze routers now use the same integer search in the development code. It respects the price impact limit the pool actually enforces. The original example and code below describe the earlier version. [Two worked sales](#what-changed-in-both-routers) show why the shared calculation matters.
+> **Update (2026-12-14).** Both Gaze routers now use the same integer search in the development code. It respects the price impact limit the pool actually enforces. The code below is the earlier version for the order router alone. The 19-YES result is unchanged. [Two worked sales](#what-changed-in-both-routers) show why the shared calculation matters.
 
 Gaze can sell outcome shares into its AMM. In the order router, `r/gauge/pmrouter`, `FillOrdersThenSwap` first fills open orders and then sells the rest into the pool. The minimum output applies to the book and AMM proceeds together.
 

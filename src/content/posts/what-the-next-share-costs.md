@@ -28,7 +28,7 @@ $$
 
 The first sale leaves 0.8 of a coin unpaid. The fourth share adds 0.6 and takes the total past the next whole coin. It makes no difference whether the same person sells that share. The unpaid fraction belongs to the order.
 
-Why not round every lot down and pay the rest to the last seller? Imagine six sellers who each deliver three shares. With separate rounding each would get one coin. The last seller could then deliver just two shares and get all six coins left in escrow. With cumulative rounding, 18 shares have already cost ten coins. The last two pay two coins.
+Why not round every lot down and pay the rest to the last seller? Imagine six sellers who each deliver three shares. With separate rounding each would get one coin. A seventh seller could then deliver the last two shares and collect all six coins left in escrow. With cumulative rounding, 18 shares have already cost ten coins. The order pays two coins for the last two shares.
 
 Neither arrangement divides a coin. The cumulative rule bounds the difference between the price of **any one fill** and its exact fractional price to less than one coin. It also bounds the difference for **all the fills together** to less than one coin. The second bound is lost if we round each payment from scratch. When all 20 shares arrive, the order has paid exactly 12 coins.
 
@@ -44,7 +44,7 @@ An ask sells shares. It collects the cumulative price rounded **up**. At 4,000 b
 | One more share, if sold alone | 1 | 0, so no trade |
 | All four remaining shares together | 2 | 1 |
 
-A zero quote does not mean the shares are free. The buyer has to take a lot with a positive payment. For the second purchase in this example, a buyer can take two, three or four shares for one coin. A sweep takes the largest affordable lot.
+A zero quote does not mean the shares are free. The buyer has to take a lot with a positive payment. On a pooled level, the second buyer can take two, three or four shares for one coin. A sweep takes the largest affordable lot. On an individual order for the same five shares, the buyer must take all four remaining shares.
 
 There are two kinds of book in Gaze. That matters when the last share would have no price.
 
@@ -55,7 +55,7 @@ There are two kinds of book in Gaze. That matters when the last share would have
 
 ## What the node recorded
 
-We used one test account as both maker and taker. The transactions check custody, accounting and the order in which calls take effect. They do not measure demand or trading profit. The amounts below exclude network fees.
+We used `gnodev` built from gnolang/gno at `a9d308e`, with one test account as both maker and taker. The transactions check custody, accounting and the order in which calls take effect. They do not measure demand or trading profit. The amounts below exclude network fees.
 
 | Local block | Message | Result |
 | ---: | --- | --- |
@@ -75,7 +75,7 @@ The account used a direct fill after a routed sale and a sweep after a direct pu
 
 The buyer sees one ask. The providers supplied it at different times. Their share of a payment depends on the inventory each still owns **just before that fill**.
 
-Take a price of 3,500 bps. Bob lists five shares and Alice lists two. A buyer takes three. The total charge is $\lceil 3\times0.35\rceil=2$ coins. Bob earns five sevenths of the payment and keeps five sevenths of the four shares left.
+For a separate arithmetic example, take a price of 3,500 bps. Bob lists five shares and Alice lists two. A buyer takes three. The total charge is $\lceil 3\times0.35\rceil=2$ coins. Bob earns five sevenths of the payment and keeps five sevenths of the four shares left.
 
 Carol now adds one share. The book holds five shares. Another buyer takes all five. Eight shares have sold for a total of $\lceil 8\times0.35\rceil=3$ coins, so this buyer pays just one. Carol earns one fifth of it. Bob's inventory before that fill was $20/7$ shares out of five. His two payments add up to
 
@@ -85,7 +85,7 @@ $$
 
 Bob can collect two coins. Alice has earned four fifths and Carol one fifth. The third coin stays in the book against their fractional balances. Giving it to whoever claims last would change their payouts just because they called in a different order.
 
-The fractions matter even if the next trade takes place on a fresh book. When a level runs out, new providers can open it at once. The new inventory starts a new invoice. Earlier providers keep their right to the proceeds of the old one. An old claim does not reach into the new inventory. When the last old position settles, the book no longer needs that cycle's accounting record.
+The fractions matter even if the next trade takes place on a new cycle at the same price. When a level runs out, new providers can open it at once. The new inventory starts a new invoice. Earlier providers keep their right to the proceeds of the old one. An old claim does not reach into the new inventory. When the last old position settles, the book no longer needs that cycle's accounting record.
 
 ### How the book reads a position
 
