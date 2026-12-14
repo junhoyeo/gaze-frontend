@@ -1,6 +1,6 @@
 ---
 title: "Vault offers and share-time incentives"
-description: "How Gaze prices a vault offer, divides an incentive budget by share-time and preserves unpaid claims. Worked examples and a local node sale after a 30-minute wait."
+description: "How Gaze prices a vault offer, divides an incentive budget by share-time and preserves unpaid claims. A local node sale after 30 minutes and collection after six hours."
 pubDate: 2026-12-14
 order: 1
 ---
@@ -11,7 +11,7 @@ Gaze's vault holds outcome shares that liquidity providers deposit, and sells th
 2. **Incentives.** The incentive budget is paid by share-time: the shares a provider supplied, multiplied by the seconds it supplied them.
 3. **Finalization.** A resolved market can be finalized while providers still hold deposits. Their shares and rewards stay theirs.
 
-This is development code. It has not been deployed to production. We used an independent Python model, Gno tests with a simulated clock and transactions on local development chains. One node ran long enough for the vault to sell after the 30-minute wait. At the time of writing, we had not verified payment after the full six-hour cooldown on a real clock.
+This is development code. It has not been deployed to production. We used an independent Python model, Gno tests with a simulated clock and transactions on local development chains. On one local chain the vault sold 50,000 YES after the 30-minute price window. After the full six-hour cooldown, the provider withdrew the remaining 50,000 YES and collected 116,510 ugnot in a separate claim.
 
 ## What stays and what changes
 
@@ -271,7 +271,7 @@ Each pot leaves a remainder of 1. The YES remainder reached the treasury only af
 | Independent model | Python integer and exact-fraction models, written from the specification alone | Lifetime payouts with and without extra claims: 200 two-sided histories, 224,005 operations, 6,649 inserted claims, and no difference for any provider or the treasury |
 | Gno tests | The Gno code under `gno test`, with a simulated clock | Exact amounts for offers, depth, budget splits, exits and finalization; the window against an exact history over 4,840 reads; one side against the integer model, operation by operation |
 | Local node | Paid transactions on a fresh local `gnodev` chain, with its measured block times | 192 checks in one recorded run, including the 62,307 and 27,693 rewards and finalization with an inactive owner |
-| Timed local node | Separate run with real block times | 37 setup checks and 51 checks covering a vault fill after the 30-minute wait, early close, finalization and the refusal of early payouts |
+| Timed local node | Separate run with real block times | A vault sale, early close and finalization, refusals before expiry, then a withdrawal and claim on the same chain after six hours |
 
 The model's replay compares, after every operation, what each provider and the treasury would receive if everyone exited then. Its 200 histories reached 200 settlements: both sides qualified in 140, one side in 40 and neither in 20. At those settlements, 1,001 rewards went to providers who had already withdrawn their whole deposit on that side. These counts describe the Python model. The separate comparison test checks the Gno implementation against the integer model.
 
@@ -297,9 +297,22 @@ The purchase cost exactly `50,000 × 5,302 / 10,000 = 26,510` ugnot. The provide
 
 Setup passed 37 checks. The fill, close and finalization phase passed 51. The observation at second 1,804 is when the test read the offer, not a change to the 1,800-second rule.
 
+### Withdrawing shares and claiming proceeds after six hours
+
+The deposit landed on December 13 at 21:47:47 UTC. The resolver closed the market about half an hour later, but the cooldown still ran until 03:47:47 UTC on December 14. The node refused another claim with 298 seconds left and another withdrawal with 297 seconds left. The router's countdown matched the time left on the chain in all 60 observations before expiry in the final phase.
+
+When the countdown reached zero, the wallet preview showed 50,000 YES to withdraw and 116,510 ugnot to claim. Our first withdrawal attempt stopped in simulation. It needed 103,604,462 gas against a limit of 100,000,000. The simulation printed an event, but the chain included no transaction. The share and collateral balances were unchanged.
+
+We raised the requested gas limit to 200,000,000 and made separate follow-up calls on **the same chain and the same deposit**. We did not start a new clock. The times below include the time we spent checking the simulation and preparing those calls.
+
+- **21,831 seconds after the deposit**, at block 19,803, the owner withdrew the remaining 50,000 YES. The withdrawal returned two numbers: `50000 116510`. Only the first represented a transfer. The second was the collateral now pending. The router still held 116,510 ugnot.
+- **21,832 seconds after the deposit**, at block 19,805, the router transferred 116,510 ugnot to the owner. Nothing remained to collect. The node refused a second claim and a second withdrawal. Another finalization paid zero.
+
+This evidence comes from the original run and follow-up transactions, not a single uninterrupted test. The same account played all the roles. A [separate Gno test with six accounts](/blog/when-a-vault-position-can-disappear/) checked who received each asset using a simulated clock.
+
 ### What the timed transactions cost
 
-**Update (2026-12-14).** We checked the first 11 transaction receipts against the blocks and execution results of that same local chain. Here are six of them. Gas measures work by the virtual machine. The last column shows the storage charge less any refund in `ugnot`. Neither column is the price charged for the shares.
+**Update (2026-12-14).** We checked all 18 included transactions against the blocks and execution results of that same local chain. Here are eight of them. Gas measures work by the virtual machine. The last column shows the storage charge less any refund in `ugnot`. Neither column is the price charged for the shares.
 
 | Local block | Operation | Gas used | Net storage charge (ugnot) |
 | ---: | --- | ---: | ---: |
@@ -309,10 +322,14 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 | 1,655 | Finalize again | 19,757,224 | 0 |
 | 1,657 | Claim before the cooldown ended, refused | 11,095,138 | 0 |
 | 1,659 | Withdraw before the cooldown ended, refused | 21,253,350 | 0 |
+| 19,803 | Withdraw the remaining 50,000 YES | 103,604,462 | −337,500 |
+| 19,805 | Claim the proceeds and reward | 21,440,958 | 1,200 |
 
 For the purchase at block 1,647, the router's balance rose from 90,000 to 116,510 ugnot. The signer's balance fell by more than that 26,510 difference. The transaction had a flat fee of 1,000,000 ugnot. The block recorded two storage deposits: 105,000 ugnot for the AMM and 64,800 for the router. The same transaction released 600 ugnot from the shares realm. The signer's balance therefore fell by `26,510 + 1,000,000 + 169,800 - 600 = 1,195,710` ugnot. The 600 ugnot release was separate from the two new deposits. This measurement does not show whether the buyer will recover those deposits.
 
-The two refused calls each consumed gas and charged the flat fee. Neither paid out of the vault. These are costs for this local configuration. The two purchases differed in size and pool state, so the table cannot tell us how much a buyer would save by switching venues.
+At block 19,805, the owner received 116,510 ugnot but the wallet balance **fell by 884,690 ugnot**. The cost of this claim was the flat fee plus a 1,200 ugnot storage charge. That left `116,510 − 1,000,000 − 1,200 = −884,690` ugnot as the balance change. We checked the transfer against the router's balance, the bank transfer and the `ProceedsClaimed` event. Looking only at the wallet balance would have hidden the payment.
+
+The two refused calls in the table each consumed gas and charged the flat fee. Neither paid out of the vault. These are costs for this local configuration. The two purchases differed in size and pool state, so the table cannot tell us how much a buyer would save by switching venues.
 
 ## Trade-offs and limits
 
@@ -335,4 +352,4 @@ The two refused calls each consumed gas and charged the flat fee. Neither paid o
 - Whether 1,800 seconds, 150-second intervals and 1:1 depth suit real markets. They are evaluation constants.
 - How often the vault would fill at its high in real markets, and what providers would earn.
 - A formal proof of the arithmetic bounds. The tests and the model are not a proof.
-- Withdrawing and claiming after the full six-hour cooldown on a real clock. The timed results above cover the fill and the refusals before that deadline.
+- Collection after the longer, 24-hour cooldown on a real clock. The six-hour run used an earlier interface: a MsgRun to withdraw and a MsgCall to claim. It did not test a wallet sending both as direct calls or the later removal of the position record.

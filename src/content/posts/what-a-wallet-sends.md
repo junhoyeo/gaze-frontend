@@ -267,6 +267,6 @@ Each kind of evidence in this post supports a different claim.
 
 ## Not verified
 
-- A vault withdrawal or claim by MsgCall after the cooldown on a real clock. Gno tests with a simulated clock cover both.
+- A direct MsgCall withdrawal after the full cooldown on a real clock. The [six-hour experiment](/blog/vault-offers-and-share-time/) used a MsgRun to withdraw and a MsgCall to claim on the earlier interface. The [six-account test](/blog/when-a-vault-position-can-disappear/) exercised the newer entry points with a simulated clock.
 - Redemption by funded holders after the direct storage, average and payout settlements. The proof run checked the settlement outcomes only.
 - Wallets other than `gnokey`, and any public network.
