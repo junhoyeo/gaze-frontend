@@ -166,7 +166,7 @@ In the local node run, markets opened through the router, through gaspm and thro
 
 Each item is one trie node in RLP, Ethereum's binary encoding, written in hex. The prefix `0xf90211` opens a full branch node of 532 bytes, which takes 1,066 characters with the `0x`. That was the largest node in our recorded proofs. The empty string is a proof with no nodes, which is the form the storage proof of an account without storage takes.
 
-A string that does not verify fails with `gauge: PROOF storage proof does not verify against the header`, and nothing is cached. On a local node, the same proof joined with a comma and a space failed in the transaction simulation, before broadcast. So did an empty storage proof for a slot that holds a value.
+A string that does not verify fails with `gauge: PROOF storage proof does not verify against the header`, and nothing is cached. In the local run at `29ab4e4`, joining the same proof with a comma and a space failed in the transaction simulation, before broadcast. So did an empty storage proof for a slot that holds a value.
 
 **The entry points.** After the implicit `cur`, a wallet sends these arguments:
 
@@ -219,6 +219,8 @@ Here are the nine verification and settlement transactions in order. The byte co
 | 45 | Settled a storage market from a slot proof | 12,782 | 147,311,951 |
 | 47 | Verified that slot again | 12,842 | 129,401,707 |
 
+**Why the same slot cost different amounts.** In the earlier run at `29ab4e4`, `VerifyAndStoreSlot` stored the slot before `ResolveFromStateOracle` ran. In the run at `79af81d`, the settlement at block 45 stored it first. The two settlement transactions were both 12,782 bytes and both checked the proof, but used 142,590,267 and 147,311,951 gas, respectively. These runs differed in both revision and call order, so the difference is not a measurement of the storage write alone.
+
 The largest transaction by size and the most expensive by gas were different. The verification at block 21 used 3.09 percent of the default transaction size limit. The settlement at block 19 used 15.89 percent of the default block gas limit. Neither percentage estimates the fee on a public network.
 
 **The same question, two ways.** Was the average at least 1,400 USDC per WETH? The first settlement verified the cumulative price and timestamp at Ethereum blocks 26,603,408 and 26,603,418. The headers were 120 seconds apart. The pair's own timestamps were 180 seconds apart. The resulting average was 1,449.200760480787426257 USDC per WETH. The first market settled YES. A second market reading that record also settled YES and used about one fifteenth as much gas. A third asked whether the price was below 1,400 and settled NO. Resending the proofs at block 21 still did the verification work. The saving came from using the record, not just from its existence.
@@ -266,5 +268,5 @@ Each kind of evidence in this post supports a different claim.
 ## Not verified
 
 - A vault withdrawal or claim by MsgCall after the cooldown on a real clock. Gno tests with a simulated clock cover both.
-- Redemption by funded holders after the direct average and payout settlements. The proof run checked the settlement outcomes only.
+- Redemption by funded holders after the direct storage, average and payout settlements. The proof run checked the settlement outcomes only.
 - Wallets other than `gnokey`, and any public network.

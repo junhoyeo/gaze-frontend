@@ -53,7 +53,7 @@ That conclusion depends on the selected contract. The resolver verifies the two 
 
 ### A wallet test of three conditions
 
-In a separate [direct-message run](/blog/what-a-wallet-sends/#direct-settlement-from-a-wallet), we set the minimum and proof heights to the same Polygon block, 98,850,642, and asked whether the YES payout was at least one. The local Gno node received a proof of the relevant ConditionalTokens slots for each condition.
+In a separate [direct-message run](/blog/what-a-wallet-sends/#direct-settlement-from-a-wallet), we set the minimum and proof heights to the same Polygon block, 98,850,642, and asked whether YES received the entire payout. The threshold was $10^{18}$, or 100 percent of the payout after scaling. A YES numerator of one is not enough by itself: a 50-50 result has a denominator of two and would settle NO under this rule. The local Gno node received a proof of the relevant ConditionalTokens slots for each condition.
 
 | Source at that block | Local result |
 | --- | --- |
