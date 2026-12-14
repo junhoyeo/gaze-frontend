@@ -1,6 +1,6 @@
 import { int64Amount } from './amounts';
 import { base64ToBytes, normalizeTxHash, record } from './encoding';
-import { makeCall, type MsgCall } from './messages';
+import { makeCall, type MsgCall, type WalletTransactionRequest } from './messages';
 import type { TransactionResult } from './rpc';
 
 export interface NativeTransaction {
@@ -8,6 +8,75 @@ export interface NativeTransaction {
   memo: string;
   fee: { gasWantedRaw: string; gasFeeRaw: string };
 }
+
+/** Amino public-key value, without the protobuf wrapper. No secret material. */
+export interface NativePublicKey { typeUrl: '/tm.PubKeySecp256k1' | '/tm.PubKeyEd25519'; value: string }
+
+export function readNativePublicKey(value: unknown): NativePublicKey {
+  const key = record(value, 'Wallet public key');
+  const typeUrl = key.typeUrl ?? key['@type'];
+  if ((typeUrl !== '/tm.PubKeySecp256k1' && typeUrl !== '/tm.PubKeyEd25519') || typeof key.value !== 'string' || key.value.length > 48) {
+    throw new Error('Unsupported wallet public key.');
+  }
+  const bytes = base64ToBytes(key.value);
+  if (typeUrl === '/tm.PubKeySecp256k1' ? bytes.length !== 33 || (bytes[0] !== 2 && bytes[0] !== 3) : bytes.length !== 32) {
+    throw new Error('Invalid wallet public-key length or encoding.');
+  }
+  return { typeUrl, value: key.value };
+}
+
+/**
+ * The pinned Gno native MsgCall simulation skips cryptographic verification,
+ * but still requires one Signature and a matching account public key. The
+ * 64-byte placeholder preserves the size charged by the real signature.
+ * Never broadcast these unsigned bytes. Code-bearing messages are unsupported.
+ */
+export function encodeSimulationTransaction(request: WalletTransactionRequest, publicKey: NativePublicKey | null = null): Uint8Array {
+  if (!Array.isArray(request.messages) || request.messages.length < 1 || request.messages.length > 16) throw new Error('Simulation requires 1–16 native MsgCall messages.');
+  if (!Number.isSafeInteger(request.gasWanted) || request.gasWanted <= 0 || !Number.isSafeInteger(request.gasFee) || request.gasFee < 0) throw new Error('Simulation gas values must be exact safe integers.');
+  const calls = request.messages.map(readNativeCall);
+  if (new Set(calls.map(call => call.value.caller)).size !== 1) throw new Error('Simulation supports a single wallet signer.');
+  // Empty native MaxDeposit selects the runtime's DefaultDeposit; 0ugnot is an
+  // invalid Coins value. Neither can represent an explicit zero allowance.
+  if (calls.some(call => nativeCoins(call.value.max_deposit) === '0')) throw new Error('Native simulation requires an explicit positive storage allowance. A zero or omitted allowance cannot enforce a zero storage charge on this runtime.');
+  const memo = new TextEncoder().encode(request.memo ?? '');
+  if (memo.length > 256) throw new Error('Simulation memo exceeds 256 bytes.');
+  const messages = calls.map(({ value: call }) => nativeFieldBytes(1, nativeJoin([
+    nativeFieldText(1, '/vm.m_call'), nativeFieldBytes(2, nativeJoin([
+      nativeFieldText(1, call.caller), ...(call.send ? [nativeFieldText(2, call.send)] : []),
+      nativeFieldText(3, call.max_deposit), nativeFieldText(4, call.pkg_path), nativeFieldText(5, call.func),
+      ...call.args.map(arg => nativeFieldText(6, arg)),
+    ])),
+  ])));
+  const key = publicKey ? readNativePublicKey(publicKey) : null;
+  const signature = nativeJoin([
+    ...(key ? [nativeFieldBytes(1, nativeJoin([nativeFieldText(1, key.typeUrl), nativeFieldBytes(2, nativeFieldBytes(1, base64ToBytes(key.value)))]))] : []),
+    nativeFieldBytes(2, new Uint8Array(64)),
+  ]);
+  const result = nativeJoin([...messages,
+    nativeFieldBytes(2, nativeJoin([nativeFieldVarint(1, BigInt(request.gasWanted) * 2n), nativeFieldText(2, `${request.gasFee}ugnot`)])),
+    nativeFieldBytes(3, signature), ...(memo.length ? [nativeFieldBytes(4, memo)] : []),
+  ]);
+  if (result.length > 256_000) throw new Error('Native simulation transaction exceeds 256 KB.');
+  return result;
+}
+
+export function nativeJoin(parts: Uint8Array[]): Uint8Array {
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  if (size > 1_048_576) throw new Error('Native encoding exceeds the supported bound.');
+  const output = new Uint8Array(size); let offset = 0;
+  for (const part of parts) { output.set(part, offset); offset += part.length; }
+  return output;
+}
+function varint(value: bigint): Uint8Array {
+  if (value < 0n || value > 0xffff_ffff_ffff_ffffn) throw new Error('Native varint is out of range.');
+  const output: number[] = [];
+  do { const byte = Number(value & 127n); value >>= 7n; output.push(byte | (value ? 128 : 0)); } while (value);
+  return Uint8Array.from(output);
+}
+export function nativeFieldVarint(tag: number, value: bigint): Uint8Array { return nativeJoin([varint(BigInt(tag * 8)), varint(value)]); }
+export function nativeFieldBytes(tag: number, value: Uint8Array): Uint8Array { return nativeJoin([varint(BigInt(tag * 8 + 2)), varint(BigInt(value.length)), value]); }
+export function nativeFieldText(tag: number, value: string): Uint8Array { return nativeFieldBytes(tag, new TextEncoder().encode(value)); }
 
 /**
  * Narrow std.Tx / Any / vm.m_call decoder for the calls this application emits.
@@ -116,3 +185,6 @@ function nativeCoins(value: string): string {
   if (!match) throw new Error('Unsupported native transaction coin string.');
   return int64Amount(match[1], true);
 }
+
+/** Shared bounded protobuf readers for the pinned sdk.Result wire schema. */
+export { fields as decodeNativeFields, bytes as nativeBytes, single as nativeSingle, string as nativeString };

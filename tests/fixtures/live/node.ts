@@ -5,6 +5,7 @@
  */
 import type { DeploymentManifest } from '../../../src/live/core/manifest';
 import type { WalletTransactionRequest } from '../../../src/live/core/messages';
+import { decodeNativeTransaction, nativeFieldBytes, nativeFieldText, nativeFieldVarint, nativeJoin, type NativeTransaction } from '../../../src/live/core/native-transaction';
 import { fixtureTransaction } from './transaction';
 
 export const LIVE_ACCOUNT = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
@@ -21,6 +22,12 @@ export class LiveNodeFixture {
   readonly accounts = new Map<string, Assets>([[LIVE_ACCOUNT, { balance: 1_000_000_000n, yes: 0n, no: 0n, vaultYes: 0n, vaultNo: 0n, unlockAt: 0n }]]);
   readonly transactions = new Map<string, Wire>();
   readonly walletCalls: WalletTransactionRequest[] = [];
+  readonly simulationCalls: NativeTransaction[] = [];
+  nextSimulationOutcome: 'success' | 'failure' | 'unsupported' = 'success';
+  vaultProceeds = 0n;
+  vaultRewards = 0n;
+  makerPositions: Wire[] = [];
+  makerPageSize = 100;
   readonly reads: Array<{ method: string; query?: string; height?: string }> = [];
   readonly errors: string[] = [];
   height = 42n;
@@ -38,7 +45,8 @@ export class LiveNodeFixture {
       coinDenom: 'ugnot', shareDecimals: 6,
       realms: { router: ROUTER, pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
       gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000' },
-      capabilities: { qevalJson: true, simulation: false }, anchor: { height: '1', blockHash: ANCHOR },
+      capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: ANCHOR },
+      historyUrl: origin + '/__test/history',
     };
   }
 
@@ -60,6 +68,7 @@ export class LiveNodeFixture {
       sync_info: { latest_block_height: this.height.toString(), latest_block_time: new Date().toISOString(), catching_up: false },
     });
     if (body.method === 'block') return envelope({ block_meta: { block_id: { hash: base64Hex(ANCHOR) } } });
+    if (body.method === 'consensus_params') return envelope({ block_height: this.height.toString(), consensus_params: { Block: { MaxGas: '3000000000' } } });
     if (body.method === 'tx') {
       const hash = Buffer.from(String(body.params.hash), 'base64').toString('hex').toUpperCase();
       if (hash === this.unavailableHash) return failure('Execution lookup temporarily unavailable');
@@ -67,6 +76,18 @@ export class LiveNodeFixture {
     }
     if (body.method !== 'abci_query') return failure(`Unsupported test RPC method ${body.method}`);
     const path = String(body.params.path);
+    if (path === 'auth/gasprice') return envelope(this.abciData('{"gas":"1000","price":"1ugnot"}'));
+    if (path === `auth/accounts/${LIVE_ACCOUNT}`) return envelope(this.abciData(JSON.stringify({ BaseAccount: { address: LIVE_ACCOUNT,
+      public_key: { '@type': '/tm.PubKeySecp256k1', value: 'A+FhNtsXHjLfSJk1lB8FbiL4mGPjc50Kt81J7EKDnJ2y' } } })));
+    if (path === '.app/simulate') {
+      const outcome = this.nextSimulationOutcome; this.nextSimulationOutcome = 'success';
+      if (outcome === 'unsupported') return failure('Native simulation disabled in this test fixture');
+      const decoded = decodeNativeTransaction(String(body.params.data));
+      this.simulationCalls.push(decoded);
+      const base = outcome === 'failure' ? nativeJoin([nativeFieldBytes(1, nativeJoin([nativeFieldText(1, '/abci.StringError'), nativeFieldBytes(2, nativeFieldText(1, 'minimum output not met'))])), nativeFieldText(4, 'minimum output not met')]) : new Uint8Array();
+      const encoded = nativeJoin([nativeFieldBytes(1, base), nativeFieldVarint(2, BigInt(decoded.fee.gasWantedRaw) * 2n), nativeFieldVarint(3, 2_469_134n)]);
+      return envelope({ response: { ResponseBase: { Error: null, Data: null, Events: null, Log: '', Info: '' }, Value: Buffer.from(encoded).toString('base64'), Height: '0' } });
+    }
     if (path.startsWith('bank/balances/')) {
       const account = path.slice('bank/balances/'.length);
       return envelope(this.abciData(JSON.stringify(`${this.assets(account).balance}ugnot`)));
@@ -146,7 +167,7 @@ export class LiveNodeFixture {
     receipt.kind = 'receipt'; receipt.observedHeight = this.height.toString();
     const transaction = {
       hash: base64Hex(hash), height: this.height.toString(), tx,
-      tx_result: { ResponseBase: { Error: null, Log: '', Data: '', Events: [{ '@type': '/gno.Event', type: 'TradeReceipt', pkg_path: ROUTER, attrs: [{ key: 'receipt', value: JSON.stringify(receipt) }] }] }, GasWanted: '100000000', GasUsed: '1234567' },
+      tx_result: { ResponseBase: { Error: null, Log: '', Data: '', Events: [{ '@type': '/gno.Event', type: 'TradeReceipt', pkg_path: ROUTER, attrs: [{ key: 'receipt', value: JSON.stringify(receipt) }] }] }, GasWanted: String(request.gasWanted), GasUsed: '1234567' },
     };
     this.transactions.set(hash, transaction);
     if (outcome === 'lookup-unavailable') this.unavailableHash = hash;
@@ -161,6 +182,20 @@ export class LiveNodeFixture {
       case 'FrontendMarketsJSON': return { schemaVersion: 1, offset: Number(args[0]), count: args[0] === '0' ? 1 : 0, total: 1, markets: args[0] === '0' ? [this.market()] : [] };
       case 'FrontendMarketJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market'); return this.market();
       case 'FrontendPositionJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test position'); return this.position(args[1]!);
+      case 'FrontendVaultAccountingJSON': {
+        const position = this.position(args[1]!);
+        const empty = { accountingComplete: true, claimableRaw: '0', saleProceedsRaw: '0', rewardsRaw: '0' };
+        return { schemaVersion: 1, marketId: LIVE_MARKET, account: args[1], accountingComplete: true, accountingReason: null,
+          claimableRaw: position.claimableRaw, saleProceedsRaw: position.saleProceedsRaw, rewardsRaw: position.rewardsRaw,
+          yes: empty, no: { accountingComplete: true, claimableRaw: position.claimableRaw, saleProceedsRaw: position.saleProceedsRaw, rewardsRaw: position.rewardsRaw },
+          cooldownRemaining: position.cooldownRemaining, unlockAt: position.unlockAt, observedHeight: this.height.toString(), observedAt: this.now.toString() };
+      }
+      case 'FrontendBookPositionsJSON': {
+        const start = args[1] ? Number(args[1]!.replace('cursor-', '')) : 0;
+        const count = Math.min(Number(args[2]), this.makerPageSize), positions = this.makerPositions.slice(start, start + count), hasMore = start + count < this.makerPositions.length;
+        return { schemaVersion: 1, account: args[0], positions, hasMore, nextCursor: hasMore ? `cursor-${start + count}` : null,
+          observedHeight: this.height.toString(), observedAt: this.now.toString() };
+      }
       case 'QuoteBuyWithPolicyJSON': return this.buy(BigInt(args[2]!), args[1] === 'true', args[4]!, args[5]!, Number(args[3]), args[6] === 'true', args[7]!);
       case 'QuoteMintAndVaultJSON': return this.mint(BigInt(args[1]!), args[2] === 'true', args[3]!, args[4]!, args[5]!);
       case 'QuoteSellWithPolicyJSON': return this.sell(BigInt(args[2]!), args[1] === 'true', args[4]!, args[5]!, Number(args[3]), args[6]!);
@@ -185,8 +220,8 @@ export class LiveNodeFixture {
     const owned = this.assets(account);
     return {
       schemaVersion: 1, marketId: LIVE_MARKET, account, walletYesRaw: owned.yes.toString(), walletNoRaw: owned.no.toString(),
-      vaultYesRaw: owned.vaultYes.toString(), vaultNoRaw: owned.vaultNo.toString(), claimableRaw: '0', pendingYesRaw: '0', pendingNoRaw: '0',
-      saleProceedsRaw: null, rewardsRaw: null, costBasisRaw: null,
+      vaultYesRaw: owned.vaultYes.toString(), vaultNoRaw: owned.vaultNo.toString(), claimableRaw: (this.vaultProceeds + this.vaultRewards).toString(), pendingYesRaw: '0', pendingNoRaw: (this.vaultProceeds + this.vaultRewards).toString(),
+      saleProceedsRaw: this.vaultProceeds.toString(), rewardsRaw: this.vaultRewards.toString(), accountingComplete: true, accountingReason: null, costBasisRaw: null,
       cooldownRemaining: (owned.unlockAt > this.now ? owned.unlockAt - this.now : 0n).toString(), unlockAt: owned.unlockAt.toString(),
       hasYesDeposit: owned.vaultYes > 0n, hasNoDeposit: owned.vaultNo > 0n, hasUnrealizedReward: owned.vaultYes > 0n || owned.vaultNo > 0n,
       redeemableGrossRaw: '0', redeemableNetRaw: '0', book: [], bookTruncated: false,

@@ -1,0 +1,376 @@
+{
+  "provenance": {
+    "runtime": "9956370d367859acac54491ab8b6a57022ed8662",
+    "protocol": "3307164730092e21e51a612468b9977621542c6b",
+    "sourceDigest": "d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7",
+    "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+    "query": ".app/simulate",
+    "signed": false,
+    "broadcast": false,
+    "stateUnchanged": true,
+    "gasPrice": {
+      "gasRaw": "1000",
+      "priceRaw": "1"
+    },
+    "buyGasUsedRaw": "104624588",
+    "recommendedGasWantedRaw": "130790723",
+    "recommendedFeeRaw": "130791",
+    "storageDepositRaw": "8900",
+    "consensusGasLimitRaw": "10000000000",
+    "failures": [
+      "aggregate minimum output",
+      "expired deadline",
+      "insufficient positive storage cap",
+      "gas exhaustion"
+    ]
+  },
+  "publicKey": {
+    "typeUrl": "/tm.PubKeySecp256k1",
+    "value": "A+FhNtsXHjLfSJk1lB8FbiL4mGPjc50Kt81J7EKDnJ2y"
+  },
+  "transaction": "CpUCCgovdm0ubV9jYWxsEoYCCihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1EgwxMDAwMDAwdWdub3QaDTEwMDAwMDAwdWdub3QiF2duby5sYW5kL3IvZ2F1Z2Uvcm91dGVyKg1CdXlXaXRoUG9saWN5MkA5MzMwZDcwMWNlYzM0ZmEwNjgxYzRjMWM2OThjOTk2YjVhNjhlMzUxNjU2Y2I1NGJiNDAyYTZiN2ZkNzcwMjc3MgR0cnVlMgcxMDAwMDAwMgExMgQ5OTk5MihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1MgVmYWxzZTIKMTc5NzI1NzQzMxIUCICo1rkHEgwxMDAwMDAwdWdub3Qafgo6ChMvdG0uUHViS2V5U2VjcDI1NmsxEiMKIQPhYTbbFx4y30iZNZQfBW4i+Jhj43OdCrfNSexCg5ydshJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACIuR2F6ZSBMaXZlIDIyODEwYzNjLTU2ZTAtNGZlZC05ZGRkLWNjOTllZDQ5N2M5Ng==",
+  "result": "CpAmEsACKCYoc3RydWN0eyhhcnJheVsoMTk4MTc0MCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KSwoMCB1aW50NjQpXSBbNF11aW50NjQpfSBnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpICpnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpCigmKHN0cnVjdHsoYXJyYXlbKDAgdWludDY0KSwoMCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KV0gWzRddWludDY0KX0gZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KSAqZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KQooMCBpbnQpCigiYW1tIiBzdHJpbmcpCgoaeQoTL2JhbmsuVHJhbnNmZXJFdmVudBJiCihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3QaeQoTL2JhbmsuVHJhbnNmZXJFdmVudBJiCihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5GgwxMDAwMDAwdWdub3QaeQoTL2JhbmsuVHJhbnNmZXJFdmVudBJiCihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3QaeQoTL2JhbmsuVHJhbnNmZXJFdmVudBJiCihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyGgwxMDAwMDAwdWdub3QarQIKCS90bS5FdmVudBKfAgoJU2hhcmVNaW50EgwKB3ZlcnNpb24SATESSwoHdG9rZW5JZBJAOTMzMGQ3MDFjZWMzNGZhMDY4MWM0YzFjNjk4Yzk5NmI1YTY4ZTM1MTY1NmNiNTRiYjQwMmE2YjdmZDc3MDI3NxIRCgZhbW91bnQSBzEwMDAwMDASNAoIb3BlcmF0b3ISKGcxd3JzcWpraGQ1OGNsY3JzdmE4ZWY3ajd4ano0eDcybjBjaGNkbHISJQoMb3BlcmF0b3JQYXRoEhVnbm8ubGFuZC9yL2dhdWdlL3BhbW0SLgoCdG8SKGcxd3JzcWpraGQ1OGNsY3JzdmE4ZWY3ajd4ano0eDcybjBjaGNkbHIaF2duby5sYW5kL3IvZ2F1Z2Uvc2hhcmVzGq0CCgkvdG0uRXZlbnQSnwIKCVNoYXJlTWludBIMCgd2ZXJzaW9uEgExEksKB3Rva2VuSWQSQDQ1MWYxODQ5ZTcxNTI0NWI2N2UyYTg1OGRlMjY4NzllMDQ3NDFiNmQwYzhhYmFhMTYxNmViYTRkOWYxY2M5YTESEQoGYW1vdW50EgcxMDAwMDAwEjQKCG9wZXJhdG9yEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyEiUKDG9wZXJhdG9yUGF0aBIVZ25vLmxhbmQvci9nYXVnZS9wYW1tEi4KAnRvEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyGhdnbm8ubGFuZC9yL2dhdWdlL3NoYXJlcxriAgoJL3RtLkV2ZW50EtQCCg1TaGFyZVRyYW5zZmVyEgwKB3ZlcnNpb24SATESSwoHdG9rZW5JZBJANDUxZjE4NDllNzE1MjQ1YjY3ZTJhODU4ZGUyNjg3OWUwNDc0MWI2ZDBjOGFiYWExNjE2ZWJhNGQ5ZjFjYzlhMRIRCgZhbW91bnQSBzEwMDAwMDASNAoIb3BlcmF0b3ISKGcxemFqZnI4Z21uM2NkYWpxbjZ0ejV2bm1wNTR6enZmejBoNzAyazgSJAoMb3BlcmF0b3JQYXRoEhRnbm8ubGFuZC9yL2dhdWdlL2FtbRIwCgRmcm9tEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyEi4KAnRvEihnMXphamZyOGdtbjNjZGFqcW42dHo1dm5tcDU0enp2ZnowaDcwMms4Ghdnbm8ubGFuZC9yL2dhdWdlL3NoYXJlcxrhAgoJL3RtLkV2ZW50EtMCCg1TaGFyZVRyYW5zZmVyEgwKB3ZlcnNpb24SATESSwoHdG9rZW5JZBJAOTMzMGQ3MDFjZWMzNGZhMDY4MWM0YzFjNjk4Yzk5NmI1YTY4ZTM1MTY1NmNiNTRiYjQwMmE2YjdmZDc3MDI3NxIQCgZhbW91bnQSBjk4MTc0MBI0CghvcGVyYXRvchIoZzF6YWpmcjhnbW4zY2RhanFuNnR6NXZubXA1NHp6dmZ6MGg3MDJrOBIkCgxvcGVyYXRvclBhdGgSFGduby5sYW5kL3IvZ2F1Z2UvYW1tEjAKBGZyb20SKGcxemFqZnI4Z21uM2NkYWpxbjZ0ejV2bm1wNTR6enZmejBoNzAyazgSLgoCdG8SKGcxd3JzcWpraGQ1OGNsY3JzdmE4ZWY3ajd4ano0eDcybjBjaGNkbHIaF2duby5sYW5kL3IvZ2F1Z2Uvc2hhcmVzGoUGCgkvdG0uRXZlbnQS9wUKDFBvb2xTbmFwc2hvdBIMCgd2ZXJzaW9uEgExEkoKBnBvb2xJZBJAYjE4NzY2YzRhMGQzMDJhMzcwZjU1MzJjM2E0ZTdhY2JlMWNiZmQzMDcwNWY3ZTQ4Y2Q2NGE1MTZmMGJjMmQ5MRJMCghtYXJrZXRJZBJAOTMzMGQ3MDFjZWMzNGZhMDY4MWM0YzFjNjk4Yzk5NmI1YTY4ZTM1MTY1NmNiNTRiYjQwMmE2YjdmZDc3MDI3NxJHCgNpZDASQDQ1MWYxODQ5ZTcxNTI0NWI2N2UyYTg1OGRlMjY4NzllMDQ3NDFiNmQwYzhhYmFhMTYxNmViYTRkOWYxY2M5YTESRwoDaWQxEkA5MzMwZDcwMWNlYzM0ZmEwNjgxYzRjMWM2OThjOTk2YjVhNjhlMzUxNjU2Y2I1NGJiNDAyYTZiN2ZkNzcwMjc3EhQKC3llc0lzVG9rZW4wEgVmYWxzZRIOCgZhY3RpdmUSBHRydWUSDgoGbGlxdWlkEgR0cnVlEhYKCHJlc2VydmUwEgoxMDA2MDI0ODk0EhUKCHJlc2VydmUxEgk5OTQxMjk0MjISFAoGc3VwcGx5EgoxMDAwMDAwMDAwEhIKCnNwb3RZZXNCcHMSBDUwMjkSJAoOeWVzUHJvYmFiaWxpdHkSEjUwMjk3MzYzODU1OTk5NTk4NxInChBwcm9iYWJpbGl0eVNjYWxlEhMxMDAwMDAwMDAwMDAwMDAwMDAwEiQKDXllc0N1bXVsYXRpdmUSEzcwMzIyMTc0MzczMTIxNzQ1MTcSFgoIbGFzdFRpbWUSCjE3OTcyNTY4MzISFgoRY3VtdWxhdGl2ZUF0Q2xvc2USATASEwoFY2xvc2USCjE3OTc4NjE2MTgSEQoIcmVzb2x2ZWQSBWZhbHNlEhgKCm9ic2VydmVkQXQSCjE3OTcyNTY4MzISFAoOb2JzZXJ2ZWRIZWlnaHQSAjg3EgsKBWZlZUlkEgIzMBoUZ25vLmxhbmQvci9nYXVnZS9hbW0a4wIKCS90bS5FdmVudBLVAgoNU2hhcmVUcmFuc2ZlchIMCgd2ZXJzaW9uEgExEksKB3Rva2VuSWQSQDkzMzBkNzAxY2VjMzRmYTA2ODFjNGMxYzY5OGM5OTZiNWE2OGUzNTE2NTZjYjU0YmI0MDJhNmI3ZmQ3NzAyNzcSEQoGYW1vdW50EgcxOTgxNzQwEjQKCG9wZXJhdG9yEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyEiUKDG9wZXJhdG9yUGF0aBIVZ25vLmxhbmQvci9nYXVnZS9wYW1tEjAKBGZyb20SKGcxd3JzcWpraGQ1OGNsY3JzdmE4ZWY3ajd4ano0eDcybjBjaGNkbHISLgoCdG8SKGcxamc4bXR1dHU5a2hoZndjNG54bXVoY3BmdGYwcGFqZGhmdnNxZjUaF2duby5sYW5kL3IvZ2F1Z2Uvc2hhcmVzGrcCCgkvdG0uRXZlbnQSqQIKBkJvdWdodBISCg1zY2hlbWFWZXJzaW9uEgExEjIKBmNhbGxlchIoZzFleWc2ZzdrdGFrdmRoZW54YzlsZ3YyYWVjNGc0NnRuajd4bHc1MxI1CglyZWNpcGllbnQSKGcxamc4bXR1dHU5a2hoZndjNG54bXVoY3BmdGYwcGFqZGhmdnNxZjUSLgoCdG8SKGcxamc4bXR1dHU5a2hoZndjNG54bXVoY3BmdGYwcGFqZGhmdnNxZjUSRgoCaWQSQDkzMzBkNzAxY2VjMzRmYTA2ODFjNGMxYzY5OGM5OTZiNWE2OGUzNTE2NTZjYjU0YmI0MDJhNmI3ZmQ3NzAyNzcSEQoGYW1vdW50EgcxOTgxNzQwGhVnbm8ubGFuZC9yL2dhdWdlL3BhbW0a5wgKCS90bS5FdmVudBLZCAoMVHJhZGVSZWNlaXB0Eq8ICgdyZWNlaXB0EqMIeyJzY2hlbWFWZXJzaW9uIjoxLCJraW5kIjoicmVjZWlwdCIsImFjdGlvbiI6ImJ1eSIsIm1hcmtldElkIjoiOTMzMGQ3MDFjZWMzNGZhMDY4MWM0YzFjNjk4Yzk5NmI1YTY4ZTM1MTY1NmNiNTRiYjQwMmE2YjdmZDc3MDI3NyIsImFjY291bnQiOiJnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1IiwicmVjaXBpZW50IjoiZzFqZzhtdHV0dTlraGhmd2M0bnhtdWhjcGZ0ZjBwYWpkaGZ2c3FmNSIsImJ1eVllcyI6dHJ1ZSwiYWxsb3dWYXVsdE1pbnQiOmZhbHNlLCJpbnB1dFJhdyI6IjEwMDAwMDAiLCJtaW5pbXVtT3V0cHV0UmF3IjoiMSIsInJlZnVuZFJhdyI6IjAiLCJkZXNpcmVkU2hhcmVzUmF3IjoiMTk4MTc0MCIsIm9wcG9zaXRlVmF1bHRTaGFyZXNSYXciOiIwIiwiZGVhZGxpbmUiOiIxNzk3MjU3NDMzIiwib2JzZXJ2ZWRIZWlnaHQiOiI4NyIsIm9ic2VydmVkQXQiOiIxNzk3MjU2ODMyIiwiYm9va0xpbWl0QnBzIjo5OTk5LCJmZWVCcHMiOjc1LCJyZXNvbHZlckZlZUJwcyI6MCwiZmVlc1JhdyI6bnVsbCwiY2hhaW5GZWVzRXhjbHVkZWQiOnRydWUsInJvdXRlcyI6W3sidmVudWUiOiJib29rIiwiY29sbGF0ZXJhbFJhdyI6IjAiLCJzaGFyZXNSYXciOiIwIn0seyJ2ZW51ZSI6InZhdWx0IiwiY29sbGF0ZXJhbFJhdyI6IjAiLCJzaGFyZXNSYXciOiIwIn0seyJ2ZW51ZSI6ImFtbSIsImNvbGxhdGVyYWxSYXciOiIxMDAwMDAwIiwic2hhcmVzUmF3IjoiMTk4MTc0MCJ9LHsidmVudWUiOiJtaW50IiwiY29sbGF0ZXJhbFJhdyI6IjAiLCJzaGFyZXNSYXciOiIwIn1dLCJ1bmF2YWlsYWJsZVJlYXNvbnMiOlt7InZlbnVlIjoiYm9vayIsInJlYXNvbiI6Im5vLWZpbGwtYXQtZWxpZ2libGUtbGV2ZWxzIn0seyJ2ZW51ZSI6InZhdWx0IiwicmVhc29uIjoibm8tc2VsbGFibGUtaW52ZW50b3J5In1dLCJ2YXVsdCI6eyJvcHBvc2l0ZUlzWWVzIjpmYWxzZSwib3Bwb3NpdGVTaGFyZXNSYXciOiIwIiwicHJldmlvdXNVbmxvY2tBdCI6IjAiLCJ1bmxvY2tBdCI6IjAiLCJjb29sZG93blNlY29uZHMiOiIwIiwiZXh0ZW5kc0Nvb2xkb3duIjpmYWxzZX19Ghdnbm8ubGFuZC9yL2dhdWdlL3JvdXRlcho9ChcvdG0uU3RvcmFnZURlcG9zaXRFdmVudBIiCAQSCDIwMHVnbm90GhRnbm8ubGFuZC9yL2dhdWdlL2FtbRpCChcvdG0uU3RvcmFnZURlcG9zaXRFdmVudBInCK4BEgk4NzAwdWdub3QaF2duby5sYW5kL3IvZ2F1Z2Uvc2hhcmVzIiFtc2c6MCxzdWNjZXNzOnRydWUsbG9nOixldmVudHM6W10QgKjWuQcY/MfjYw==",
+  "decoded": {
+    "success": true,
+    "gasWantedRaw": "1000000000",
+    "gasUsedRaw": "104624638",
+    "storageDepositRaw": "8900",
+    "storageRefundRaw": "0",
+    "events": [
+      {
+        "@type": "/bank.TransferEvent",
+        "encoded": "CihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3Q="
+      },
+      {
+        "@type": "/bank.TransferEvent",
+        "encoded": "CihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5GgwxMDAwMDAwdWdub3Q="
+      },
+      {
+        "@type": "/bank.TransferEvent",
+        "encoded": "CihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3Q="
+      },
+      {
+        "@type": "/bank.TransferEvent",
+        "encoded": "CihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyGgwxMDAwMDAwdWdub3Q="
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "ShareMint",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "tokenId",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "amount",
+            "value": "1000000"
+          },
+          {
+            "key": "operator",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          },
+          {
+            "key": "operatorPath",
+            "value": "gno.land/r/gauge/pamm"
+          },
+          {
+            "key": "to",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "ShareMint",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "tokenId",
+            "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+          },
+          {
+            "key": "amount",
+            "value": "1000000"
+          },
+          {
+            "key": "operator",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          },
+          {
+            "key": "operatorPath",
+            "value": "gno.land/r/gauge/pamm"
+          },
+          {
+            "key": "to",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "ShareTransfer",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "tokenId",
+            "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+          },
+          {
+            "key": "amount",
+            "value": "1000000"
+          },
+          {
+            "key": "operator",
+            "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+          },
+          {
+            "key": "operatorPath",
+            "value": "gno.land/r/gauge/amm"
+          },
+          {
+            "key": "from",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          },
+          {
+            "key": "to",
+            "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "ShareTransfer",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "tokenId",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "amount",
+            "value": "981740"
+          },
+          {
+            "key": "operator",
+            "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+          },
+          {
+            "key": "operatorPath",
+            "value": "gno.land/r/gauge/amm"
+          },
+          {
+            "key": "from",
+            "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+          },
+          {
+            "key": "to",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "PoolSnapshot",
+        "pkg_path": "gno.land/r/gauge/amm",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "poolId",
+            "value": "b18766c4a0d302a370f5532c3a4e7acbe1cbfd30705f7e48cd64a516f0bc2d91"
+          },
+          {
+            "key": "marketId",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "id0",
+            "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+          },
+          {
+            "key": "id1",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "yesIsToken0",
+            "value": "false"
+          },
+          {
+            "key": "active",
+            "value": "true"
+          },
+          {
+            "key": "liquid",
+            "value": "true"
+          },
+          {
+            "key": "reserve0",
+            "value": "1006024894"
+          },
+          {
+            "key": "reserve1",
+            "value": "994129422"
+          },
+          {
+            "key": "supply",
+            "value": "1000000000"
+          },
+          {
+            "key": "spotYesBps",
+            "value": "5029"
+          },
+          {
+            "key": "yesProbability",
+            "value": "502973638559995987"
+          },
+          {
+            "key": "probabilityScale",
+            "value": "1000000000000000000"
+          },
+          {
+            "key": "yesCumulative",
+            "value": "7032217437312174517"
+          },
+          {
+            "key": "lastTime",
+            "value": "1797256832"
+          },
+          {
+            "key": "cumulativeAtClose",
+            "value": "0"
+          },
+          {
+            "key": "close",
+            "value": "1797861618"
+          },
+          {
+            "key": "resolved",
+            "value": "false"
+          },
+          {
+            "key": "observedAt",
+            "value": "1797256832"
+          },
+          {
+            "key": "observedHeight",
+            "value": "87"
+          },
+          {
+            "key": "feeId",
+            "value": "30"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "ShareTransfer",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "attrs": [
+          {
+            "key": "version",
+            "value": "1"
+          },
+          {
+            "key": "tokenId",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "amount",
+            "value": "1981740"
+          },
+          {
+            "key": "operator",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          },
+          {
+            "key": "operatorPath",
+            "value": "gno.land/r/gauge/pamm"
+          },
+          {
+            "key": "from",
+            "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+          },
+          {
+            "key": "to",
+            "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "Bought",
+        "pkg_path": "gno.land/r/gauge/pamm",
+        "attrs": [
+          {
+            "key": "schemaVersion",
+            "value": "1"
+          },
+          {
+            "key": "caller",
+            "value": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53"
+          },
+          {
+            "key": "recipient",
+            "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+          },
+          {
+            "key": "to",
+            "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+          },
+          {
+            "key": "id",
+            "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+          },
+          {
+            "key": "amount",
+            "value": "1981740"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.Event",
+        "type": "TradeReceipt",
+        "pkg_path": "gno.land/r/gauge/router",
+        "attrs": [
+          {
+            "key": "receipt",
+            "value": "{\"schemaVersion\":1,\"kind\":\"receipt\",\"action\":\"buy\",\"marketId\":\"9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277\",\"account\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"recipient\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"buyYes\":true,\"allowVaultMint\":false,\"inputRaw\":\"1000000\",\"minimumOutputRaw\":\"1\",\"refundRaw\":\"0\",\"desiredSharesRaw\":\"1981740\",\"oppositeVaultSharesRaw\":\"0\",\"deadline\":\"1797257433\",\"observedHeight\":\"87\",\"observedAt\":\"1797256832\",\"bookLimitBps\":9999,\"feeBps\":75,\"resolverFeeBps\":0,\"feesRaw\":null,\"chainFeesExcluded\":true,\"routes\":[{\"venue\":\"book\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"vault\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"amm\",\"collateralRaw\":\"1000000\",\"sharesRaw\":\"1981740\"},{\"venue\":\"mint\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"}],\"unavailableReasons\":[{\"venue\":\"book\",\"reason\":\"no-fill-at-eligible-levels\"},{\"venue\":\"vault\",\"reason\":\"no-sellable-inventory\"}],\"vault\":{\"oppositeIsYes\":false,\"oppositeSharesRaw\":\"0\",\"previousUnlockAt\":\"0\",\"unlockAt\":\"0\",\"cooldownSeconds\":\"0\",\"extendsCooldown\":false}}"
+          }
+        ]
+      },
+      {
+        "@type": "/tm.StorageDepositEvent",
+        "bytes_delta": "2",
+        "pkg_path": "gno.land/r/gauge/amm",
+        "fee_delta": "200ugnot"
+      },
+      {
+        "@type": "/tm.StorageDepositEvent",
+        "bytes_delta": "87",
+        "pkg_path": "gno.land/r/gauge/shares",
+        "fee_delta": "8700ugnot"
+      }
+    ],
+    "log": "msg:0,success:true,log:,events:[]",
+    "dataBase64": "KCYoc3RydWN0eyhhcnJheVsoMTk4MTc0MCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KSwoMCB1aW50NjQpXSBbNF11aW50NjQpfSBnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpICpnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpCigmKHN0cnVjdHsoYXJyYXlbKDAgdWludDY0KSwoMCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KV0gWzRddWludDY0KX0gZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KSAqZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KQooMCBpbnQpCigiYW1tIiBzdHJpbmcpCgo="
+  }
+}

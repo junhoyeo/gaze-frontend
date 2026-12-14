@@ -65,6 +65,15 @@ export interface BookPosition {
   cycle: string | null;
 }
 
+export interface BookPositionPage {
+  account: string;
+  positions: BookPosition[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  observedHeight: bigint;
+  observedAt: bigint;
+}
+
 export interface LivePosition {
   marketId: string;
   account: string;
@@ -76,9 +85,11 @@ export interface LivePosition {
   claimable: bigint;
   pendingYes: bigint;
   pendingNo: bigint;
-  /** Null until the contract exposes a reliable numerical breakdown. */
+  /** Null only when legacy pending collateral cannot be attributed exactly. */
   claimableProceeds: bigint | null;
   rewards: bigint | null;
+  accountingComplete: boolean;
+  accountingReason: string | null;
   cooldownRemaining: bigint;
   unlockAt: bigint;
   hasYesDeposit: boolean;
@@ -86,6 +97,25 @@ export interface LivePosition {
   hasUnrealizedReward: boolean;
   book: BookPosition[];
   bookTruncated: boolean;
+  observedHeight: bigint;
+  observedAt: bigint;
+}
+
+export interface VaultAccountingSide {
+  accountingComplete: boolean;
+  claimable: bigint;
+  proceeds: bigint | null;
+  rewards: bigint | null;
+}
+
+export interface VaultAccounting extends VaultAccountingSide {
+  marketId: string;
+  account: string;
+  accountingReason: string | null;
+  yes: VaultAccountingSide;
+  no: VaultAccountingSide;
+  cooldownRemaining: bigint;
+  unlockAt: bigint;
   observedHeight: bigint;
   observedAt: bigint;
 }

@@ -60,10 +60,24 @@ function memoryStorage(): ReferenceStorage {
   const data = new Map<string, string>();
   return { getItem: key => data.get(key) ?? null, setItem: (key, value) => { data.set(key, value); }, removeItem: key => { data.delete(key); } };
 }
+// A shared native-byte ledger lets lifecycle tests recover the exact synthetic
+// request after reload; this transport fixture is not Gno execution evidence.
+const nativeLedger = new Map<string, string>();
 function controller(overrides: Partial<ControllerOptions> = {}): TransactionController {
-  return new TransactionController({ manifest: manifest(), storage: memoryStorage(),
-    wallet: { send: async () => ({ hash: HASH, raw: success({ hash: HASH_BASE64 }) }) },
-    rpc: { verifyDeployment: async () => ready(), getBalance: async () => 1_000_000_000n, pollTransaction: async () => execution() }, ...overrides,
+  const wallet = overrides.wallet ?? { send: async () => ({ hash: HASH, raw: success({ hash: HASH_BASE64 }) }) };
+  const rpc = overrides.rpc ?? { verifyDeployment: async () => ready(), getBalance: async () => 1_000_000_000n, pollTransaction: async () => execution() };
+  return new TransactionController({ manifest: manifest(), storage: memoryStorage(), ...overrides,
+    wallet: { send: async (request, context) => {
+      const sent = await wallet.send(request, context);
+      if (sent.hash !== HASH) return sent;
+      const encoded = fixtureTransaction(request); nativeLedger.set(encoded.hash, encoded.tx);
+      return { ...sent, hash: encoded.hash };
+    } },
+    rpc: { ...rpc, pollTransaction: async (hash, options) => {
+      const included = await rpc.pollTransaction(hash, options);
+      if (!included || (included.raw as { tx?: string })?.tx || !nativeLedger.has(hash)) return included;
+      return { ...included, hash, raw: { tx: nativeLedger.get(hash)! } };
+    } },
   });
 }
 type Request = { jsonrpc: string; id: number; method: string; params: Record<string, unknown> };
@@ -395,7 +409,7 @@ describe('durable signing attempts', () => {
     expect((await first.submit(intent())).phase).toBe('unknown');
     const reloaded = controller({ storage });
     expect(reloaded.listSigningAttempts(ACCOUNT)).toHaveLength(0);
-    expect(reloaded.listPending(ACCOUNT)[0].hash).toBe(HASH);
+    expect(reloaded.listPending(ACCOUNT)[0].hash).toBe(first.getSnapshot().hash!);
     expect(reloaded.listPending(ACCOUNT)[0].signingAttemptId).toBeDefined();
   });
   test('keeps the durable original attempt when retaining the returned hash fails', async () => {
@@ -406,7 +420,7 @@ describe('durable signing attempts', () => {
     } };
     const first = controller({ storage, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => null } });
     const result = await first.submit(intent());
-    expect(result.hash).toBe(HASH);
+    expect(result.hash).toMatch(/^[A-F0-9]{64}$/);
     expect(result.notice).toContain('copy this hash');
     const reloaded = controller({ storage: backing });
     expect(reloaded.listPending(ACCOUNT)).toHaveLength(0);
@@ -520,6 +534,56 @@ describe('durable signing attempts', () => {
     expect(controller({ storage }).listSigningAttempts(ACCOUNT)).toHaveLength(0);
     expect(requests).toBe(1);
     expect(() => tx.markNotSubmitted(saved, true)).toThrow('already resolved');
+  });
+});
+
+describe('retained included native call identity', () => {
+  test('retains exact calls and rejects a wallet-returned different call both immediately and after reload', async () => {
+    const storage = memoryStorage();
+    let included = execution();
+    const rpc = { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => included };
+    const tx = controller({ storage, rpc, wallet: { send: async request => {
+      const altered = structuredClone(request); altered.messages[0].value.args[0] = 'another-market';
+      const encoded = fixtureTransaction(altered); included = { ...execution(), hash: encoded.hash, raw: { tx: encoded.tx } };
+      return { hash: encoded.hash, raw: success({}) };
+    } } });
+    const first = await tx.submit(intent());
+    expect(first.phase).toBe('unknown'); expect(first.error).toContain('different native calls');
+    const reloaded = controller({ storage, rpc });
+    const saved = reloaded.listPending(ACCOUNT)[0];
+    expect(saved.messages).toEqual(intent().messages); expect(saved.memo).toMatch(/^Gaze Live /);
+    expect((await reloaded.recover(saved)).phase).toBe('unknown');
+    expect(reloaded.listPending(ACCOUNT)).toHaveLength(1);
+  });
+  test('rejects a different included hash without clearing the pending reference', async () => {
+    let included = execution();
+    const tx = controller({ wallet: { send: async request => {
+      const encoded = fixtureTransaction(request); included = { ...execution(), hash: 'BB'.repeat(32), raw: { tx: encoded.tx } };
+      return { hash: encoded.hash, raw: success({}) };
+    } }, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => included } });
+    const state = await tx.submit(intent());
+    expect(state.phase).toBe('unknown'); expect(state.error).toContain('different transaction hash');
+    expect(tx.listPending(ACCOUNT)).toHaveLength(1);
+  });
+  test('permits independently decoded wallet fee/gas changes while preserving reviewed calls and memo', async () => {
+    let included = execution();
+    const tx = controller({ wallet: { send: async request => {
+      const encoded = fixtureTransaction({ ...request, gasFee: 250, gasWanted: 3_500_000 });
+      included = { ...execution(), hash: encoded.hash, feeRaw: '250', raw: { tx: encoded.tx } };
+      return { hash: encoded.hash, raw: success({}) };
+    } }, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => included } });
+    const state = await tx.submit(intent());
+    expect(state.phase).toBe('confirmed'); expect(state.execution?.feeRaw).toBe('250');
+  });
+  test('identifies legacy hash-only references as unbound even when execution and state refresh succeed', async () => {
+    const storage = memoryStorage();
+    const first = controller({ storage, rpc: { verifyDeployment: async () => ready(), getBalance: async () => 10_000n, pollTransaction: async () => null } });
+    await first.submit(intent());
+    const { messages: _messages, memo: _memo, ...legacy } = first.listPending(ACCOUNT)[0];
+    storage.setItem(`gaze.live.pending.v1:${deploymentKey(manifest(), ACCOUNT)}`, JSON.stringify([legacy]));
+    const recovered = await controller({ storage }).recover(legacy);
+    expect(recovered.phase).toBe('confirmed'); expect(recovered.notice).toContain('Legacy transaction reference');
+    expect(recovered.notice).toContain('cannot be matched to an exact reviewed request');
   });
 });
 

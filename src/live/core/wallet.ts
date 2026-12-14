@@ -2,6 +2,8 @@ import { rawAmount } from './amounts';
 import { assertGnoAddress, normalizeTxHash, record } from './encoding';
 import { normalizeRpcUrl, type DeploymentManifest } from './manifest';
 import type { WalletTransactionRequest } from './messages';
+import { readNativePublicKey, type NativePublicKey } from './native-transaction';
+import { assertPublicKeyAddress, SIMULATION_KEY_PURPOSE, verifySimulationKeyProof } from './wallet-public-key';
 
 export interface AdenaResponse<T = unknown> {
   code: number;
@@ -18,9 +20,10 @@ export interface AdenaProvider {
   AddNetwork(network: { chainId: string; chainName: string; rpcUrl: string }): Promise<AdenaResponse>;
   SwitchNetwork(chainId: string): Promise<AdenaResponse>;
   DoContract(request: WalletTransactionRequest): Promise<AdenaResponse>;
+  SignArbitrary?(request: { signer: string; data: string; purpose: string }): Promise<AdenaResponse>;
   On(event: 'changedAccount' | 'changedNetwork', callback: (value: string) => void): void;
 }
-export interface WalletAccount { address: string; chainId: string; accountNumber: string; sequence: string }
+export interface WalletAccount { address: string; chainId: string; accountNumber: string; sequence: string; publicKey?: NativePublicKey | null }
 export interface WalletNetwork { chainId: string; rpcUrl: string; networkName: string }
 export interface WalletSnapshot {
   status: 'disconnected' | 'connecting' | 'connected' | 'locked' | 'error';
@@ -46,6 +49,7 @@ export class AdenaAdapter {
   private listeners = new Set<Listener>();
   private refreshEpoch = 0;
   private localDisconnected = false;
+  private verifiedPublicKeys = new Map<string, NativePublicKey>();
   constructor(private readonly provider: AdenaProvider) {
     let hub = eventHubs.get(provider);
     if (!hub) {
@@ -90,6 +94,7 @@ export class AdenaAdapter {
       requireSuccess(accountResponse);
       requireSuccess(networkResponse);
       const account = readAccount(accountResponse.data);
+      account.publicKey ??= this.verifiedPublicKeys.get(`${account.chainId}:${account.address}`) ?? null;
       const network = readNetwork(networkResponse.data);
       if (account.chainId !== network.chainId) throw new WalletRequestError('Adena returned inconsistent account and network information. Refresh the wallet.', 'context_changed');
       if (epoch !== this.refreshEpoch) return this.snapshot;
@@ -116,7 +121,30 @@ export class AdenaAdapter {
   disconnectLocal(): void {
     this.localDisconnected = true;
     ++this.refreshEpoch;
+    this.verifiedPublicKeys.clear();
     this.set({ status: 'disconnected', account: null, network: null, revision: this.snapshot.revision + 1 });
+  }
+
+  /** Explicit user action only. This signs off-chain text and never sends a transaction. */
+  async ensureSimulationPublicKey(manifest: DeploymentManifest): Promise<NativePublicKey> {
+    const snapshot = await this.refresh();
+    const account = snapshot.account, network = snapshot.network;
+    if (snapshot.status !== 'connected' || !account || !network || account.chainId !== manifest.chainId || network.chainId !== manifest.chainId
+      || normalizeRpcUrl(network.rpcUrl) !== normalizeRpcUrl(manifest.rpcUrl)) throw new WalletRequestError('Connect the reviewed account and deployment network before verifying its public key.', 'context_changed');
+    if (account.publicKey) return structuredClone(account.publicKey);
+    if (!this.provider.SignArbitrary) throw new WalletRequestError('This Adena version cannot share a new account public key through a domain-bound off-chain message. Update Adena before using Live trading.', 'unavailable');
+    if (typeof window === 'undefined' || window.location.origin === 'null') throw new WalletRequestError('Public-key verification requires a browser page with an origin.', 'unavailable');
+    const challenge = { signer: account.address, chainId: manifest.chainId, origin: window.location.origin, purpose: SIMULATION_KEY_PURPOSE,
+      data: `Gaze Live transaction simulation\nShare only my public key for a local transaction dry run.\nThis message does not authorize a transaction or transfer funds.\nChain: ${manifest.chainId}\nAddress: ${account.address}\nNonce: ${crypto.randomUUID()}` };
+    const response = await this.provider.SignArbitrary({ signer: challenge.signer, data: challenge.data, purpose: challenge.purpose });
+    requireSuccess(response);
+    const key = verifySimulationKeyProof(response.data, challenge);
+    const current = await this.refresh();
+    if (current.revision !== snapshot.revision || current.account?.address !== challenge.signer || current.account.chainId !== challenge.chainId
+      || current.network?.rpcUrl !== manifest.rpcUrl) throw new WalletRequestError('The wallet account or network changed while verifying the public key.', 'context_changed');
+    this.verifiedPublicKeys.set(`${challenge.chainId}:${challenge.signer}`, key);
+    this.set({ ...current, account: { ...current.account, publicKey: key } });
+    return structuredClone(key);
   }
 
   async send(request: WalletTransactionRequest, context: WalletContext): Promise<{ hash: string; raw: AdenaResponse }> {
@@ -204,7 +232,9 @@ function readAccount(value: unknown): WalletAccount {
     || typeof account.accountNumber !== 'string' || typeof account.sequence !== 'string') throw new WalletRequestError('Adena returned incomplete account information.', 'failed');
   rawAmount(account.accountNumber, 'Account number');
   rawAmount(account.sequence, 'Sequence');
-  return { address: assertGnoAddress(account.address), chainId: account.chainId, accountNumber: account.accountNumber, sequence: account.sequence };
+  const publicKey = account.publicKey == null ? null : readNativePublicKey(account.publicKey);
+  if (publicKey) assertPublicKeyAddress(publicKey, account.address);
+  return { address: assertGnoAddress(account.address), chainId: account.chainId, accountNumber: account.accountNumber, sequence: account.sequence, publicKey };
 }
 
 function readNetwork(value: unknown): WalletNetwork {

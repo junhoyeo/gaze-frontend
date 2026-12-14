@@ -1,9 +1,10 @@
 import { int64Amount, rawAmount } from './amounts';
 import { assertGnoAddress, normalizeTxHash, record } from './encoding';
 import { deploymentKey, type DeploymentManifest } from './manifest';
-import { makeTransaction, type MsgCall } from './messages';
+import { makeTransaction, type MsgCall, type WalletTransactionRequest } from './messages';
 import { assertNativeTransactionMatches, readNativeCall } from './native-transaction';
 import type { RpcClient, TransactionResult } from './rpc';
+import { assertSimulationMatches, verifySimulationBeforeSigning, type SimulationPreview, type SimulationRpc } from './simulation';
 import { WalletRequestError, type AdenaAdapter } from './wallet';
 
 export type TransactionPhase = 'idle' | 'review' | 'awaiting_wallet' | 'submitted' | 'checking' | 'refreshing' | 'confirmed' | 'rejected' | 'failed' | 'unknown' | 'not_submitted';
@@ -27,6 +28,7 @@ export interface TransactionIntent {
   deadline?: string;
   expectsReceipt?: boolean;
   receiptExpectation?: ReceiptExpectation;
+  simulation?: SimulationPreview;
 }
 export interface PendingTransaction {
   schemaVersion: 1;
@@ -44,6 +46,9 @@ export interface PendingTransaction {
   receiptExpectation?: ReceiptExpectation;
   submittedAt: number;
   signingAttemptId?: string;
+  /** Present for every new send. Legacy hash-only references are explicitly unbound. */
+  messages?: MsgCall[];
+  memo?: string;
 }
 export interface SigningAttempt extends Omit<PendingTransaction, 'hash' | 'submittedAt' | 'signingAttemptId'> {
   id: string;
@@ -66,7 +71,9 @@ export type ReferenceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem
 export interface ControllerOptions {
   manifest: DeploymentManifest;
   wallet: Pick<AdenaAdapter, 'send'>;
-  rpc: Pick<RpcClient, 'verifyDeployment' | 'getBalance' | 'pollTransaction'>;
+  rpc: Pick<RpcClient, 'verifyDeployment' | 'getBalance' | 'pollTransaction'> & Partial<SimulationRpc>;
+  /** Defaults to the deployment capability. Live UI always sets this to true. */
+  requireSimulation?: boolean;
   storage?: ReferenceStorage | null;
   pollTimeoutMs?: number;
   pollIntervalMs?: number;
@@ -119,9 +126,18 @@ export class TransactionController {
         const localSeconds = BigInt(Math.floor(Date.now() / 1000));
         if (BigInt(reviewed.deadline) <= (nodeSeconds > localSeconds ? nodeSeconds : localSeconds)) throw new Error('The reviewed transaction expired. Request a new quote.');
       }
+      const request: WalletTransactionRequest = reviewed.simulation
+        ? { ...structuredClone(reviewed.simulation.request), messages: structuredClone(reviewed.messages), memo: reviewed.memo }
+        : makeTransaction(this.manifest, reviewed.messages, reviewed.memo);
+      if (this.options.requireSimulation ?? this.manifest.capabilities.simulation) {
+        if (!reviewed.simulation || !reviewed.memo) throw new Error('A successful native simulation of this exact review is required before signing.');
+        if (!this.options.rpc.abciQuery || !this.options.rpc.simulateEncodedTransaction || !this.options.rpc.status || !this.options.rpc.consensusGasLimit) throw new Error('The RPC adapter does not support required native transaction simulation.');
+        await verifySimulationBeforeSigning(this.options.rpc as SimulationRpc, this.manifest, reviewed.simulation, request, this.abort.signal);
+      }
       const available = await this.options.rpc.getBalance(reviewed.account);
-      const maximumDebit = reviewed.messages.reduce((sum, message) => sum + attachedCoins(message.value.send) + attachedCoins(message.value.max_deposit), rawAmount(this.manifest.gas.feeRaw));
+      const maximumDebit = reviewed.messages.reduce((sum, message) => sum + attachedCoins(message.value.send) + attachedCoins(message.value.max_deposit), rawAmount(String(request.gasFee)));
       if (available < maximumDebit) throw new Error('Insufficient GNOT for the input, gas fee, and maximum storage deposit.');
+      if (reviewed.simulation) await assertSimulationMatches(this.manifest, reviewed.simulation, request);
       this.abort.signal.throwIfAborted();
       attempt = this.createAttempt(reviewed);
       if (!this.retainAttempt(attempt)) {
@@ -130,7 +146,7 @@ export class TransactionController {
       }
       this.set({ ...this.state, phase: 'awaiting_wallet', signingAttempt: attempt, intent: { ...reviewed, memo: attempt.memo } });
       walletRequested = true;
-      const broadcast = await this.options.wallet.send(makeTransaction(this.manifest, reviewed.messages, attempt.memo), {
+      const broadcast = await this.options.wallet.send({ ...request, memo: attempt.memo }, {
         account: reviewed.account, chainId: this.manifest.chainId, rpcUrl: this.manifest.rpcUrl,
       });
       const pending = this.promoteAttempt(attempt, broadcast.hash);
@@ -149,7 +165,9 @@ export class TransactionController {
     if (this.busy || this.disposed) throw new Error('A transaction is already being checked or this controller was disposed.');
     const retained = readPending(pending);
     if (!retained || !matchesDeployment(retained, this.manifest, retained.account)) throw new Error('This pending reference is invalid or belongs to a different deployment.');
-    pending = retained;
+    const saved = this.listPending(retained.account).find(item => item.hash === retained.hash);
+    // An old UI snapshot cannot downgrade a retained exact-call reference.
+    pending = saved?.messages && saved.memo ? saved : retained;
     this.busy = true;
     this.set({ phase: 'checking', hash: normalizeTxHash(pending.hash), pending,
       intent: { account: pending.account, label: pending.label, messages: [], marketId: pending.marketId, recipient: pending.recipient,
@@ -204,7 +222,7 @@ export class TransactionController {
     const references = new Map<string, PendingTransaction>();
     try {
       const saved = this.storage?.getItem(this.key(account));
-      if (saved && saved.length < 256_000) {
+      if (saved && saved.length < 512_000) {
         const values: unknown = JSON.parse(saved);
         if (Array.isArray(values)) for (const value of values.slice(0, 100)) {
           const item = readPending(value);
@@ -246,6 +264,13 @@ export class TransactionController {
       timeoutMs: this.options.pollTimeoutMs, intervalMs: this.options.pollIntervalMs, signal: this.abort.signal,
     });
     if (!execution) return this.set({ ...this.state, phase: 'unknown', error: 'The transaction is still unconfirmed or not yet indexed. Check this hash again; do not submit a replacement automatically.' });
+    try {
+      if (normalizeTxHash(execution.hash) !== normalizeTxHash(pending.hash)) throw new Error('The node returned a different transaction hash.');
+      if (pending.messages && pending.memo) await assertNativeTransactionMatches(execution, { messages: pending.messages, memo: pending.memo });
+      else this.set({ ...this.state, notice: 'Legacy transaction reference: the original native calls and memo were not retained. Execution and refreshed state can be checked, but this hash cannot be matched to an exact reviewed request.' });
+    } catch (error) {
+      return this.set({ ...this.state, phase: 'unknown', execution, error: `Included transaction could not be matched to the reviewed request: ${messageOf(error)}. The pending reference remains saved.` });
+    }
     if (!execution.success) {
       this.forget(pending);
       return this.set({ ...this.state, phase: 'failed', execution, error: execution.error ?? 'Chain execution failed.' });
@@ -280,6 +305,7 @@ export class TransactionController {
     if (intent.recipient) assertGnoAddress(intent.recipient);
     if (!intent.label || intent.label.length > 200) throw new Error('A transaction needs a concise review label.');
     if (intent.deadline) int64Amount(intent.deadline);
+    if (intent.memo !== undefined && !validSigningMemo(intent.memo)) throw new Error('Review memo must identify a unique Gaze signing attempt.');
     const permitted = new Set(Object.values(this.manifest.realms));
     if (!Array.isArray(intent.messages) || !intent.messages.length || intent.messages.length > 16) throw new Error('Expected 1–16 native calls.');
     for (const message of intent.messages) {
@@ -291,9 +317,11 @@ export class TransactionController {
       if (attachedCoins(message.value.max_deposit) > BigInt(this.manifest.gas.maxDepositRaw)) throw new Error('The call exceeds the configured storage deposit cap.');
     }
     const cloned = structuredClone(intent);
+    cloned.messages = cloned.messages.map(readNativeCall);
     for (const message of cloned.messages) { Object.freeze(message.value.args); Object.freeze(message.value); Object.freeze(message); }
     Object.freeze(cloned.messages);
     if (cloned.receiptExpectation) Object.freeze(cloned.receiptExpectation);
+    if (cloned.simulation) freezeReview(cloned.simulation);
     return Object.freeze(cloned);
   }
 
@@ -315,9 +343,10 @@ export class TransactionController {
   private key(account: string): string { return `gaze.live.pending.v1:${deploymentKey(this.manifest, account)}`; }
   private attemptKey(account: string): string { return `gaze.live.signing.v1:${deploymentKey(this.manifest, account)}`; }
   private createAttempt(intent: TransactionIntent): SigningAttempt {
-    const id = crypto.randomUUID();
+    const memo = intent.memo ?? newSigningMemo();
+    const id = memo.slice('Gaze Live '.length);
     return {
-      schemaVersion: 1, id, requestedAt: Date.now(), memo: `Gaze Live ${id}`, messages: structuredClone(intent.messages),
+      schemaVersion: 1, id, requestedAt: Date.now(), memo, messages: structuredClone(intent.messages),
       deploymentId: this.manifest.deploymentId, chainId: this.manifest.chainId, rpcUrl: this.manifest.rpcUrl,
       protocolRevision: this.manifest.protocolRevision, anchor: structuredClone(this.manifest.anchor!),
       account: intent.account, label: intent.label, marketId: intent.marketId, recipient: intent.recipient,
@@ -341,7 +370,7 @@ export class TransactionController {
     return cleared;
   }
   private promoteAttempt(attempt: SigningAttempt, hash: string): PendingTransaction {
-    const { id, requestedAt, messages: _messages, memo: _memo, ...identity } = attempt;
+    const { id, requestedAt, ...identity } = attempt;
     const pending: PendingTransaction = { ...identity, hash: normalizeTxHash(hash), submittedAt: requestedAt, signingAttemptId: id };
     const retained = this.retain(pending);
     if (retained) this.forgetAttempt(attempt);
@@ -355,6 +384,7 @@ export class TransactionController {
     try {
       if (values.length) {
         const encoded = JSON.stringify(values);
+        if (encoded.length >= 512_000) return false;
         this.storage.setItem(key, encoded);
         return this.storage.getItem(key) === encoded;
       }
@@ -397,6 +427,13 @@ function readPending(value: unknown): PendingTransaction | null {
     if (!/^[A-Fa-f0-9]{64}$/.test(anchor.blockHash)) return null;
     const receiptExpectation = item.receiptExpectation === undefined ? undefined : readReceiptExpectation(item.receiptExpectation);
     if (receiptExpectation && (item.expectsReceipt !== true || typeof item.marketId !== 'string' || typeof item.recipient !== 'string')) return null;
+    let messages: MsgCall[] | undefined, memo: string | undefined;
+    if (item.messages !== undefined || item.memo !== undefined) {
+      if (!Array.isArray(item.messages) || item.messages.length < 1 || item.messages.length > 16 || typeof item.memo !== 'string' || !validSigningMemo(item.memo)) return null;
+      messages = item.messages.map(readNativeCall); memo = item.memo;
+      if (messages.some(message => message.value.caller !== item.account)) return null;
+      if (item.signingAttemptId !== undefined && memo !== `Gaze Live ${item.signingAttemptId}`) return null;
+    }
     return { schemaVersion: 1, deploymentId: item.deploymentId, chainId: item.chainId, rpcUrl: item.rpcUrl,
       protocolRevision: item.protocolRevision, anchor: { height: anchor.height, blockHash: anchor.blockHash.toUpperCase() },
       account: item.account, hash: normalizeTxHash(item.hash), label: item.label, submittedAt: item.submittedAt,
@@ -405,6 +442,7 @@ function readPending(value: unknown): PendingTransaction | null {
       ...(typeof item.expectsReceipt === 'boolean' ? { expectsReceipt: item.expectsReceipt } : {}),
       ...(receiptExpectation ? { receiptExpectation } : {}),
       ...(typeof item.signingAttemptId === 'string' && validAttemptId(item.signingAttemptId) ? { signingAttemptId: item.signingAttemptId } : {}),
+      ...(messages && memo ? { messages, memo } : {}),
     };
   } catch { return null; }
 }
@@ -424,6 +462,14 @@ function readSigningAttempt(value: unknown): SigningAttempt | null {
 }
 
 function validAttemptId(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value); }
+function validSigningMemo(value: string): boolean { return value.startsWith('Gaze Live ') && validAttemptId(value.slice('Gaze Live '.length)); }
+/** Allocate once, before simulation; the controller preserves this exact memo. */
+export function newSigningMemo(): string { return `Gaze Live ${crypto.randomUUID()}`; }
+function freezeReview(value: unknown): void {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return;
+  for (const nested of Object.values(value)) freezeReview(nested);
+  Object.freeze(value);
+}
 
 function intentFromAttempt(attempt: SigningAttempt): TransactionIntent {
   return { account: attempt.account, label: attempt.label, messages: structuredClone(attempt.messages), marketId: attempt.marketId,

@@ -7,6 +7,7 @@ import { amount, Busy, Dialog, Empty, errorText, External, Metric, Notice, Panel
 import { TradePanel } from './TradePanel';
 import { Portfolio, PositionPanel } from './Positions';
 import { Activity, TransactionReview, TransactionStatus } from './Transaction';
+import { MarketHistory, PositionPerformance } from './History';
 
 type View = 'markets' | 'market' | 'portfolio' | 'activity';
 
@@ -37,7 +38,7 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 		</main>
 		<footer className="live-footer wrap"><span>Live mode · {desk.manifest?.label ?? desk.manifest?.chainId ?? 'No deployment selected'}{desk.readiness ? ` · Verified at block ${desk.readiness.status.height}` : ''}</span><div className="live-actions"><a href="/app/markets/">Practice</a><External href="https://docs.gno.land/users/wallets/">Gno wallets</External><button onClick={() => setSettings(true)} disabled={desk.busy}>Deployment settings</button></div></footer>
 		{settings && <Dialog title="Wallet and deployment" close={() => setSettings(false)}><WalletSettings desk={desk} /><Setup desk={desk} compact /></Dialog>}
-		{desk.review && <TransactionReview key={desk.review.label + desk.review.account} desk={desk} />}
+		{desk.review && <TransactionReview key={desk.review.memo} desk={desk} />}
 	</div>;
 }
 
@@ -115,7 +116,7 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 		void desk.api.market(id).then(async next => {
 			if (!valid) return;
 			setMarket(next);
-			if (desk.account) { const owned = await desk.api!.position(id, desk.account, next.observedHeight.toString()); if (valid) setPosition(owned); }
+			if (desk.account) { const owned = await desk.api!.position(id, desk.account); if (valid) setPosition(owned); }
 		}).catch(e => { if (valid) setError(errorText(e)); }).finally(() => { if (valid) setLoading(false); });
 		return () => { valid = false; };
 	}, [id, desk.api, desk.account, desk.revision]);
@@ -125,10 +126,12 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 	return <><div className="live-heading"><div><a className="live-link" href="/app/live/markets/">← All markets</a><h1 style={{ marginTop: 20 }}>{market.title}</h1><div className="live-meta"><span className={'live-pill ' + (market.open ? 'active' : '')}>{market.resolved ? `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting resolution'}</span><span className="live-pill"><Clock size={11} />Closes {timestamp(market.closeTime)}</span><span className="live-pill">Block {market.observedHeight.toString()}</span></div></div><button className="live-btn small" onClick={() => void desk.refresh()}><RefreshCw size={14} />Refresh</button></div>
 		<div className="live-two-column"><div className="live-stack">
 			<TransactionStatus desk={desk} />
+			<MarketHistory desk={desk} marketId={market.id} />
 			<Panel title="Current liquidity" eyebrow="On-chain snapshot"><div className="live-pad"><dl className="live-metrics"><Metric label="AMM YES spot" value={market.spotYesBps === null ? 'Unavailable' : formatBps(market.spotYesBps)} detail="Pool spot, not an order’s average fill." /><Metric label="AMM swap fee" value={market.feeBps === null ? 'Unavailable' : formatBps(market.feeBps)} /><Metric label="AMM YES reserve" value={amount(market.reserveYes)} /><Metric label="AMM NO reserve" value={amount(market.reserveNo)} /><Metric label="Vault YES inventory" value={amount(market.vaultYes)} /><Metric label="Vault NO inventory" value={amount(market.vaultNo)} /></dl><p className="live-help" style={{ marginTop: 22 }}>Inventory is not a promise of executable liquidity. Vault eligibility also depends on history, sustained depth and rounding. The quote checks the requested size.</p></div></Panel>
 			<Panel title="Pooled orderbook"><Orderbook market={market} /></Panel>
 			{position ? <PositionPanel desk={desk} market={market} position={position} /> : <Panel><Empty title="Your position" icon={<BriefcaseBusiness size={25} />}><p>Connect Adena to read both outcome balances and your vault and limit positions.</p></Empty></Panel>}
-			<Panel title="Market details"><dl className="live-definition live-pad"><div><dt>Market ID</dt><dd className="live-code">{market.id}</dd></div><div><dt>Creator</dt><dd className="live-code">{market.creator}</dd></div><div><dt>Resolver</dt><dd className="live-code">{market.resolver}</dd></div><div><dt>Gross redemption</dt><dd>1 GNOT per winning displayed share</dd></div><div><dt>Settlement fee</dt><dd>{formatBps(market.resolverFeeBps)}</dd></div><div><dt>Price history</dt><dd>Historical prices are not indexed by this deployment view.</dd></div></dl></Panel>
+			{position && <PositionPerformance desk={desk} marketId={market.id} />}
+			<Panel title="Market details"><dl className="live-definition live-pad"><div><dt>Market ID</dt><dd className="live-code">{market.id}</dd></div><div><dt>Creator</dt><dd className="live-code">{market.creator}</dd></div><div><dt>Resolver</dt><dd className="live-code">{market.resolver}</dd></div><div><dt>Gross redemption</dt><dd>1 GNOT per winning displayed share</dd></div><div><dt>Settlement fee</dt><dd>{formatBps(market.resolverFeeBps)}</dd></div></dl></Panel>
 		</div><aside className="live-trade-column" aria-label="Live trade ticket"><TradePanel key={market.id} desk={desk} market={market} position={position} /></aside></div>
 	</>;
 }

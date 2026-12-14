@@ -3,10 +3,10 @@ import { assertGnoAddress, gnoString, record } from '../core/encoding';
 import type { DeploymentManifest } from '../core/manifest';
 import { bookLimit, deadline, marketId } from './actions';
 import { hasPosition } from './pricing';
-import { decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote } from './schema';
+import { decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote, decodeVaultAccounting, decodeBookPositionPage } from './schema';
 import type {
   BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
-  PortfolioPage, RouteQuote, SellQuoteRequest,
+  PortfolioPage, RouteQuote, SellQuoteRequest, VaultAccounting, BookPositionPage,
 } from './types';
 
 /** Structural interface keeps the data adapter independently testable. */
@@ -15,6 +15,11 @@ export interface LiveRpc {
   getBalance(account: string, height?: string): Promise<bigint>;
 }
 
+/**
+ * Current-state contract views. An optional ABCI height is a transport hint,
+ * not an archival VM-state guarantee: the pinned Gno store is unversioned.
+ * Historical accounting must use execution events, never these views.
+ */
 export class LiveApi {
   constructor(readonly rpc: LiveRpc, readonly manifest: DeploymentManifest) {}
 
@@ -48,6 +53,21 @@ export class LiveApi {
     return result;
   }
 
+  async vaultAccounting(id: string, account: string, height?: string): Promise<VaultAccounting> {
+    const expected = marketId(id); assertGnoAddress(account);
+    const value = decodeVaultAccounting(await this.read(`FrontendVaultAccountingJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
+    if (value.marketId !== expected || value.account !== account) throw new Error('Vault accounting returned another owner or market.');
+    return value;
+  }
+
+  async bookPositions(account: string, after = '', count = 100, height?: string): Promise<BookPositionPage> {
+    assertGnoAddress(account);
+    if (typeof after !== 'string' || after.length > 2048 || !Number.isSafeInteger(count) || count < 1 || count > 100) throw new Error('Invalid pooled position page request.');
+    const value = decodeBookPositionPage(await this.read(`FrontendBookPositionsJSON(address(${gnoString(account)}), ${gnoString(after)}, ${count})`, height));
+    if (value.account !== account || value.positions.length > count || value.nextCursor === after) throw new Error('Pooled position page does not match the requested owner or cursor.');
+    return value;
+  }
+
   /**
    * Scan the bounded market page and query each account balance independently.
    * Vault-only indexes omit ordinary token holders. The explicit nextOffset and
@@ -56,9 +76,8 @@ export class LiveApi {
   async portfolio(account: string, start = 0, count = 20, height?: string): Promise<PortfolioPage> {
     assertGnoAddress(account);
     const page = await this.markets(start, count, height);
-    const snapshotHeight = height ?? page.markets[0]?.observedHeight.toString();
     const rows = await mapBounded(page.markets, 4, async market => {
-      const position = await this.position(market.id, account, snapshotHeight);
+      const position = await this.position(market.id, account, height);
       const redeemableShares = market.resolved ? (market.outcome ? position.walletYes : position.walletNo) : 0n;
       return { market, position, redeemableShares };
     });

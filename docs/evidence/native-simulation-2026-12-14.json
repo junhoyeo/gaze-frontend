@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 1,
+  "kind": "Pinned local native simulation and exact estimated-budget CLI execution",
+  "provenance": {
+    "runtime": "9956370d367859acac54491ab8b6a57022ed8662",
+    "protocol": "3307164730092e21e51a612468b9977621542c6b",
+    "sourceDigest": "d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7",
+    "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+    "query": ".app/simulate",
+    "signed": false,
+    "broadcast": false,
+    "stateUnchanged": true,
+    "gasPrice": {
+      "gasRaw": "1000",
+      "priceRaw": "1"
+    },
+    "buyGasUsedRaw": "104624588",
+    "recommendedGasWantedRaw": "130790723",
+    "recommendedFeeRaw": "130791",
+    "storageDepositRaw": "8900",
+    "consensusGasLimitRaw": "10000000000",
+    "failures": [
+      "aggregate minimum output",
+      "expired deadline",
+      "insufficient positive storage cap",
+      "gas exhaustion"
+    ],
+    "protocolRevisionKind": "clean local source snapshot; production-file digest retained for published-head comparison",
+    "productionSourceFileCount": 55
+  },
+  "deployment": {
+    "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+    "chainId": "gaze-local",
+    "rpcUrl": "http://127.0.0.1:55331",
+    "anchor": {
+      "height": "8",
+      "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+    },
+    "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+    "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+    "sourceDigest": "d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7"
+  },
+  "simulation": {
+    "stateUnchanged": true,
+    "comparedCommittedState": [
+      "native coin balance",
+      "wallet YES and NO",
+      "vault positions and claims",
+      "AMM reserves and market state",
+      "account metadata and sequence"
+    ],
+    "buy": {
+      "observedStartHeight": "87",
+      "observedHeight": "87",
+      "observedTime": "2026-12-14T14:00:32.884899350Z",
+      "fingerprint": "bc935cf9c35dd7d68dec14549f790cce13cc02f9f2d77bd993ce1bbcd15537d0",
+      "request": {
+        "messages": [
+          {
+            "type": "/vm.m_call",
+            "value": {
+              "caller": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+              "send": "1000000ugnot",
+              "max_deposit": "27800ugnot",
+              "pkg_path": "gno.land/r/gauge/router",
+              "func": "BuyWithPolicy",
+              "args": [
+                "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+                "true",
+                "1000000",
+                "1",
+                "9999",
+                "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                "false",
+                "1797257433"
+              ]
+            }
+          }
+        ],
+        "memo": "Gaze Live 22810c3c-56e0-4fed-9ddd-cc99ed497c96",
+        "gasFee": 130791,
+        "gasWanted": 130790723,
+        "networkInfo": {
+          "chainId": "gaze-local",
+          "rpcUrl": "http://127.0.0.1:55331"
+        }
+      },
+      "gasPrice": {
+        "gasRaw": "1000",
+        "priceRaw": "1"
+      },
+      "recommendedGasWantedRaw": "130790723",
+      "recommendedFeeRaw": "130791",
+      "recommendedStorageCapRaw": "27800",
+      "result": {
+        "success": true,
+        "gasWantedRaw": "130790723",
+        "gasUsedRaw": "104624588",
+        "storageDepositRaw": "8900",
+        "storageRefundRaw": "0"
+      }
+    },
+    "partialSale": {
+      "observedStartHeight": "87",
+      "observedHeight": "88",
+      "observedTime": "2026-12-14T14:00:32.987188938Z",
+      "fingerprint": "cc264e737a0a20cc064d9857e4d034521412e7bde325c97f26146d011f8d0c5b",
+      "request": {
+        "messages": [
+          {
+            "type": "/vm.m_call",
+            "value": {
+              "caller": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+              "send": "",
+              "max_deposit": "30200ugnot",
+              "pkg_path": "gno.land/r/gauge/router",
+              "func": "SellWithSweep",
+              "args": [
+                "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+                "true",
+                "4956866",
+                "1",
+                "0",
+                "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                "1797257433"
+              ]
+            }
+          }
+        ],
+        "memo": "Gaze Live 6236b3df-27e4-4b5b-b4c0-3707b42aec13",
+        "gasFee": 124589,
+        "gasWanted": 124588107,
+        "networkInfo": {
+          "chainId": "gaze-local",
+          "rpcUrl": "http://127.0.0.1:55331"
+        }
+      },
+      "gasPrice": {
+        "gasRaw": "1000",
+        "priceRaw": "1"
+      },
+      "recommendedGasWantedRaw": "124588107",
+      "recommendedFeeRaw": "124589",
+      "recommendedStorageCapRaw": "30200",
+      "result": {
+        "success": true,
+        "gasWantedRaw": "124588107",
+        "gasUsedRaw": "99662495",
+        "storageDepositRaw": "10100",
+        "storageRefundRaw": "0"
+      }
+    },
+    "failures": [
+      {
+        "scenario": "minimum-output-failure",
+        "success": false,
+        "error": "Contract rejected the request: gauge: SLIPPAGE insufficient output",
+        "errorType": "/abci.StringError",
+        "gasWantedRaw": "500000000",
+        "gasUsedRaw": "87275772",
+        "storageDepositRaw": "0",
+        "storageRefundRaw": "0"
+      },
+      {
+        "scenario": "deadline-failure",
+        "success": false,
+        "error": "Contract rejected the request: gauge: TIMING a future transaction deadline is required",
+        "errorType": "/abci.StringError",
+        "gasWantedRaw": "500000000",
+        "gasUsedRaw": "8420937",
+        "storageDepositRaw": "0",
+        "storageRefundRaw": "0"
+      },
+      {
+        "scenario": "storage-cap-failure",
+        "success": false,
+        "error": "&fmt.wrapError{msg:\"storage deposit processing encountered one or more errors: not enough deposit to cover the storage usage: requires 200ugnot for 2 bytes\\nnot enough deposit to cover the storage usage: requires 8700ugnot for 87 bytes\", err:(*errors.joinError)(0xc01f286708)},events:[]",
+        "errorType": "/abci.StringError",
+        "gasWantedRaw": "500000000",
+        "gasUsedRaw": "104001617",
+        "storageDepositRaw": "0",
+        "storageRefundRaw": "0",
+        "maxDeposit": "1ugnot"
+      },
+      {
+        "scenario": "gas-exhaustion-failure",
+        "success": false,
+        "error": "gas used (63700) exceeds tx's gas wanted (20000) during operation: DepthReadFlat; simulate with consensus maximum (10000000000) to get real transaction usage",
+        "errorType": "/std.OutOfGasError",
+        "gasWantedRaw": "0",
+        "gasUsedRaw": "0",
+        "storageDepositRaw": "0",
+        "storageRefundRaw": "0"
+      }
+    ]
+  },
+  "executedEstimatedBudgetBuy": {
+    "kind": "Public local fixture CLI acceptance of the exact simulation budget; not Adena signing",
+    "hash": "D81C807B3135FAC570FB0872D78FD5E10B48486E087458E69E7C9275D289E351",
+    "inclusionHeight": "89",
+    "gasUsedRaw": "104624588",
+    "gasWantedRaw": "130790723",
+    "feeRaw": "130791",
+    "maxDeposit": "27800ugnot",
+    "reviewedCallsMatched": true,
+    "successfulNativeExecution": true,
+    "collateralInputRaw": "1000000",
+    "actualStorageDepositRaw": "8900",
+    "nativeCoinDebitRaw": "1139691",
+    "acquiredYesRaw": "1981740",
+    "before": {
+      "balance": "9992756078903",
+      "position": {
+        "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "walletYes": "9913732",
+        "walletNo": "0",
+        "vaultYes": "0",
+        "vaultNo": "0",
+        "claimable": "0",
+        "pendingYes": "0",
+        "pendingNo": "0",
+        "claimableProceeds": "0",
+        "rewards": "0",
+        "accountingComplete": true,
+        "accountingReason": null,
+        "cooldownRemaining": "0",
+        "unlockAt": "0",
+        "hasYesDeposit": false,
+        "hasNoDeposit": false,
+        "hasUnrealizedReward": false,
+        "book": [],
+        "bookTruncated": false,
+        "observedHeight": "88",
+        "observedAt": "1797256832"
+      }
+    },
+    "after": {
+      "balance": "9992754939212",
+      "position": {
+        "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "walletYes": "11895472",
+        "walletNo": "0",
+        "vaultYes": "0",
+        "vaultNo": "0",
+        "claimable": "0",
+        "pendingYes": "0",
+        "pendingNo": "0",
+        "claimableProceeds": "0",
+        "rewards": "0",
+        "accountingComplete": true,
+        "accountingReason": null,
+        "cooldownRemaining": "0",
+        "unlockAt": "0",
+        "hasYesDeposit": false,
+        "hasNoDeposit": false,
+        "hasUnrealizedReward": false,
+        "book": [],
+        "bookTruncated": false,
+        "observedHeight": "90",
+        "observedAt": "1797256834"
+      }
+    }
+  },
+  "readOnlyDeploymentPreflight": {
+    "status": "passed",
+    "startedAt": "2026-12-14T14:00:39.713Z",
+    "completedAt": "2026-12-14T14:00:40.158Z",
+    "checks": [
+      {
+        "id": "manifest",
+        "status": "passed"
+      },
+      {
+        "id": "deployment_abi_anchor",
+        "status": "passed"
+      },
+      {
+        "id": "consensus_gas_limit",
+        "status": "passed"
+      },
+      {
+        "id": "native_gas_price",
+        "status": "passed"
+      },
+      {
+        "id": "bounded_market_views",
+        "status": "passed"
+      },
+      {
+        "id": "known_included_native_transaction",
+        "status": "passed"
+      },
+      {
+        "id": "bounded_position_vault_maker_views",
+        "status": "passed"
+      },
+      {
+        "id": "native_transaction_simulation",
+        "status": "passed"
+      },
+      {
+        "id": "rpc_browser_cors",
+        "status": "passed"
+      },
+      {
+        "id": "configured_history_service",
+        "status": "passed"
+      },
+      {
+        "id": "history_browser_cors",
+        "status": "passed"
+      }
+    ],
+    "report": "deployment-preflight-2026-12-14.json"
+  },
+  "realAdenaSigningVerified": false,
+  "publicNetworkExecutionVerified": false,
+  "limitations": [
+    "Native simulation is temporary execution, not a broadcast or a future-execution guarantee.",
+    "The one executed buy uses the public local fixture gnokey account, not the Adena extension.",
+    "The disposable loopback deployment and its HTTP CORS observations do not establish Onyx deployment readiness.",
+    "The requested sale and all negative scenarios were simulated without committing account or market changes."
+  ]
+}

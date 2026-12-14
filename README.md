@@ -15,7 +15,7 @@ bun run build      # build the static site into dist/
 bun run preview    # serve the built site locally
 bun run check      # type-check with astro check
 bun test           # unit tests for the catalog, charts and trading logic
-bun run test:live   # exact amounts, wallet/RPC, policies, positions and receipts
+bun run test:live   # exact amounts, wallet/RPC, simulation, history and receipts
 ```
 
 ## Practice markets
@@ -37,13 +37,17 @@ The browser test uses a fresh profile to check the ticket, an order book side ch
 
 ## Live markets
 
-`/app/live/markets/` reads a configured Gno deployment. `/app/live/market/?id=<market-id>` handles runtime market IDs; `/app/live/portfolio/` reads both outcome balances, vault inventory, pooled maker positions and claims. `/app/live/activity/` checks pending transaction hashes after a reload.
+`/app/live/markets/` reads a configured Gno deployment. `/app/live/market/?id=<market-id>` handles runtime market IDs; `/app/live/portfolio/` reads both outcome balances, vault inventory, cursor-paginated maker positions and claims. `/app/live/activity/` checks pending transaction hashes after a reload and shows indexed on-chain account history when its service is configured.
 
 The Live app does not import the practice matching engine. Raw balances use `bigint`; native-call arguments use canonical decimal strings. A displayed share contains 1,000,000 raw units and has a gross winning redemption value of 1 GNOT. Wallet signing uses Adena’s browser provider with an explicit chain and RPC endpoint. Requests become confirmed only after successful node execution and a fresh state read.
 
 Generate a deployment manifest from the companion protocol tooling, then either load it in the Live setup screen or copy it to `public/deployments/local.json` and set `PUBLIC_GAZE_DEPLOYMENT_URL=/deployments/local.json`. The manifest must match the running node and the `gauge-live-v1` API. Signing requires an immutable block anchor. There is no default funded wallet or sample Live balance.
 
 Ordinary **Trade** calls `BuyWithPolicy` with `allowVaultMint=false`. **Buy + vault** explicitly splits a complete set and shows the selected wallet shares, opposite vault inventory and claim/withdrawal cooldown. Estimated routes come from one policy-aware quote; executed routes come from the verified transaction’s `TradeReceipt` event. Gas and storage caps are separate from route allocations.
+
+Every signing review requires a successful native `.app/simulate` result. The app estimates gas, fee and storage within deployment ceilings, then reruns the exact request before opening Adena. A fresh account without an on-chain public key can explicitly verify it through a domain-bound off-chain Adena message. Simulation failure or unavailability blocks signing.
+
+The optional [history service](docs/HISTORY.md) indexes committed blocks and bounded protocol events into SQLite. It supplies historical prices, included transactions, exact cost allocation and profit/loss; current spendable balances still come from RPC. Missing history or ambiguous allocation remains unavailable. Vault sale proceeds and funded rewards are separately accounted, with one combined claim action. Use the [read-only deployment preflight](docs/DEPLOYMENT-PREFLIGHT.md) before running the wallet acceptance flow on a new deployment.
 
 ```sh
 bun run check

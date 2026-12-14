@@ -37,9 +37,15 @@ export function TradePanel({ desk, market, position }: { desk: LiveDesk; market:
 		return Number(raw);
 	}
 	function bookLimit() { return includeBook ? bps(bookPrice || (sell ? '0.0001' : '0.9999'), 4, 'The book price') : 0; }
+	function currentBudget() {
+		const gas = desk.manifest?.gas;
+		const key = mode === 'buy-vault' ? 'router.MintAndVaultWithDeadline'
+			: limit ? (sell ? 'orderbook.DepositShares' : 'orderbook.CreateBidPool') : sell ? 'router.SellWithSweep' : 'router.BuyWithPolicy';
+		return gas?.actions?.[key] ?? gas;
+	}
 	function setMax() {
 		if (sell) { if (held !== null) setSize(formatUnits(held)); }
-		else if (desk.balance !== null && desk.manifest) setSize(formatUnits(maxSpendable(desk.balance, BigInt(desk.manifest.gas.feeRaw), BigInt(desk.manifest.gas.maxDepositRaw))));
+		else { const budget = currentBudget(); if (desk.balance !== null && budget) setSize(formatUnits(maxSpendable(desk.balance, BigInt(budget.feeRaw), BigInt(budget.maxDepositRaw)))); }
 	}
 	function context() {
 		if (!desk.manifest || !desk.account) throw new Error('Connect Adena first.');
@@ -55,7 +61,7 @@ export function TradePanel({ desk, market, position }: { desk: LiveDesk; market:
 			const input = parseUnits(size);
 			if (input <= 0n) throw new Error('Enter an amount greater than zero.');
 			if (sell && held !== null && input > held) throw new Error('The requested amount exceeds your wallet shares.');
-			if (!sell && desk.balance !== null && input > maxSpendable(desk.balance, BigInt(ctx.manifest.gas.feeRaw), BigInt(ctx.manifest.gas.maxDepositRaw))) throw new Error('Reserve enough GNOT for the gas fee and storage cap.');
+			if (!sell && desk.balance !== null && input > desk.balance) throw new Error('The input exceeds your wallet collateral.');
 			bps(slippage, 2, 'Slippage');
 			const deadline = BigInt(Math.floor(Date.now() / 1000) + 120);
 			const common = { marketId: market.id, input, account: ctx.account, recipient: ctx.recipient, deadline };
@@ -112,6 +118,7 @@ export function TradePanel({ desk, market, position }: { desk: LiveDesk; market:
 			{mode === 'buy-vault' && <p>Split a complete set. The recipient receives {buyYes ? 'YES' : 'NO'} in their wallet and {buyYes ? 'NO' : 'YES'} in their vault.</p>}
 			<label className="live-field"><span>{sell ? 'Shares to offer' : limit ? 'Collateral to escrow' : 'You spend'} · {sell ? (buyYes ? 'YES' : 'NO') : 'GNOT'}</span><input className="live-big-input" aria-label="Trade amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={size} onChange={e => setSize(e.target.value)} /></label>
 			<div className="live-price-line"><span>{sell ? 'Wallet shares' : 'Wallet balance'}: {amount(sell ? held : desk.balance)}</span><button className="live-link" type="button" onClick={setMax} disabled={sell ? held === null : desk.balance === null}>Max</button></div>
+			{!sell && <p>Max reserves this action’s configured fee and storage budgets. Entering an amount directly uses the simulation’s tighter estimates at review.</p>}
 			{limit && <label className="live-field">Limit price · GNOT per share<input aria-label="Limit price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /></label>}
 			<details><summary>Trade settings <ChevronDown size={15} /></summary><div>
 				{!limit && mode === 'trade' && <><label className="live-field">Slippage tolerance · %<input inputMode="decimal" value={slippage} onChange={e => setSlippage(e.target.value)} /></label><label className="live-check"><input type="checkbox" checked={includeBook} onChange={e => setIncludeBook(e.target.checked)} />Include pooled orderbook liquidity</label>{includeBook && <label className="live-field">Book-only {sell ? 'minimum' : 'maximum'} price · GNOT/share<input inputMode="decimal" placeholder={sell ? '0.0001' : '0.9999'} value={bookPrice} onChange={e => setBookPrice(e.target.value)} /><small>The aggregate minimum output protects the whole route.</small></label>}</>}

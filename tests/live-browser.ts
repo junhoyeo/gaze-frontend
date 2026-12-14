@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { LIVE_ACCOUNT, LIVE_CHAIN_ID, LIVE_MARKET, LiveNodeFixture } from './fixtures/live/node';
+import { historyResponse } from './fixtures/live/history';
 
 // Run after `bun run build`. Uses the actual static app, with clearly isolated
 // test-only wallet/RPC transports. This is not real-Adena/Gno acceptance evidence.
@@ -21,6 +22,10 @@ const mime: Record<string, string> = { '.html': 'text/html', '.js': 'text/javasc
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+    if (pathname.startsWith('/__test/history/v1/')) {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(historyResponse(fixture, manifest, new URL(request.url!, origin)))); return;
+    }
     if (pathname === '/__test/rpc' || pathname === '/__test/wallet') {
       if (request.method !== 'POST') { response.writeHead(405); response.end(); return; }
       const chunks: Buffer[] = [];
@@ -104,6 +109,7 @@ async function quote(size: string) {
 async function review() {
   await ticket().getByRole('button', { name: 'Review transaction', exact: true }).click();
   await page.getByRole('dialog').waitFor();
+  await page.getByRole('heading', { name: 'Simulation passed', exact: true }).waitFor();
 }
 async function confirm() {
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm in Adena', exact: true }).click();
@@ -119,8 +125,24 @@ try {
   await button('Connect Adena').first().click();
   await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
   await page.getByLabel('Trade amount', { exact: true }).waitFor();
+  const historyRange = page.getByLabel('Select historical block', { exact: true });
+  await historyRange.waitFor(); await historyRange.focus(); await historyRange.press('Home'); await historyRange.press('ArrowRight');
+  assert.match(await historyRange.getAttribute('aria-valuetext') ?? '', /Block 32/);
+  report.checks.push('Committed price chart supports keyboard-selected exact block observations');
   await audit('Desktop live market');
   await screenshot('01-live-desktop-market.png');
+
+  for (const outcome of ['failure', 'unsupported'] as const) {
+    await quote('1'); fixture.nextSimulationOutcome = outcome;
+    await ticket().getByRole('button', { name: 'Review transaction', exact: true }).click();
+    await page.getByRole('heading', { name: 'Simulation needs attention', exact: true }).waitFor();
+    assert(await page.getByRole('dialog').getByRole('button', { name: 'Confirm in Adena', exact: true }).isDisabled());
+    assert.equal(fixture.walletCalls.length, 0, 'Failed or unsupported simulation must never dispatch a wallet request');
+    await button('Run simulation again').click();
+    await page.getByRole('heading', { name: 'Simulation passed', exact: true }).waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true }).click();
+  }
+  report.checks.push('Failed and unavailable native simulations block signing; retry recomputes the review without broadcasting');
 
   // Changing a review input invalidates the asynchronous quote.
   await quote('40');
@@ -131,15 +153,27 @@ try {
   assert.equal(await page.getByRole('dialog').getByText('Disabled on chain', { exact: true }).count(), 1);
   assert.equal(await page.getByRole('region', { name: 'Executed route', exact: true }).count(), 0);
   await screenshot('02-live-buy-review.png');
+  await page.getByRole('heading', { name: 'Simulation passed', exact: true }).scrollIntoViewIfNeeded();
+  await screenshot('13-live-native-simulation.png');
   await confirm(); await confirmed();
   assert.equal(fixture.walletCalls.length, 1);
   assert.equal(fixture.walletCalls[0]!.messages[0]!.value.args[6], 'false');
   assert.equal(fixture.walletCalls[0]!.messages[0]!.value.send, '40000000ugnot');
-  assert.equal(fixture.walletCalls[0]!.messages[0]!.value.max_deposit, '250000ugnot');
+  assert.equal(fixture.walletCalls[0]!.messages[0]!.value.max_deposit, '10000ugnot');
+  const simulated = fixture.simulationCalls.at(-1)!;
+  assert.deepEqual(simulated.messages, fixture.walletCalls[0]!.messages);
+  assert.equal(simulated.memo, fixture.walletCalls[0]!.memo);
+  assert.equal(simulated.fee.gasWantedRaw, String(fixture.walletCalls[0]!.gasWanted));
+  assert.equal(simulated.fee.gasFeeRaw, String(fixture.walletCalls[0]!.gasFee));
   assert.equal(fixture.assets().yes, 100_000_000n);
   await page.getByRole('region', { name: 'Executed route', exact: true }).waitFor();
   report.checks.push('Adena request carries exact native input, storage cap, and false mint policy; confirmed view consumes an execution receipt');
   report.checks.push('Changing an input invalidates the previously displayed quote');
+  report.checks.push('Native simulation binds the exact wallet calls, memo, fee, gas and storage caps; the same request is simulated again before dispatch');
+  await positionMetric('Remaining share cost').filter({ hasText: '40 GNOT' }).waitFor();
+  await page.getByRole('heading', { name: 'Position performance', exact: true }).scrollIntoViewIfNeeded();
+  await screenshot('10-live-known-cost-basis.png');
+  report.checks.push('Indexed complete acquisition history displays exact cost basis and separately labeled fees');
 
   // The fixture returns a few unmerged shares on both outcomes.
   await ticket().getByRole('button', { name: 'Sell', exact: true }).click();
@@ -160,7 +194,9 @@ try {
   assert(fixture.reads.filter(read => read.query?.includes('FrontendPositionJSON')).length > readsBefore);
   assert.equal(fixture.walletCalls.length, 2, 'Reload must not create another signing request');
   await screenshot('04-live-reloaded-portfolio.png');
+  await page.getByText('opposite sale remainder cost allocation unknown', { exact: true }).waitFor();
   report.checks.push('Buy → partial sale → reload reconstructs exact 60.000003 YES and 0.000007 NO from RPC, ignoring practice storage');
+  report.checks.push('Ambiguous opposite-side sale residuals display unknown basis instead of fabricated profit');
 
   // Explicit complete-set exposure and the withdrawal/claim lock require consent.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -276,6 +312,42 @@ try {
   await positionMetric('YES in wallet').filter({ hasText: '72.500003' }).waitFor();
   await noOverflow('Mobile portfolio');
   await audit('Mobile live portfolio');
+
+  // Another actor sells part of this fixture account's vault inventory and
+  // funded incentives accrue. These are explicit test data, not native proof.
+  fixture.assets().vaultNo = 4_000_000n; fixture.vaultProceeds = 400_000n; fixture.vaultRewards = 100_000n;
+  fixture.makerPageSize = 1;
+  fixture.makerPositions = [4000, 4100].map((priceBps, index) => ({ marketId: LIVE_MARKET, poolId: `fixture-maker-${index}`, isYes: true, isBid: false,
+    priceBps, unitsRaw: '1000000', remainingRaw: '1000000', claimableRaw: '0' }));
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await page.getByRole('tab', { name: 'Vault', exact: true }).click();
+  await positionMetric('Sale proceeds').filter({ hasText: '0.4 GNOT' }).waitFor();
+  await positionMetric('Funded rewards').filter({ hasText: '0.1 GNOT' }).waitFor();
+  await page.getByRole('table', { name: 'Vault accounting by outcome', exact: true }).waitFor();
+  assert(await button('Claim proceeds and rewards').isDisabled(), 'Attribution does not bypass the existing cooldown');
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.getByRole('tab', { name: 'Vault', exact: true }).scrollIntoViewIfNeeded();
+  await screenshot('11-live-vault-proceeds-and-rewards.png');
+  await page.getByRole('tab', { name: 'Limit positions', exact: true }).click();
+  await button('Load the next maker positions').waitFor();
+  const firstMakerHeight = fixture.height;
+  fixture.height += 1n;
+  await button('Load the next maker positions').click();
+  await page.getByText(/All account pages have been checked/).waitFor();
+  await page.getByText(`Maker positions observed across blocks ${firstMakerHeight}–${fixture.height}.`, { exact: false }).waitFor();
+  assert.equal(await page.getByText('YES ask', { exact: true }).count(), 2);
+  assert(fixture.reads.filter(read => read.query?.includes('FrontendBookPositionsJSON')).every(read => read.height === '0'));
+  report.checks.push('Maker pagination loads every current-state cursor page and exposes a changing observed block range; vault categories remain separate under one cooldown-aware claim');
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.getByRole('heading', { name: 'Account history', exact: true }).scrollIntoViewIfNeeded();
+  await page.locator('.live-history-row').first().waitFor();
+  assert.equal(await page.locator('.live-history-row').count(), fixture.transactions.size);
+  await screenshot('12-live-indexed-account-history.png');
+  await audit('Desktop indexed account history');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow('Mobile indexed account history');
+  await audit('Mobile indexed account history');
+  report.checks.push('Activity shows included native history and exact fees alongside browser-local pending recovery');
   assert.deepEqual(errors, [], 'Browser errors');
   assert.deepEqual(fixture.errors, [], 'Unrecognized fixture queries');
   assert.deepEqual(report.violations, [], 'Automated WCAG A/AA violations');

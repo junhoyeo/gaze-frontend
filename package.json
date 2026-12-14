@@ -12,14 +12,18 @@
     "astro": "astro",
     "check": "astro check",
     "test:browser": "bun tests/market-browser.ts",
-    "test:live": "bun test tests/live-core.test.ts tests/live-data.test.ts",
-    "test:live:browser": "bun tests/live-browser.ts"
+    "test:live": "bun test tests/live-core.test.ts tests/live-data.test.ts tests/live-simulation.test.ts tests/live-accounting-budget.test.ts tests/live-history.test.ts tests/live-history-replay.test.ts tests/deployment-preflight.test.ts",
+    "test:live:browser": "bun tests/live-browser.ts",
+    "test:live:simulation": "bun tools/live-simulation-check.ts",
+    "history:index": "bun tools/indexer/index.ts"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/react": "7.1.10",
     "@astrojs/rss": "^4.0.20",
     "@fontsource-variable/geist": "^5.3.1",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
     "@pierre/highlights": "^0.7.0",
     "astro": "^7.5.1",
     "hast-util-from-html": "^2.1.0",

@@ -4,7 +4,7 @@ This directory contains browser-safe native Gno adapters. Practice state is not 
 
 ## Deployment identity
 
-`validateManifest` requires explicit realm paths, collateral denomination, share scale, full protocol/runtime commit IDs, gas fee, gas limit and per-message storage cap. A remote RPC must use HTTPS. A loopback development RPC may use HTTP.
+`validateManifest` requires explicit realm paths, collateral denomination, share scale, full protocol/runtime commit IDs, gas fee, gas limit and per-message storage cap. Optional `gas.actions` profiles narrow those transaction-wide ceilings for specific exported calls. A remote RPC must use HTTPS. A loopback development RPC may use HTTP. An optional `historyUrl` identifies a matching read-only index; it never supplies spendable balances.
 
 `RpcClient.verifyDeployment` checks the actual chain ID, synchronization state, `vm/qeval_json` primitive decoding and the router's `FrontendVersionJSON()` contract. Its immutable block anchor must match before signing is enabled. Reads can run without an anchor. The launcher must generate a fresh deployment ID and an anchor after package publication and fixture initialization. A reused local chain ID alone is insufficient.
 
@@ -28,7 +28,7 @@ Before opening Adena, the controller writes a signing-attempt record and reads i
 
 Adena 1.24.0 uses `TRANSACTION_REJECTED` as its approval popup's close response. A user can close that popup after broadcast has begun, so this response alone cannot establish that no transaction was sent. The implementation treats it as unresolved and offers the same query-only recovery or explicit wallet-inspection acknowledgment. This is based on the pinned extension's [popup-close handler](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/inject/message/methods/common.ts#L174-L191), [DoContract fallback](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/inject/message/methods/transaction.ts#L136-L156) and [approval broadcast order](https://github.com/onbloc/adena-wallet/blob/1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3/packages/adena-extension/src/pages/popup/wallet/approve-transaction-main/index.tsx#L592-L618).
 
-Activity offers query-only recovery with a hash obtained from wallet activity, or an explicit acknowledgment that the request was not submitted. The supplied hash must match the included transaction bytes, saved native calls and unique memo. The narrow bounded `native-transaction.ts` decoder supports the native `MsgCall` envelope this application emits. It rejects unsupported messages and malformed encodings. Adena may recalculate its gas fee during approval, so recovery compares the reviewed calls and storage caps while reporting the actual included fee separately. A user-edited memo cannot be silently matched to another attempt.
+Activity offers query-only recovery with a hash obtained from wallet activity, or an explicit acknowledgment that the request was not submitted. Every new pending reference, including a hash immediately returned by Adena, must match the included transaction bytes, saved native calls and unique memo. The narrow bounded `native-transaction.ts` decoder supports the native `MsgCall` envelope this application emits. It rejects unsupported messages and malformed encodings. Adena may recalculate its gas fee during approval, so recovery compares the reviewed calls and storage caps while reporting the actual included fee separately. A user-edited memo cannot be silently matched to another attempt. Legacy hash-only references are explicitly labeled unbound rather than inheriting this stronger identity claim.
 
 Neither balances nor positions are stored as authoritative state. Reload recovery calls exact-hash lookup and position refresh; it never calls the wallet. A pending reference blocks another submission for that account until checked. A timeout cannot trigger rebroadcast. Legacy trade references missing complete receipt expectations remain unresolved instead of being accepted with weaker checks.
 
@@ -36,7 +36,19 @@ Neither balances nor positions are stored as authoritative state. Reload recover
 
 ## Simulation boundary
 
-`simulateEncodedTransaction` accepts encoded native transaction bytes and returns the node's encoded simulation result. The current UI does not encode an unsigned transaction for automatic simulation, and it says so before signing. Its gas limit and maximum storage charge are explicit deployment settings. The configured gas fee is labeled as an estimate; Adena can recalculate it during approval. Do not label a quote as a simulated transaction. Wiring a tested encoder and simulation-result decoder is a separate acceptance item.
+`simulateEncodedTransaction` calls Gno's native `.app/simulate` path. `simulation.ts` encodes the actual `std.Tx` and decodes its native Amino execution result, gas and storage events. This is separate from the router's economic quote. No private signing key is handled by the app, and simulation never broadcasts.
+
+The review probes within the configured action and consensus gas ceilings, obtains the current `auth/gasprice`, and proposes measured gas plus 25% and 10,000 units. It rounds the corresponding fee up. A single-call storage cap narrows to the lesser of its reviewed ceiling and twice the measured deposit plus 10,000 ugnot. A second pass executes that exact proposed payload in temporary state. Multi-call caps remain separately reviewed because transaction-wide storage events do not reliably attribute costs to each message. Empty and zero native storage caps are rejected: empty selects the runtime default, while `0ugnot` is invalid.
+
+A preview lasts 90 seconds and binds the deployment identity/anchor, runtime and protocol revisions, caller public key, calls, amounts, memo, fee, gas and caps. The controller requires a successful current preview, simulates the exact request again immediately before opening Adena, rechecks changing gas constraints, and checks expiry after balance reads. Failed, unavailable, expired or changed previews block signing.
+
+A funded account may have no on-chain public key until its first transaction. The explicit **Verify public key with Adena** action requests an off-chain `SignArbitrary` challenge bound to origin, account, chain, purpose and a fresh nonce. The app verifies the exact document, secp256k1 signature and derived account address with pinned cryptographic dependencies. Wallet connection alone never triggers this signature request.
+
+Observed start/end block heights are recorded because simulation queries can span blocks. A successful simulation is not a guarantee of future execution. Adena can also recalculate its final gas fee or limit during approval; included bytes remain the authority for actual charges. The local native probe checks successful and failing simulations without changes to coin balances, both shares, reserves or account sequence. See [deployment preflight](../../../docs/DEPLOYMENT-PREFLIGHT.md) for the separate checks needed on each public deployment.
+
+## Historical reads
+
+The pinned runtime's VM base-object store is not versioned by an ABCI query height. Current views are used for current balances; a requested past height must not be described as a historical balance proof. The history service replays bounded execution events, retains gaps and unknown accounting, and reconciles against current RPC state. [History accounting](../../../docs/HISTORY.md) documents its exact method and coverage limits.
 
 ## Source references
 

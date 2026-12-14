@@ -88,8 +88,9 @@ Complete setup in the opened browser:
 1. Import the public fixture account into Adena using its normal import flow. Choose a temporary local password; the runner never receives it.
 2. In Live settings, add the local network, switch to it, and connect Adena. Approve the wallet's setup requests.
 3. Return to the terminal and type `ready`. The runner independently checks the selected account, chain and RPC before proceeding.
-4. Review and approve the **10 GNOT YES buy** in Adena. The Gaze review must show automatic vault mint disabled.
-5. Approve the second request to sell **half of the newly acquired YES shares**. The runner derives that quantity from the actual buy receipt, including raw precision.
+4. If the funded account has never submitted a transaction, its public key may be absent from the node. The runner selects the app's explicit **Verify public key with Adena** action. Review and approve the off-chain identity message yourself; it binds this browser origin, account, deployment chain and a fresh nonce. It sends no transaction. The app verifies the returned signature and derived address before using that key for simulation.
+5. Wait for **Simulation passed**, then review and approve the **10 GNOT YES buy** in Adena. The Gaze review must show automatic vault mint disabled and the proposed fee, gas and storage cap. Failed, unavailable or expired simulations block the transaction request.
+6. Approve the second request to sell **half of the newly acquired YES shares**, after its own successful simulation. The runner derives that quantity from the actual buy receipt, including raw precision.
 
 Do not send unrelated transactions while this scenario is recording. Preserve the reviewed native calls and the transaction-attempt memo. Adena may recalculate its gas fee and gas limit; the included transaction and independent verifier are the authority for actual chain charges.
 

@@ -146,6 +146,16 @@ export class RpcClient {
     };
   }
 
+  /** Native ante rejects transaction gasWanted above the current block limit. -1 means unbounded. */
+  async consensusGasLimit(signal?: AbortSignal): Promise<string | null> {
+    const result = record(await this.request('consensus_params', {}, signal), 'Consensus parameters');
+    const params = record(result.consensus_params, 'Consensus parameters');
+    const block = record(params.Block, 'Consensus block parameters');
+    if (block.MaxGas === '-1') return null;
+    if (typeof block.MaxGas !== 'string') throw new RpcError('Node returned an unsupported consensus gas limit.', 'format');
+    return int64Amount(block.MaxGas);
+  }
+
   async abciQuery(path: string, data: Uint8Array = new Uint8Array(), height = '0', signal?: AbortSignal): Promise<{ data: string | null; value: string | null; height: string; raw: unknown }> {
     const result = record(await this.request('abci_query', {
       path, data: bytesToBase64(data), height: int64Amount(height, true), prove: false,
@@ -248,9 +258,10 @@ export class RpcClient {
 
   /** Accepts actual protobuf Tx bytes. It deliberately does not JSON-encode a signing document. */
   async simulateEncodedTransaction(encodedTx: Uint8Array, signal?: AbortSignal): Promise<Uint8Array> {
-    if (!encodedTx.length) throw new Error('Simulation requires encoded transaction bytes.');
+    if (!encodedTx.length || encodedTx.length > 256_000) throw new Error('Simulation requires bounded native transaction bytes.');
     const result = await this.abciQuery('.app/simulate', encodedTx, '0', signal);
     if (!result.value) throw new RpcError('Simulation returned no encoded execution result.', 'format');
+    if (result.value.length > 1_398_104) throw new RpcError('Simulation result exceeds the supported 1 MB bound.', 'format');
     return base64ToBytes(result.value);
   }
 }

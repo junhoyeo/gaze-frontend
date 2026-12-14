@@ -272,7 +272,7 @@ describe('chain-bound quote and receipt reads', () => {
     await expect(api.quoteBuy(request)).rejects.toThrow('does not match');
   });
 
-  test('discovers ordinary holders by paginating markets at one observed snapshot', async () => {
+  test('discovers ordinary holders through bounded current-state market queries', async () => {
     const reads: Array<{ expression: string; height?: string }> = [];
     const rpc: LiveRpc = {
       evaluateJSON: async <T>(_path: string, expression: string, height?: string) => {
@@ -288,6 +288,6 @@ describe('chain-bound quote and receipt reads', () => {
     expect(portfolio.positions[0]!.position.hasYesDeposit).toBe(false);
     expect(portfolio.nextOffset).toBe(1);
     expect(portfolio.costBasis).toBeNull();
-    expect(reads[1]!.height).toBe('42');
+    expect(reads[1]!.height).toBeUndefined();
   });
 });

@@ -138,6 +138,20 @@
 .live-dialog-body > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .live-dialog-body > header h2 { font-size: 22px; }
 .live-dialog .live-route { padding: 18px; background: #0b0c0e; border: 1px solid var(--line); border-radius: 8px; }
+.live-simulation { padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: #0b0d0b; }
+.live-simulation h3 { font-size: 15px; }
+.live-history-row,.live-performance-row { border-top: 1px solid var(--line); padding-top: 20px; min-width: 0; }
+.live-history-row-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.live-history-row-heading strong { font-size: 14px; overflow-wrap: anywhere; }
+.live-history-row-heading p { margin-top: 7px; }
+.live-history-row .live-pill { flex-shrink: 0; }
+.live-history-row summary { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.live-history-row details[open] > div { padding-top: 18px; }
+.live-price-history svg { width: 100%; height: auto; color: var(--muted); }
+.live-price-history input[type=range] { padding: 6px 0; accent-color: var(--yes); border: 0; background: transparent; }
+.live-price-history output { display: block; overflow-wrap: anywhere; }
+.live-table caption { text-align: left; padding: 12px 20px; color: var(--muted); font-size: 12px; }
+.live-notice ul,.live-performance-row ul { padding-left: 18px; margin-block: 8px; }
 .live-dialog .live-metrics { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .live-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; counter-reset: steps; }
 .live-steps li { color: var(--subtle); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; }

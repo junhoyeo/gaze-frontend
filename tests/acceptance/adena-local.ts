@@ -240,6 +240,14 @@ try {
       await ticket.getByRole('button', { name: /^(Get quote|Refresh quote)$/ }).click();
       await ticket.getByRole('button', { name: 'Review transaction', exact: true }).click();
       await page.getByRole('dialog').waitFor();
+      const simulationHeading = page.getByRole('dialog').getByRole('heading', { name: /^(Simulation passed|Verify your account for simulation|Simulation needs attention)$/ });
+      await simulationHeading.waitFor({ timeout: 120_000 });
+      if (await simulationHeading.innerText() === 'Verify your account for simulation') {
+        console.log('This fresh account needs an off-chain public-key proof. Review the simulation-only message in Adena; the runner never approves wallet messages.');
+        await page.getByRole('dialog').getByRole('button', { name: 'Verify public key in Adena', exact: true }).click();
+        await page.getByRole('dialog').getByRole('heading', { name: 'Simulation passed', exact: true }).waitFor({ timeout: 600_000 });
+      }
+      assert.equal(await simulationHeading.innerText(), 'Simulation passed', 'Native simulation did not succeed. No transaction approval was requested.');
       await shot(`${action}-review.png`);
       if (action === 'buy') await page.getByRole('dialog').getByText('Disabled on chain', { exact: true }).waitFor();
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm in Adena', exact: true }).click();

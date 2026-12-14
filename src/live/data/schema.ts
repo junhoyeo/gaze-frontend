@@ -3,8 +3,8 @@ import { assertGnoAddress, assertRealmPath, record } from '../core/encoding';
 import type { TransactionIntent } from '../core/transactions';
 import { marketId } from './actions';
 import type {
-  BookLevel, BookPosition, LiveMarket, LivePosition, MarketPage, OutcomeBook,
-  ReceiptBinding, RouteAllocation, RouteQuote, RouteReason, TradeAction, VaultEffect, Venue,
+  BookLevel, BookPosition, BookPositionPage, LiveMarket, LivePosition, MarketPage, OutcomeBook,
+  ReceiptBinding, RouteAllocation, RouteQuote, RouteReason, TradeAction, VaultEffect, Venue, VaultAccounting, VaultAccountingSide,
 } from './types';
 
 const VENUES: Venue[] = ['book', 'vault', 'amm', 'mint'];
@@ -51,17 +51,64 @@ export function decodePosition(value: unknown): LivePosition {
   if (claimable !== pendingYes + pendingNo) throw new Error('Vault claimable amounts do not reconcile.');
   const book = array(input.book, 'Book positions', 100).map(decodeBookPosition);
   if (book.some(position => position.marketId !== id)) throw new Error('Book position belongs to a different market.');
+  const accounting = decodeAccountingSide(input, true);
   return {
     marketId: id, account: assertGnoAddress(text(input, 'account')),
     walletYes: amount(input, 'walletYesRaw'), walletNo: amount(input, 'walletNoRaw'),
     vaultYes: amount(input, 'vaultYesRaw'), vaultNo: amount(input, 'vaultNoRaw'),
     claimable, pendingYes, pendingNo,
-    claimableProceeds: nullableAmount(input.saleProceedsRaw), rewards: nullableAmount(input.rewardsRaw),
+    claimableProceeds: accounting.proceeds, rewards: accounting.rewards,
+    accountingComplete: accounting.accountingComplete,
+    accountingReason: accountingReason(input, accounting.accountingComplete),
     cooldownRemaining: integer(input, 'cooldownRemaining'), unlockAt: integer(input, 'unlockAt'),
     hasYesDeposit: bool(input, 'hasYesDeposit'), hasNoDeposit: bool(input, 'hasNoDeposit'),
     hasUnrealizedReward: bool(input, 'hasUnrealizedReward'), book, bookTruncated: bool(input, 'bookTruncated'),
     observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt'),
   };
+}
+
+export function decodeVaultAccounting(value: unknown): VaultAccounting {
+  const input = versioned(value, 'Vault accounting');
+  const total = decodeAccountingSide(input);
+  const yes = decodeAccountingSide(record(input.yes, 'YES vault accounting'));
+  const no = decodeAccountingSide(record(input.no, 'NO vault accounting'));
+  if (total.claimable !== yes.claimable + no.claimable
+    || total.accountingComplete !== (yes.accountingComplete && no.accountingComplete)) throw new Error('Vault side accounting does not reconcile.');
+  if (total.accountingComplete && (total.proceeds !== yes.proceeds! + no.proceeds! || total.rewards !== yes.rewards! + no.rewards!)) {
+    throw new Error('Vault proceeds and rewards do not reconcile across sides.');
+  }
+  return { ...total, yes, no, marketId: marketId(text(input, 'marketId')), account: assertGnoAddress(text(input, 'account')),
+    accountingReason: accountingReason(input, total.accountingComplete), cooldownRemaining: integer(input, 'cooldownRemaining'),
+    unlockAt: integer(input, 'unlockAt'), observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt') };
+}
+
+export function decodeBookPositionPage(value: unknown): BookPositionPage {
+  const input = versioned(value, 'Pooled position page');
+  const positions = array(input.positions, 'Pooled positions', 100).map(decodeBookPosition);
+  const hasMore = bool(input, 'hasMore');
+  const nextCursor = input.nextCursor === null ? null : text(input, 'nextCursor', 2048);
+  if (hasMore !== (nextCursor !== null) || (hasMore && positions.length === 0)) throw new Error('Invalid pooled position continuation.');
+  const keys = positions.map(position => `${position.poolId}:${position.isBid}`);
+  if (new Set(keys).size !== positions.length) throw new Error('Duplicate pooled position in page.');
+  return { account: assertGnoAddress(text(input, 'account')), positions, nextCursor, hasMore,
+    observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt') };
+}
+
+function decodeAccountingSide(input: Record<string, unknown>, legacy = false): VaultAccountingSide {
+  const complete = legacy && input.accountingComplete === undefined ? false : bool(input, 'accountingComplete');
+  const claimable = amount(input, 'claimableRaw');
+  const proceeds = nullableAmount(input.saleProceedsRaw), rewards = nullableAmount(input.rewardsRaw);
+  if (complete && (proceeds === null || rewards === null || proceeds + rewards !== claimable)) throw new Error('Claimable proceeds and rewards do not reconcile.');
+  if (!complete && (proceeds !== null || rewards !== null)) throw new Error('Incomplete accounting cannot expose an exact category breakdown.');
+  return { accountingComplete: complete, claimable, proceeds, rewards };
+}
+
+function accountingReason(input: Record<string, unknown>, complete: boolean): string | null {
+  if (complete) {
+    if (input.accountingReason !== undefined && input.accountingReason !== null) throw new Error('Complete vault accounting cannot have an unavailable reason.');
+    return null;
+  }
+  return input.accountingReason === undefined ? 'accounting_api_unavailable' : text(input, 'accountingReason', 256);
 }
 
 export function decodeRouteQuote(value: unknown): RouteQuote {
