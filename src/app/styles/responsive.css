@@ -1,0 +1,532 @@
+@media (max-width: 1160px) {
+	:root {
+		--gutter: 30px;
+	}
+	.primary {
+		font-size: 13px;
+		gap: 15px;
+	}
+	.account {
+		gap: 9px;
+	}
+	.bar {
+		gap: 21px;
+	}
+	.search-open kbd {
+		display: none;
+	}
+	.event-head > .thumb {
+		width: 68px;
+		height: 68px;
+		border-radius: 15px;
+	}
+	.event-head {
+		gap: 13px;
+	}
+	.event-actions {
+		gap: 0;
+	}
+	.contracts-head,
+	.contract-row {
+		grid-template-columns: minmax(140px, 1fr) 93px minmax(196px, 1.28fr);
+		gap: 6px;
+	}
+	.market-grid {
+		gap: 14px;
+	}
+}
+@media (max-width: 940px) {
+	:root {
+		--gutter: 23px;
+	}
+	.primary,
+	.desktop-ticket {
+		display: none;
+	}
+	.bar {
+		gap: 16px;
+		height: 64px;
+	}
+	.menu-open {
+		display: inline-flex;
+	}
+	.category-nav {
+		width: 100%;
+		max-width: none;
+		gap: 23px;
+		padding: 0 var(--gutter);
+	}
+	.event-layout {
+		display: block;
+		margin: 32px 0 40px;
+	}
+	.event-head > .thumb {
+		width: 74px;
+		height: 74px;
+	}
+	.market-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.overview {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.event .records li {
+		flex-wrap: wrap;
+		gap: 15px;
+	}
+	.mobile-tray {
+		position: fixed;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		background: rgb(12 14 18/0.97);
+		backdrop-filter: blur(20px);
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		border-top: 1px solid var(--strong-line);
+		padding: 12px var(--gutter) calc(env(safe-area-inset-bottom) + 12px);
+	}
+	.mobile-tray div {
+		display: grid;
+		gap: 3px;
+	}
+	.mobile-tray span {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.mobile-tray button {
+		height: 48px;
+		border-radius: 11px;
+		background: var(--yes);
+		color: #021812;
+		font-weight: 650;
+		font-size: 17px;
+		padding-inline: 32px;
+		min-width: 34%;
+	}
+	body:has(.event-layout) .app-footer {
+		padding-bottom: calc(102px + env(safe-area-inset-bottom));
+	}
+	body:has(.event-layout) .toast {
+		bottom: calc(85px + env(safe-area-inset-bottom));
+	}
+	.modal.ticket-sheet {
+		width: min(100%, 520px);
+		max-width: 100%;
+		max-height: 96dvh;
+		inset: auto 0 0;
+		margin-inline: auto;
+		border-bottom: 0;
+		border-radius: 21px 21px 0 0;
+	}
+	.ticket-sheet .modal-body {
+		padding: 0;
+	}
+	.ticket-sheet .modal-head {
+		display: none;
+	}
+	.ticket-sheet .ticket {
+		border: none;
+		border-radius: 0;
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+	.ticket-top .review-back {
+		margin-right: auto;
+	}
+	.ticket-top .icon-btn {
+		margin-right: -8px;
+	}
+	.overview dd {
+		font-size: 22px;
+	}
+}
+@media (max-width: 700px) {
+	:root {
+		--gutter: 18px;
+		font-size: 16px;
+	}
+	.brand img {
+		width: 87px;
+	}
+	.bar {
+		gap: 11px;
+	}
+	.menu-open {
+		margin-right: -7px;
+	}
+	.search-open {
+		width: 32px;
+		justify-content: center;
+		flex: none;
+		padding: 0;
+		margin-left: auto;
+		background: transparent;
+		border: none;
+	}
+	.search-open svg,
+	.menu-open svg {
+		width: 21px;
+		height: 21px;
+	}
+	.search-open span,
+	.balance {
+		display: none;
+	}
+	.category-nav {
+		font-size: 14px;
+	}
+	.category-nav a {
+		height: 45px;
+	}
+	.account {
+		gap: 5px;
+	}
+	.account > svg {
+		display: none;
+	}
+	.event-layout {
+		margin-top: 20px;
+	}
+	.event-head {
+		display: grid;
+		grid-template-columns: 52px minmax(0, 1fr);
+		column-gap: 12px;
+		row-gap: 12px;
+	}
+	.event-head > .thumb {
+		width: 52px;
+		height: 52px;
+		border-radius: 12px;
+	}
+	.event-lead {
+		display: contents;
+	}
+	.event-lead h1 {
+		grid-column: 1/-1;
+		grid-row: 2;
+		font-size: clamp(24px, 6.6vw, 32px);
+		line-height: 1.15;
+	}
+	.crumb {
+		margin: 0;
+		font-size: 14px;
+	}
+	.crumb a:first-child,
+	.crumb svg {
+		display: none;
+	}
+	.event-actions {
+		position: absolute;
+		top: 7px;
+		right: -7px;
+		gap: 7px;
+	}
+	.event-actions .icon-btn {
+		width: 44px;
+		height: 44px;
+	}
+	.event-actions {
+		top: 4px;
+	}
+	.search-open,
+	.menu-open {
+		height: 44px;
+		width: 38px;
+	}
+	.legend {
+		gap: 15px;
+		font-size: 13px;
+		flex-wrap: wrap;
+	}
+	.legend img {
+		width: 47px;
+	}
+	.legend button {
+		gap: 6px;
+	}
+	.chart {
+		margin-top: 12px;
+	}
+	.plot text {
+		font-size: 11px;
+	}
+	.range-bar {
+		margin: 7px 0 12px;
+	}
+	.volume {
+		font-size: 12px;
+	}
+	.ranges {
+		gap: 1px;
+	}
+	.ranges button {
+		height: 37px;
+		min-width: 37px;
+		padding: 0 8px;
+	}
+	.brief summary {
+		font-size: 14px;
+		gap: 8px;
+	}
+	.brief summary {
+		min-height: 49px;
+		padding-inline: 12px;
+	}
+	.brief:not([open]) summary span {
+		display: block;
+		font-size: 13px;
+	}
+	.contracts {
+		margin-top: 8px;
+	}
+	.brief[open] summary {
+		display: grid;
+		grid-template-columns: 18px 1fr auto;
+	}
+	.brief[open] summary span {
+		display: block;
+		grid-area: 2/1/3/4;
+	}
+	.brief[open] summary svg:last-child {
+		grid-area: 1/3;
+	}
+	.brief > div {
+		font-size: 16px;
+	}
+	.contracts-head {
+		grid-template-columns: 1fr auto;
+	}
+	.unit-label {
+		display: none;
+	}
+	.contract-row {
+		grid-template-columns: 1fr auto;
+		gap: 7px;
+		padding: 10px 0 16px;
+	}
+	.contract-label {
+		min-height: 39px;
+	}
+	.chance strong {
+		font-size: 22px;
+	}
+	.contract-prices {
+		grid-column: 1/-1;
+	}
+	.contract-prices button {
+		font-size: 16px;
+		min-height: 46px;
+	}
+	.depth {
+		padding: 12px 8px;
+	}
+	.depth-grid {
+		gap: 9px;
+	}
+	.levels > * {
+		font-size: 14px;
+		min-height: 39px;
+		padding: 0 6px;
+	}
+	.timeline li {
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+	.timeline time {
+		flex-basis: 100%;
+		margin-left: 21px;
+		font-size: 14px;
+	}
+	.section-tabs {
+		gap: 17px;
+	}
+	.section-tabs button {
+		font-size: 14px;
+		min-height: 50px;
+	}
+	.section-tabs button svg {
+		display: none;
+	}
+	.section-tabs a {
+		font-size: 13px;
+	}
+	.desktop-ticket {
+		display: none;
+	}
+	.ticket {
+		--pad: 19px;
+	}
+	.ticket-question,
+	.shortcuts button,
+	.summary > div,
+	.available,
+	.input-error,
+	.fineprint,
+	.empty-copy,
+	.modal-body > p {
+		font-size: 16px;
+	}
+	.ticket-question {
+		max-width: 78%;
+	}
+	.shortcuts button {
+		min-height: 43px;
+		font-size: 14px;
+	}
+	.mobile-tray button {
+		padding-inline: 19px;
+	}
+	.price-input button {
+		width: 38px;
+		height: 38px;
+	}
+	.records li {
+		flex-wrap: wrap;
+		gap: 14px;
+		justify-content: space-between;
+	}
+	.records li .contract-name {
+		flex-basis: 100%;
+	}
+	.record-amount {
+		text-align: left;
+	}
+	.records .plain-btn {
+		min-height: 42px;
+	}
+	.market-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.market-card h2 {
+		min-height: 0;
+	}
+	.market-card {
+		padding: 18px;
+	}
+	.directory {
+		padding: 29px 0 50px;
+	}
+	.title-line {
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.title-line h1 {
+		font-size: 27px;
+	}
+	.filter-row {
+		flex-wrap: wrap;
+		margin: 19px 0;
+		gap: 12px;
+	}
+	.filter-row .search-field {
+		max-width: 100%;
+	}
+	.filter-row select {
+		width: 100%;
+	}
+	.overview {
+		padding: 18px 14px;
+		gap: 18px 10px;
+	}
+	.overview dd {
+		font-size: 20px;
+	}
+	.app-footer {
+		flex-wrap: wrap;
+		gap: 15px;
+	}
+	.app-footer span {
+		margin: 0;
+	}
+	.app-footer a:first-child {
+		margin-right: auto;
+	}
+	.app-footer a:first-child img {
+		width: 66px;
+	}
+	.modal-body {
+		padding: 18px;
+	}
+	.modal .market-list .thumb {
+		width: 36px;
+		height: 36px;
+	}
+	.modal .market-list a {
+		gap: 10px;
+	}
+	.modal .market-list a > svg {
+		display: none;
+	}
+}
+@media (max-width: 395px) {
+	:root {
+		--gutter: 15px;
+	}
+	.legend img {
+		display: none;
+	}
+	.mobile-tray span {
+		font-size: 12px;
+	}
+	.volume {
+		white-space: nowrap;
+	}
+	.category-nav {
+		gap: 19px;
+	}
+	.event-actions {
+		gap: 0;
+	}
+	.overview dd {
+		font-size: 18px;
+	}
+}
+@media (max-width: 350px) {
+	.volume {
+		white-space: normal;
+	}
+	.volume strong {
+		display: block;
+	}
+	.event-actions {
+		right: -7px;
+	}
+	.event-head > .thumb {
+		width: 43px;
+		height: 43px;
+	}
+	.event-head {
+		grid-template-columns: 43px minmax(0, 1fr);
+		gap: 10px;
+	}
+	.event-actions {
+		top: 0;
+	}
+	.event-head .crumb {
+		font-size: 13px;
+	}
+	.legend {
+		gap: 11px;
+		font-size: 12px;
+	}
+	.account .practice {
+		padding-inline: 7px;
+	}
+	.bar {
+		gap: 6px;
+	}
+	.overview {
+		padding-inline: 12px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto !important;
+		transition: none !important;
+	}
+}

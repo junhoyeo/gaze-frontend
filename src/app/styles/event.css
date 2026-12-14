@@ -1,0 +1,484 @@
+/* Market and price history */
+.event-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 380px);
+	gap: clamp(35px, 4.4vw, 72px);
+	align-items: start;
+	margin-top: 38px;
+	margin-bottom: 74px;
+}
+.event,
+.event-lead {
+	min-width: 0;
+}
+.event-head {
+	display: flex;
+	align-items: center;
+	gap: 19px;
+	position: relative;
+}
+.thumb {
+	width: 48px;
+	height: 48px;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	overflow: hidden;
+	border-radius: 12px;
+	background: linear-gradient(150deg, var(--tone, #8896ab), #222935 130%);
+	box-shadow: inset 0 1px 1px #ffffff2b;
+}
+.thumb svg {
+	width: 51%;
+	height: 51%;
+	color: white;
+}
+.portrait img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.amber {
+	--tone: #eb9226;
+}
+.pearl {
+	--tone: #a6bcc8;
+}
+.smoke {
+	--tone: #787a84;
+}
+.blue {
+	--tone: #3a66b6;
+}
+.lime {
+	--tone: #599c49;
+}
+.pink {
+	--tone: #c96791;
+}
+.copper {
+	--tone: #e1643c;
+}
+.indigo {
+	--tone: #5c54d9;
+}
+.mint {
+	--tone: #25ac9f;
+}
+.event-head > .thumb {
+	width: 84px;
+	height: 84px;
+	border-radius: 18px;
+	box-shadow: 0 0 0 1px #ffffff12;
+}
+.crumb {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 500;
+	margin-bottom: 8px;
+}
+.crumb svg {
+	color: #747884;
+}
+.crumb a:last-child {
+	color: var(--light);
+}
+.event-actions {
+	margin-left: auto;
+	display: flex;
+	gap: 2px;
+	align-self: center;
+}
+.chart {
+	margin-top: 30px;
+}
+.legend {
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	min-height: 34px;
+	font-size: 14px;
+}
+.legend button,
+.chart-tooltip div,
+.contract-label {
+	gap: 8px;
+}
+.legend button {
+	color: var(--muted);
+	min-height: 32px;
+}
+.legend button:hover,
+.legend button[aria-pressed='true'] {
+	color: var(--light);
+}
+.legend button strong {
+	font-weight: 650;
+	color: var(--ink);
+}
+.legend i,
+.chart-tooltip i,
+.contract-label i,
+.card-price > span:first-child {
+	display: block;
+	border-radius: 100%;
+	height: 8px;
+	width: 8px;
+	flex: none;
+}
+.legend img {
+	margin-left: auto;
+	opacity: 0.26;
+}
+.plot {
+	cursor: crosshair;
+	position: relative;
+	touch-action: pan-y;
+	user-select: none;
+	margin-top: 5px;
+}
+.plot text {
+	fill: var(--subtle);
+	font-family: inherit;
+	font-size: 12px;
+	letter-spacing: 0;
+}
+.chart-tooltip {
+	z-index: 2;
+	position: absolute;
+	top: 8px;
+	min-width: 174px;
+	pointer-events: none;
+	display: grid;
+	gap: 8px;
+	font-size: 13px;
+	padding: 12px 14px;
+	border: 1px solid var(--strong-line);
+	border-radius: 12px;
+	background: #131519f7;
+	box-shadow: 0 8px 25px #0008;
+}
+.chart-tooltip time {
+	color: var(--muted);
+	font-size: 12px;
+}
+.chart-tooltip div {
+	display: flex;
+	align-items: center;
+}
+.chart-tooltip b {
+	margin-left: auto;
+}
+.range-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin: 13px 0 20px;
+}
+.volume {
+	font-size: 14px;
+	color: var(--muted);
+}
+.volume strong {
+	font-weight: 550;
+	color: var(--light);
+}
+.ranges,
+.segmented {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.ranges button,
+.segmented button {
+	font-weight: 560;
+	font-size: 13px;
+	color: var(--muted);
+	padding: 0 12px;
+	height: 32px;
+	border-radius: 7px;
+}
+.ranges button[aria-pressed='true'],
+.segmented button[aria-pressed='true'] {
+	background: #22252b;
+	color: var(--ink);
+}
+.ranges button:hover,
+.segmented button:hover {
+	color: white;
+}
+.brief {
+	border-radius: 11px;
+	background: linear-gradient(100deg, #10191e, #0c0f16 75%);
+	border: 1px solid #242d36;
+}
+.brief summary {
+	gap: 10px;
+	min-height: 54px;
+	font-size: 14px;
+	padding: 11px 16px;
+}
+.brief summary > svg:first-child {
+	height: 18px;
+	width: 18px;
+	color: #79e1e9;
+}
+.brief summary b {
+	white-space: nowrap;
+	color: #b7eff2;
+	font-weight: 570;
+}
+.brief summary span {
+	min-width: 0;
+	color: #afb7c4;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.brief[open] summary span {
+	white-space: normal;
+}
+.brief summary svg {
+	flex-shrink: 0;
+}
+.brief > div {
+	padding: 0 18px 16px;
+	font-size: 14px;
+	line-height: 1.6;
+	color: #bdc3ce;
+}
+.brief a {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: #8de1e3;
+	margin-top: 8px;
+}
+
+/* Contracts and depth */
+.contracts {
+	margin: 16px 0 8px;
+}
+.contracts-head,
+.contract-row {
+	display: grid;
+	grid-template-columns: minmax(150px, 1fr) minmax(98px, 0.55fr) minmax(225px, 1.2fr);
+	gap: 12px;
+	align-items: center;
+}
+.contracts-head {
+	height: 44px;
+	color: var(--muted);
+	font-size: 13px;
+}
+.contracts-head button {
+	justify-content: start;
+	gap: 6px;
+}
+.unit-label {
+	text-align: right;
+}
+.contract-item {
+	border-top: 1px solid var(--line);
+	position: relative;
+}
+.contract-item:last-child {
+	border-bottom: 1px solid var(--line);
+}
+.contract-row {
+	padding: 14px 0;
+}
+.contract-label {
+	justify-self: start;
+	font-size: 17px;
+	min-height: 44px;
+	line-height: 1.2;
+	text-align: left;
+	font-weight: 550;
+	letter-spacing: -0.025em;
+}
+.contract-label i {
+	margin-right: 3px;
+}
+.contract-label:hover > svg {
+	color: var(--ink);
+}
+.chance {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.chance strong {
+	font: 400 23px/1.2 var(--display);
+	letter-spacing: -0.055em;
+}
+.change {
+	display: inline-flex;
+	align-items: center;
+	gap: 1px;
+	font-size: 13px;
+	line-height: 1;
+	font-weight: 580;
+}
+.contract-prices,
+.select-side {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 9px;
+}
+.contract-prices button,
+.select-side button {
+	height: 41px;
+	border-radius: 10px;
+	border: 1px solid color-mix(in srgb, var(--side) 23%, transparent);
+	background: color-mix(in srgb, var(--side) 6%, transparent);
+	font-size: 15px;
+	font-weight: 590;
+}
+.contract-prices button:hover,
+.select-side button:hover {
+	color: var(--side);
+	border-color: var(--side);
+	background: color-mix(in srgb, var(--side) 14%, transparent);
+}
+.contract-prices button[aria-pressed='true'] {
+	border-color: color-mix(in srgb, var(--side) 55%, transparent);
+	background: color-mix(in srgb, var(--side) 12%, transparent);
+}
+.depth {
+	margin: 0 0 18px;
+	padding: 16px 18px;
+	background: #0d0e12;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.depth-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+.depth-title .segmented {
+	margin-left: auto;
+}
+.depth-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 18px;
+}
+.levels > * {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 5px;
+	font-size: 14px;
+	min-height: 30px;
+	width: 100%;
+	padding: 0 8px;
+}
+.levels > div {
+	color: var(--muted);
+	font-size: 12px;
+	margin-bottom: 4px;
+}
+.levels button {
+	position: relative;
+	isolation: isolate;
+	border-radius: 4px;
+	overflow: hidden;
+	margin-bottom: 2px;
+}
+.level-bar {
+	position: absolute;
+	inset: 0 0 0 auto;
+	z-index: -1;
+	background: currentColor;
+	opacity: 0.095;
+}
+.levels button:hover {
+	background: #ffffff0a;
+}
+.levels.bids button span:not(:last-child) {
+	color: var(--yes);
+}
+.levels.asks button span:not(:last-child) {
+	color: var(--no);
+}
+.detail-caption,
+.photo-credit {
+	font-size: 13px;
+	color: var(--muted);
+	line-height: 1.6;
+}
+.detail-caption {
+	margin-top: 14px;
+}
+.details-list details {
+	border-bottom: 1px solid var(--line);
+	padding: 0 0 4px;
+}
+.details-list details[open] {
+	padding-bottom: 23px;
+}
+.details-list summary {
+	min-height: 64px;
+}
+.details-list p {
+	line-height: 1.65;
+	color: #bdc2cb;
+	margin-bottom: 10px;
+	max-width: 76ch;
+}
+.details-list p:last-child {
+	margin-bottom: 0;
+}
+.details-list p a {
+	display: inline;
+	text-decoration: underline;
+	text-decoration-color: #545963;
+	text-underline-offset: 3px;
+}
+.details-list p a svg {
+	display: inline;
+	vertical-align: baseline;
+}
+.details-list .photo-credit {
+	color: var(--subtle);
+}
+.timeline {
+	display: grid;
+	gap: 12px;
+	margin: 4px 0 20px;
+}
+.timeline li {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+}
+.timeline time {
+	margin-left: auto;
+	color: var(--muted);
+}
+.personal,
+.related {
+	margin-top: 32px;
+}
+.related > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+}
+.related > div a,
+.section-tabs a,
+.all-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--muted);
+	font-size: 14px;
+}

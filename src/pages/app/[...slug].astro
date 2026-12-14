@@ -1,0 +1,44 @@
+---
+import { markets, urlFor } from '../../app/catalog';
+import { MarketApp } from '../../app/MarketApp';
+import '@fontsource-variable/geist';
+import '../../app/app.css';
+
+export function getStaticPaths() {
+	const routes = [
+		{ slug: 'markets', title: 'Markets' },
+		{ slug: 'portfolio', title: 'Portfolio' },
+		{ slug: 'watchlist', title: 'Watchlist' },
+		...markets.map(market => ({ slug: urlFor(market).split('/')[2] || undefined, title: market.title })),
+	];
+	return routes.map(({ slug, title }) => ({ params: { slug }, props: { title } }));
+}
+
+const { title } = Astro.props;
+const description = 'Explore Gaze prediction markets, compare outcome prices and practice trading with a simulated GNOT balance.';
+---
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>{title} | Gaze Practice Markets</title>
+		<meta name="robots" content="noindex,follow" />
+		<meta name="description" content={description} />
+		<meta name="theme-color" content="#050608" />
+		<meta property="og:title" content={`${title} | Gaze Markets`} />
+		<meta property="og:description" content={description} />
+		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+		<meta property="og:image" content={new URL('/landing/gaze-logo.png', Astro.site)} />
+		<meta property="og:image:width" content="1000" />
+		<meta property="og:image:height" content="1000" />
+		<meta property="og:image:alt" content="Gaze" />
+		<link rel="icon" type="image/png" href="/landing/gaze-icon.png" />
+		<link rel="apple-touch-icon" href="/landing/gaze-icon.png" />
+		<link rel="preload" href="/fonts/goldman/Goldman-Regular.woff2" as="font" type="font/woff2" crossorigin />
+	</head>
+	<body>
+		<MarketApp client:load route={Astro.params.slug ?? markets[0].slug} />
+		<noscript>Enable JavaScript to explore the charts and use the practice trading desk.</noscript>
+	</body>
+</html>
