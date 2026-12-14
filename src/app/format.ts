@@ -4,13 +4,18 @@ import { markets, urlFor } from './catalog';
 const amount = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const integer = new Intl.NumberFormat('en-US');
 const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
-const datetime = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const datetime = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+	hour: 'numeric',
+	minute: '2-digit',
+});
 
 export const number = (n: number) => integer.format(n);
 export const money = (n: number) => amount.format(n / 100);
 export const dayLabel = (d: number | string) => date.format(new Date(d));
 export const tradeTime = (d: number) => datetime.format(d);
-export const sideName = (outcome: Outcome) => outcome === 'yes' ? 'Yes' : 'No';
+export const sideName = (outcome: Outcome) => (outcome === 'yes' ? 'Yes' : 'No');
 
 export function contractURL(m: Market, c: Contract, outcome?: Outcome) {
 	const url = new URLSearchParams({ contract: c.id });
@@ -19,9 +24,9 @@ export function contractURL(m: Market, c: Contract, outcome?: Outcome) {
 }
 
 export function marketFor(id: string) {
-	const market = markets.find(m => m.contracts.some(c => c.id === id));
+	const market = markets.find((m) => m.contracts.some((c) => c.id === id));
 	if (!market) throw new Error('Unknown contract');
-	return { market, contract: market.contracts.find(c => c.id === id)! };
+	return { market, contract: market.contracts.find((c) => c.id === id)! };
 }
 
 // Parse a UI decimal directly so 0.29 GNOT never turns into 28 price units.

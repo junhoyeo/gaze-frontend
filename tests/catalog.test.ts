@@ -5,28 +5,32 @@ import { historyFor, historyCSV } from '../src/app/history';
 import { contractURL, hundredths, marketFor } from '../src/app/format';
 
 test('each contract resolves to one market and one addressable route', () => {
-	expect(new Set(contracts.map(c => c.id)).size).toBe(contracts.length);
+	expect(new Set(contracts.map((c) => c.id)).size).toBe(contracts.length);
 	expect(new Set(markets.map(urlFor)).size).toBe(markets.length);
-	for (const m of markets) for (const c of m.contracts) {
-		expect(marketFor(c.id).market).toBe(m);
-		expect(new URL(contractURL(m, c), 'https://example.org').searchParams.get('contract')).toBe(c.id);
-		expect(c.yes + c.no).toBeGreaterThan(100);
-		expect(Date.parse(c.closes)).toBeGreaterThan(asOf);
-	}
+	for (const m of markets)
+		for (const c of m.contracts) {
+			expect(marketFor(c.id).market).toBe(m);
+			expect(new URL(contractURL(m, c), 'https://example.org').searchParams.get('contract')).toBe(c.id);
+			expect(c.yes + c.no).toBeGreaterThan(100);
+			expect(Date.parse(c.closes)).toBeGreaterThan(asOf);
+		}
 });
 
 test('history, price change and exports share the same observation times', () => {
-	for (const m of markets) for (const range of ranges) {
-		const series = historyFor(m, range);
-		for (const { contract, points } of series) {
-			expect(points.every(({value,time},i) => value>0 && value<100 && (!i || time>points[i-1].time))).toBeTrue();
-			expect(points.at(-1)).toEqual({ time: asOf, value: contract.chance });
-			if (range === '1D') expect(points[0].value).toBe(contract.chance-contract.change);
+	for (const m of markets)
+		for (const range of ranges) {
+			const series = historyFor(m, range);
+			for (const { contract, points } of series) {
+				expect(
+					points.every(({ value, time }, i) => value > 0 && value < 100 && (!i || time > points[i - 1].time)),
+				).toBeTrue();
+				expect(points.at(-1)).toEqual({ time: asOf, value: contract.chance });
+				if (range === '1D') expect(points[0].value).toBe(contract.chance - contract.change);
+			}
+			const csv = historyCSV(series).trim().split('\r\n');
+			expect(csv).toHaveLength(series[0].points.length + 1);
+			expect(csv.at(-1)).toBe([new Date(asOf).toISOString(), ...m.contracts.map((c) => c.chance)].join(','));
 		}
-		const csv = historyCSV(series).trim().split('\r\n');
-		expect(csv).toHaveLength(series[0].points.length + 1);
-		expect(csv.at(-1)).toBe([new Date(asOf).toISOString(),...m.contracts.map(c=>c.chance)].join(','));
-	}
 });
 
 test('ticket input uses hundredths, never floating point or implicit rounding', () => {
