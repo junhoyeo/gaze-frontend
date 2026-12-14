@@ -1,0 +1,352 @@
+/* Order ticket */
+.desktop-ticket {
+	position: sticky;
+	top: 22px;
+	min-width: 0;
+}
+.ticket {
+	--pad: 22px;
+	position: relative;
+	isolation: isolate;
+	border-radius: 18px;
+	overflow: hidden;
+	border: 1px solid transparent;
+	background:
+		linear-gradient(#101216, #0e1014) padding-box,
+		linear-gradient(141deg, #545963, #292d34 42%, #363b45) border-box;
+	box-shadow:
+		0 24px 80px #0005,
+		0 0 96px -55px #7489c146;
+}
+.desktop-ticket .ticket {
+	max-height: calc(100dvh - 44px);
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #424651 transparent;
+}
+.ticket::before {
+	pointer-events: none;
+	content: '';
+	z-index: -1;
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 100%;
+	height: 260px;
+	background:
+		linear-gradient(90deg, #101216 18%, #101216e8 38%, #10121600 100%),
+		linear-gradient(#10121687, #10121645 32%, #101216 83%),
+		url('/landing/glass-cubes.avif') 81px -87px/480px auto no-repeat;
+	opacity: 0.68;
+	filter: saturate(1.1);
+}
+.ticket-top {
+	height: 62px;
+	margin: 0 var(--pad);
+	border-bottom: 1px solid #ffffff17;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.trade-tabs {
+	display: flex;
+	gap: 24px;
+	height: 100%;
+}
+.trade-tabs button {
+	font-size: 17px;
+	font-weight: 610;
+	position: relative;
+	color: var(--subtle);
+}
+.trade-tabs button:hover,
+.trade-tabs button[aria-pressed='true'] {
+	color: var(--ink);
+}
+.trade-tabs button[aria-pressed='true']::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 -1px;
+	height: 2px;
+	background: #fafafa;
+}
+.picker {
+	display: inline-flex;
+	position: relative;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+}
+.picker select {
+	cursor: pointer;
+	appearance: none;
+	text-overflow: ellipsis;
+	max-width: 100%;
+	padding-right: 24px;
+}
+.picker svg {
+	position: absolute;
+	right: 0;
+	pointer-events: none;
+}
+.ticket-top .picker {
+	margin-left: auto;
+	font-weight: 560;
+	color: var(--ink);
+	font-size: 14px;
+	line-height: 1;
+}
+.ticket-top .picker select {
+	min-height: 36px;
+	padding: 0 29px 0 12px;
+	background: #07090c8f;
+	border-radius: 8px;
+	border: 1px solid #ffffff23;
+}
+.ticket-top .picker svg {
+	right: 10px;
+}
+.ticket-body,
+.receipt {
+	padding: var(--pad);
+}
+.ticket-question {
+	line-height: 1.5;
+	font-size: 15px;
+	font-weight: 500;
+	color: var(--light);
+	letter-spacing: -0.015em;
+	max-width: 88%;
+	text-wrap: pretty;
+}
+.ticket-contract {
+	font: 400 22px/1.4 var(--display);
+	letter-spacing: -0.035em;
+	margin: 7px 0 18px;
+}
+.ticket-contract select {
+	font-weight: inherit;
+}
+.ticket-contract svg {
+	color: var(--muted);
+}
+.select-side {
+	gap: 6px;
+	padding: 4px;
+	background: #090b0eaf;
+	border: 1px solid #ffffff12;
+	border-radius: 12px;
+	margin-bottom: 21px;
+}
+.select-side button {
+	border-color: transparent;
+	background: transparent;
+	gap: 7px;
+	border-radius: 8px;
+	height: 43px;
+}
+.select-side button[aria-pressed='true'] {
+	color: #071010;
+	background: var(--side);
+}
+.select-side button b {
+	font-weight: 670;
+}
+.amount-input {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+	height: 58px;
+	padding: 0 14px;
+	background: #080a0d;
+	border: 1px solid #30333c;
+	border-radius: 11px;
+}
+.amount-input + .amount-input {
+	margin-top: 10px;
+}
+.amount-input:focus-within,
+.search-field:focus-within {
+	border-color: #9daac4;
+	box-shadow: 0 0 0 3px #7385a51c;
+}
+.amount-input label {
+	color: var(--muted);
+	font-size: 14px;
+	cursor: text;
+	flex-shrink: 0;
+}
+.amount-input > input {
+	flex: 1;
+	font-size: 22px;
+	text-align: right;
+	font-weight: 590;
+	letter-spacing: -0.035em;
+}
+.amount-input > span {
+	font-size: 12px;
+	color: var(--muted);
+}
+.price-input {
+	margin-left: auto;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+.price-input input {
+	width: 58px;
+	text-align: center;
+	font-size: 18px;
+}
+.price-input input:focus-visible {
+	outline: 1px solid #8f9ab0;
+	border-radius: 4px;
+}
+.price-input button {
+	width: 28px;
+	height: 30px;
+	border-radius: 6px;
+	background: var(--raised);
+}
+.price-input button:disabled,
+.shortcuts button:disabled {
+	opacity: 0.4;
+}
+.shortcuts {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 5px;
+	margin-top: 9px;
+}
+.shortcuts button {
+	background: #1b1d23;
+	border: 1px solid #272a32;
+	border-radius: 7px;
+	color: #d8dce4;
+	line-height: 1;
+	min-height: 33px;
+	font-size: 13px;
+	font-weight: 530;
+}
+.shortcuts button:hover:not(:disabled),
+.price-input button:hover:not(:disabled) {
+	background: #2b2f38;
+}
+.available {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--muted);
+	margin-top: 15px;
+}
+.available span + span {
+	color: var(--light);
+	font-weight: 540;
+}
+.summary {
+	display: grid;
+	gap: 10px;
+	padding: 18px 0 0;
+	margin-top: 20px;
+	border-top: 1px solid #ffffff19;
+}
+.summary > div {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 14px;
+}
+.summary dt {
+	color: var(--muted);
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+.summary dd {
+	font-weight: 550;
+	text-align: right;
+}
+.summary .payout {
+	align-items: center;
+	margin-top: 2px;
+}
+.summary .payout dd {
+	font-size: 23px;
+	letter-spacing: -0.035em;
+	font-weight: 615;
+}
+.summary .payout dd span {
+	font-size: 14px;
+	letter-spacing: 0;
+}
+.trade-cta {
+	margin-top: 20px;
+	min-height: 52px;
+	width: 100%;
+	gap: 10px;
+	font-size: 16px;
+	border-radius: 12px;
+}
+.trade-cta:disabled {
+	opacity: 0.68;
+}
+.fineprint,
+.input-error,
+.empty-copy {
+	color: var(--muted);
+	margin-top: 16px;
+	line-height: 1.48;
+	font-size: 14px;
+}
+.empty-copy {
+	margin: 20px 0;
+}
+.input-error {
+	color: var(--no);
+}
+.review-back {
+	font-size: 17px;
+	font-weight: 610;
+}
+.receipt {
+	text-align: center;
+}
+.success-icon {
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	width: 58px;
+	height: 58px;
+	margin: 16px auto;
+	color: var(--yes);
+	background: #56e8c327;
+}
+.receipt h3 {
+	font-size: 26px;
+	letter-spacing: -0.04em;
+}
+.receipt .eyebrow {
+	margin-top: 7px;
+}
+.receipt p {
+	margin: 26px 0 8px;
+	color: var(--muted);
+}
+.receipt .solid-btn {
+	display: flex;
+	margin-top: 22px;
+}
+.reset-link {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	margin: 18px auto 2px;
+	color: var(--muted);
+	font-size: 14px;
+}
+.mobile-tray {
+	display: none;
+}

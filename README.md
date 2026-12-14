@@ -1,6 +1,6 @@
 # gazeprotocol.org
 
-The website of the Gaze protocol (formerly Gauge). Gaze is a prediction market protocol on gno.land. The site has a landing page at `/` and the research blog at `/blog/`, which records design research and reviews.
+The website of the Gaze protocol (formerly Gauge). Gaze is a prediction market protocol on gno.land. The site has a landing page at `/`, a practice trading app at `/app/` and the research blog at `/blog/`, which records design research and reviews.
 
 It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page ships one small script for its glass cards.
 
@@ -14,7 +14,25 @@ bun run dev        # start the dev server at http://localhost:4321
 bun run build      # build the static site into dist/
 bun run preview    # serve the built site locally
 bun run check      # type-check with astro check
+bun test           # unit tests for the catalog, charts and trading logic
 ```
+
+## Practice markets
+
+`/app/` opens the featured market. Browse the examples at `/app/markets/`, save markets to `/app/watchlist/`, and manage positions and open orders at `/app/portfolio/`. The app uses a React island. The landing page and research articles do not load React.
+
+Prices, charts, volume and order books are examples fixed at the `asOf` timestamp in `src/app/market.ts`. There is no wallet, live data or network settlement. `src/app/trading.ts` simulates orders in whole shares, using integer hundredths of a practice GNOT. One winning share represents 1 GNOT. Each quote starts with the same example depth. A limit can fill in part. The remainder reserves cash or shares until canceled. Portfolio values use the best bid, not the proceeds from selling an entire position.
+
+Each browser starts with 1,000 practice GNOT. `localStorage` holds the practice account and watchlist under `gaze.practice.v1`. Resetting the practice account from the header clears positions, open orders and trade history but keeps the watchlist. Clearing site data removes both. If the browser cannot store data, the app warns that changes will be lost on navigation.
+
+To check the built app, run `bun run build` and `bun run preview`, then run the following in a second terminal:
+
+```sh
+bunx --no-install playwright install chromium  # once per browser version
+bun run test:browser http://localhost:4321     # use the preview URL
+```
+
+The browser test uses a fresh profile to check the ticket, an order book side change, cancellation, a mobile sale and automated accessibility rules. Photo attribution is in `public/markets/credits.txt`.
 
 ## Posts
 
@@ -50,6 +68,7 @@ The blog used to live at the root of the site. `vercel.json` redirects `/posts/<
 - `src/content/posts/`: the posts
 - `src/content.config.ts`: the post schema
 - `src/pages/index.astro`: the landing page
+- `src/pages/app/` and `src/app/`: the market routes, trading logic, React components and app styles
 - `src/pages/blog/`: the blog index, the about page, the post pages and the RSS feed
 - `src/layouts/BlogLayout.astro`: the blog's page shell
 - `src/styles/blog.css`: the blog's styles

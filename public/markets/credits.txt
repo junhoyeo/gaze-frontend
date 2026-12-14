@@ -1,0 +1,20 @@
+Image credits for /markets/
+
+sam-altman.webp
+  Subject: Sam Altman on stage at TED2025, Vancouver, 11 April 2025
+  Author: Steve Jurvetson
+  Title: Sam Altman speaking at TED today (Flickr title)
+  File page: https://commons.wikimedia.org/wiki/File:Sam_Altman_speaking_at_TED.jpg
+  Original source: https://www.flickr.com/photos/jurvetson/54446118165/
+  License: Creative Commons Attribution 2.0 Generic (CC BY 2.0)
+  License URL: https://creativecommons.org/licenses/by/2.0/
+  License check: FlickreviewR 2 confirmed cc-by-2.0 on Commons on 2025-04-25.
+    The Flickr page still showed CC BY 2.0 on 2026-12-14.
+  Source file: 2184x2633 JPEG (Display P3),
+    SHA-1 7f6f82aa29d1fbe8830f6fb249a69a98516895a6
+  Changes: cropped to the square region x=615, y=0, 780x780 px of the source file;
+    converted from Display P3 to sRGB; resized to 512x512 (Lanczos); encoded as
+    WebP (cwebp -q 88 -m 6 -sharp_yuv); metadata removed. No other edits.
+  Credit line: Photo: Steve Jurvetson, CC BY 2.0, via Wikimedia Commons (cropped)
+  Note: The license covers copyright only. It grants no publicity or personality
+    rights, and use of the photo does not imply endorsement by the person shown.
