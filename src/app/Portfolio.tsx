@@ -117,7 +117,7 @@ function Holdings({ desk }: { desk: Desk }) {
 							<ContractName id={p.contractId} side={p.outcome} />
 							<div className="record-amount">
 								<strong>{number(p.shares)} shares</strong>
-								<span>{money(Math.round(p.cost / p.shares))} avg. price</span>
+								<span>{(p.cost / p.shares / 100).toFixed(3)} avg. price</span>
 							</div>
 							<div className="record-net">
 								<strong>{money(mark)} GNOT</strong>
@@ -146,6 +146,13 @@ function Holdings({ desk }: { desk: Desk }) {
 export function Portfolio({ desk }: { desk: Desk }) {
 	const [tab, setTab] = useState('Positions');
 	const { account } = desk;
+	if (!desk.ready)
+		return (
+			<section className="directory portfolio" aria-busy="true">
+				<h1>Portfolio</h1>
+				<p className="empty-copy">Loading practice account…</p>
+			</section>
+		);
 	const available = availableCash(account);
 	const marked = account.positions.reduce((v, p) => v + positionValue(p), 0);
 	const realized = account.fills.reduce((v, f) => v + (f.pnl ?? 0), 0);

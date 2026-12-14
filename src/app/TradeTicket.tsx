@@ -88,18 +88,21 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 	const locked = !desk.ready || !amount || !!error || !!plan.error;
 	const cap = () => {
 		if (!buying) return maxSell;
-		if (limitOrder) return limit && limit < 100 ? Math.floor(liquid / limit) : 0;
+		if (limitOrder && (!limit || limit >= 100)) return 0;
 		let cash = liquid,
 			size = 0,
 			total = 0;
 		for (const l of asks) {
+			if (limitOrder && limit && l.price > limit) break;
 			const n = Math.min(l.size, Math.floor(cash / l.price));
 			cash -= n * l.price;
 			size += n;
 			total += n * l.price;
 		}
+		if (limitOrder && limit) return size + Math.floor(cash / limit);
 		return budget ? total : size;
 	};
+	const maximum = cap();
 	function changePrice(value: string) {
 		setPrice(value);
 		setWarning('');
@@ -109,7 +112,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 		setWarning('');
 	}
 	function quick(size: number) {
-		const n = size ? (amount ?? 0) + size * (budget ? 100 : 1) : cap();
+		const n = size ? (amount ?? 0) + size * (budget ? 100 : 1) : maximum;
 		changeAmount(budget ? (n / 100).toFixed(2).replace(/\.00$/, '') : String(n));
 	}
 	function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -151,9 +154,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 					<span className="success-icon">
 						<Check size={29} />
 					</span>
-					<h3 role="status" tabIndex={-1}>
-						{receiptTitle}
-					</h3>
+					<h3 tabIndex={-1}>{receiptTitle}</h3>
 					<div className="eyebrow">Practice trade</div>
 					<p>{market.title}</p>
 					<strong>
@@ -172,9 +173,9 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 								<dd>{money(q.cost)} GNOT</dd>
 							</div>
 						)}
-						{q.resting > 0 && (
+						{q.resting > 0 && limit !== null && (
 							<div>
-								<dt>Open at {price}</dt>
+								<dt>Open at {money(limit)}</dt>
 								<dd>{number(q.resting)} shares</dd>
 							</div>
 						)}
@@ -307,7 +308,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 												id="limit-price"
 												type="text"
 												inputMode="decimal"
-												maxLength={4}
+												maxLength={12}
 												value={price}
 												onChange={(e) => changePrice(e.target.value)}
 											/>
@@ -339,14 +340,21 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 								</div>
 								<div className="shortcuts">
 									{[1, 10, 50, 100, 0].map((value) => (
-										<button key={value} type="button" disabled={!buying && held === 0} onClick={() => quick(value)}>
+										<button
+											key={value}
+											type="button"
+											disabled={!desk.ready || (!buying && held === 0) || (value === 0 && maximum === 0)}
+											onClick={() => quick(value)}
+										>
 											{value ? `+${value}` : 'Max'}
 										</button>
 									))}
 								</div>
 								<div className="available">
 									<span>Available</span>
-									<span>{buying ? `${money(liquid)} GNOT` : `${number(held)} ${side} shares`}</span>
+									<span>
+										{!desk.ready ? '—' : buying ? `${money(liquid)} GNOT` : `${number(held)} ${side} shares`}
+									</span>
 								</div>
 							</>
 						)}
@@ -355,7 +363,10 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 								{error}
 							</p>
 						)}
-						{!buying && held === 0 && !review && !error && (
+						{desk.ready && buying && maximum === 0 && !review && !error && (
+							<p className="empty-copy">Not enough available cash to buy one {side} share.</p>
+						)}
+						{desk.ready && !buying && held === 0 && !review && !error && (
 							<p className="empty-copy">You have no available {side} shares for this contract.</p>
 						)}
 						<dl className="summary" aria-live="polite">
@@ -416,8 +427,11 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 						)}
 						{limitOrder && (
 							<p className="fineprint">
-								Resting orders reserve {buying ? 'cash' : 'shares'} until canceled. This practice book does not update
-								automatically.
+								{review && q.resting > 0
+									? `${number(q.resting)} ${q.resting === 1 ? 'share' : 'shares'} will remain open. `
+									: ''}
+								This sample book resets after each trade. Open orders never fill later and reserve{' '}
+								{buying ? 'cash' : 'shares'} until canceled.
 							</p>
 						)}
 						{review && <p className="fineprint">Simulated trade only. No fees, wallet or real funds.</p>}

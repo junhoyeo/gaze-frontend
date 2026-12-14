@@ -39,7 +39,7 @@ async function scan(state: string) {
 async function confirm(action: 'buy' | 'sell') {
 	await button('Review order', ticket).click();
 	await button(`Confirm practice ${action}`, ticket).click();
-	await ticket.getByRole('status').waitFor();
+	await ticket.getByRole('heading', { level: 3 }).waitFor();
 }
 try {
 	await page.goto(origin + '/');
@@ -72,7 +72,7 @@ try {
 	]);
 	await scan('receipt');
 	await button('No', depth).click();
-	assert.equal(await ticket.getByRole('status').count(), 0);
+	assert.equal(await ticket.getByRole('heading', { level: 3 }).count(), 0);
 	await button('Yes', depth).click();
 	await depth.locator('.asks button').first().click();
 	assert.equal(await page.getByLabel('Order type').inputValue(), 'limit');

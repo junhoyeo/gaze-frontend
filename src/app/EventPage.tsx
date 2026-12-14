@@ -18,7 +18,7 @@ import { type Contract, type Market, type Outcome, type Range, ranges } from './
 import { markets, categoryURL, volume } from './catalog';
 import { closeCalendar, contractURL, dayLabel, download, money, number, sideName } from './format';
 import { historyFor, historyCSV } from './history';
-import { book, type Level } from './trading';
+import { availableShares, book, type Level } from './trading';
 import { Change, Modal, Thumb } from './primitives';
 import { PriceChart } from './PriceChart';
 import { MarketList, SaveButton } from './Browse';
@@ -33,11 +33,13 @@ function OrderDepth({
 	contract: c,
 	outcome,
 	setSide,
+	canSell,
 	trade,
 }: {
 	contract: Contract;
 	outcome: Outcome;
 	setSide: (o: Outcome) => void;
+	canSell: boolean;
 	trade: (i: Intent) => void;
 }) {
 	const { bids, asks } = book(c, outcome);
@@ -53,6 +55,7 @@ function OrderDepth({
 					<button
 						type="button"
 						key={l.price}
+						disabled={!buy && !canSell}
 						onClick={() => trade({ contractId: c.id, direction: buy ? 'buy' : 'sell', outcome, limit: l.price })}
 					>
 						<span className="level-bar" style={{ width: `${(100 * l.size) / max}%` }} />
@@ -89,7 +92,10 @@ function OrderDepth({
 				{column('Bids', bids, false)}
 				{column('Asks', asks, true)}
 			</div>
-			<p className="detail-caption">Sample prices in GNOT. Choose a level to set a limit price.</p>
+			<p className="detail-caption">
+				Sample prices in GNOT. Choose a level to set a limit price.
+				{!canSell && ` To sell at a bid, you need available ${sideName(outcome)} shares.`}
+			</p>
 		</div>
 	);
 }
@@ -376,7 +382,13 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 									</div>
 								</div>
 								{openBook === c.id && (
-									<OrderDepth contract={c} outcome={intent.outcome} trade={trade} setSide={changeBookSide} />
+									<OrderDepth
+										contract={c}
+										outcome={intent.outcome}
+										trade={trade}
+										setSide={changeBookSide}
+										canSell={availableShares(desk.account, c.id, intent.outcome) > 0}
+									/>
 								)}
 							</div>
 						);

@@ -406,7 +406,7 @@
 	background: currentColor;
 	opacity: 0.095;
 }
-.levels button:hover {
+.levels button:hover:enabled {
 	background: #ffffff0a;
 }
 .levels.bids button span:not(:last-child) {
