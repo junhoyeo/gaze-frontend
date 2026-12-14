@@ -44,20 +44,16 @@ The router does not delete anything on a timer. Closing the market does not do i
 
 ## Who gets the shares and who gets the money?
 
-A test with one account in every role can miss a payment to the wrong address. Suppose the owner asks the router to send the shares to one person and the collateral to another. Paying the owner instead would leave the same total in circulation. Checking only the router's balance would miss the mistake.
+Suppose a provider asks the router to send shares to one person and collateral to another. Paying the provider instead would leave the same balance in the router. A test that used one account for all three roles would miss the mistake.
 
-We ran a separate Gno test with six accounts: the resolver, the owner, the buyer, two recipients and the treasury. The owner deposited 100,000 YES. The vault sold 50,000 of them for 26,510 ugnot. The resolver closed the market early, resolved it to YES and finalized it while the owner was away. The treasury received nothing. The owner's claim included the entire 90,000 ugnot incentive budget.
+We ran a Gno test with six accounts: the resolver, the provider, the buyer, two recipients and the treasury. The provider deposited 100,000 YES. Here is what happened on the simulated clock:
 
-| Time since deposit on the test clock | What happened | What the router still owed the owner |
-| --- | --- | --- |
-| 1,800 seconds | Sale, close, resolution and finalization | 50,000 YES and 116,510 ugnot |
-| 21,595 seconds | The router refused both withdrawal and claim | 50,000 YES and 116,510 ugnot |
-| 21,600 seconds | The first recipient received 50,000 YES | 116,510 ugnot |
-| Same block | The second recipient received 116,510 ugnot | Nothing. The router removed the record. |
+- **After 30 minutes**, the buyer paid 26,510 ugnot for 50,000 YES from the vault. The resolver closed the market early, resolved it to YES and finalized it. The treasury received nothing. The provider earned the entire 90,000 ugnot incentive budget.
+- **Five seconds before the six-hour mark**, the router refused both the withdrawal and the claim. It still owed the provider 50,000 YES and 116,510 ugnot.
+- **At six hours**, the provider withdrew the remaining 50,000 YES. Only the first recipient received the shares. The withdrawal accounted for the incentive, so `HasUnrealizedReward` returned false. The provider still had **116,510 ugnot to collect**. A wallet that checked only that flag would have missed the entire payment.
+- **In the same block**, the provider claimed the collateral. Only the second recipient received the 116,510 ugnot. The router removed the record, and a second finalization moved nothing.
 
-The withdrawal accounted for the incentive. At that point `HasUnrealizedReward` was false, but the owner still had **116,510 ugnot to collect**. A wallet that checked only that flag would have missed the entire payment. A second finalization moved nothing.
-
-The test checked the router and all six accounts after each transfer. It advanced a simulated clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
+The test checked the router and all six accounts after each transfer. It advanced the clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
 
 ## Eight markets, 72 positions
 
