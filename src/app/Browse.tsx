@@ -71,7 +71,7 @@ export function Browse({ watchlist, category, desk }: { watchlist: boolean; cate
 				<label className="search-field">
 					<Search size={17} />
 					<input
-						aria-label="Filter markets"
+						aria-label={watchlist ? 'Filter watchlist' : 'Filter markets'}
 						type="search"
 						value={query}
 						placeholder={watchlist ? 'Filter watchlist' : 'Filter markets'}

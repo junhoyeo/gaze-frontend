@@ -39,6 +39,9 @@
 	:root {
 		--gutter: 23px;
 	}
+	html:has(.mobile-tray) {
+		scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
+	}
 	.primary,
 	.desktop-ticket {
 		display: none;
@@ -171,7 +174,13 @@
 		width: 21px;
 		height: 21px;
 	}
-	.search-open span,
+	.search-open span {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
 	.balance {
 		display: none;
 	}

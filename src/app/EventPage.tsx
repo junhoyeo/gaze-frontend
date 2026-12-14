@@ -53,12 +53,20 @@ function OrderDepth({
 					<button
 						type="button"
 						key={l.price}
-						aria-label={`${buy ? 'Buy' : 'Sell'} ${sideName(outcome)} at ${money(l.price)} GNOT`}
 						onClick={() => trade({ contractId: c.id, direction: buy ? 'buy' : 'sell', outcome, limit: l.price })}
 					>
 						<span className="level-bar" style={{ width: `${(100 * l.size) / max}%` }} />
-						<span>{money(l.price)}</span>
-						<span>{number(l.size)}</span>
+						<span>
+							<span className="sr-only">
+								{buy ? 'Buy' : 'Sell'} {sideName(outcome)} at{' '}
+							</span>
+							{money(l.price)}
+							<span className="sr-only"> GNOT, </span>
+						</span>
+						<span>
+							{number(l.size)}
+							<span className="sr-only"> shares available</span>
+						</span>
 					</button>
 				))}
 			</div>
@@ -331,7 +339,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 						{market.contracts.length > 1 ? (
 							<button
 								onClick={() => setDescending(!descending)}
-								aria-label={descending ? 'Sort by deadline' : 'Sort by highest chance'}
+								aria-label={descending ? 'Chance, sort by deadline' : 'Sort by highest chance'}
 								title={descending ? 'Sort by deadline' : 'Sort by highest chance'}
 							>
 								Chance <ArrowDownUp size={14} />
@@ -369,7 +377,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 											<button
 												key={o}
 												className={o}
-												aria-label={`Buy ${sideName(o)} ${c.label} at ${money(c[o])}`}
+												aria-label={`Buy ${sideName(o)} ${money(c[o])} GNOT, ${c.label}`}
 												aria-pressed={active && o === intent.outcome && intent.direction === 'buy'}
 												onClick={() => trade({ contractId: c.id, direction: 'buy', outcome: o })}
 											>

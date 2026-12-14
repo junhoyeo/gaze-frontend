@@ -38,7 +38,7 @@ function SearchMarkets({ close }: { close: () => void }) {
 	);
 	return (
 		<Modal title="Search markets" close={close} className="search-modal">
-			<label className="search-field">
+			<div className="search-field">
 				<Search size={19} />
 				<input
 					autoComplete="off"
@@ -56,7 +56,7 @@ function SearchMarkets({ close }: { close: () => void }) {
 						<X />
 					</button>
 				)}
-			</label>
+			</div>
 			<div className="search-results">
 				{matches.length ? <MarketList events={matches} /> : <p>No markets found. Try another search.</p>}
 			</div>
@@ -157,21 +157,32 @@ export function MarketApp({ route }: { route: string }) {
 					</a>
 					<nav className="primary" aria-label="Main">
 						{links.map((l) => (
-							<a key={l.href} href={l.href} className={linkActive(l.href) ? 'current' : ''}>
+							<a
+								key={l.href}
+								href={l.href}
+								aria-current={linkActive(l.href) ? 'location' : undefined}
+								className={linkActive(l.href) ? 'current' : ''}
+							>
 								{l.label}
 								{l.href === '/blog/' && <ArrowUpRight size={13} />}
 							</a>
 						))}
 					</nav>
-					<button className="search-open" aria-label="Search markets" onClick={() => setOverlay('search')}>
+					<button
+						className="search-open"
+						aria-haspopup="dialog"
+						aria-keyshortcuts="Meta+k Control+k"
+						onClick={() => setOverlay('search')}
+					>
 						<Search size={17} />
 						<span>Search markets</span>
 						<kbd>⌘ K</kbd>
 					</button>
-					<button className="account" onClick={() => setOverlay('account')} aria-label="Practice account settings">
+					<button className="account" onClick={() => setOverlay('account')} aria-haspopup="dialog">
 						<span className="practice">
 							<span className="status-dot" /> Practice
 						</span>
+						<span className="sr-only">account settings</span>
 						<span className="balance">
 							{money(availableCash(desk.account))} <span>GNOT</span>
 						</span>
@@ -204,7 +215,7 @@ export function MarketApp({ route }: { route: string }) {
 					Storage unavailable. Changes will be lost when you leave this page.
 				</div>
 			)}
-			<main className="wrap" id="page">
+			<main className="wrap" id="page" tabIndex={-1}>
 				{market ? (
 					<EventPage market={market} desk={desk} />
 				) : route === 'portfolio' ? (

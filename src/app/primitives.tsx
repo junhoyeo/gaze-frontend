@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import {
 	ArrowDownRight,
 	ArrowUpRight,
@@ -83,7 +83,7 @@ export function Modal({
 	className?: string;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const el = ref.current!;
 		el.showModal();
 		el.querySelector<HTMLInputElement>('[data-focus]')?.focus();
