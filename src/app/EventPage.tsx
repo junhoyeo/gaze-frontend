@@ -23,7 +23,7 @@ import { Change, Modal, Thumb } from './primitives';
 import { PriceChart } from './PriceChart';
 import { MarketList, SaveButton } from './Browse';
 import { Activity, OpenOrders } from './Portfolio';
-import { TradeTicket, type Intent } from './TradeTicket';
+import { TradeTicket, type Intent, type TicketFocus } from './TradeTicket';
 import type { Desk } from './useDesk';
 
 const compact = '(max-width: 940px)';
@@ -199,7 +199,10 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 	const [sheet, setSheet] = useState(false);
 	const [copy, setCopy] = useState('');
 	const [copied, setCopied] = useState(false);
-	const [ticketKey, setTicketKey] = useState(0);
+	const [ticket, setTicket] = useState<{ key: number; focus?: TicketFocus }>({ key: 0 });
+	function resetTicket(focus?: TicketFocus) {
+		setTicket(({ key }) => ({ key: key + 1, focus }));
+	}
 	const selected = market.contracts.find((c) => c.id === intent.contractId) ?? market.contracts[0];
 	const series = useMemo(() => historyFor(market, range), [market, range]);
 	const outcomes = descending ? [...market.contracts].sort((a, b) => b.chance - a.chance) : market.contracts;
@@ -222,7 +225,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 				outcome: search.get('side') === 'no' ? 'no' : 'yes',
 				direction: sell ? 'sell' : 'buy',
 			});
-			setTicketKey((key) => key + 1);
+			resetTicket();
 			if (sell && media.matches) setSheet(true);
 		}
 		media.addEventListener('change', resize);
@@ -233,27 +236,23 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 		const reset = window.setTimeout(() => setCopied(false), 2200);
 		return () => clearTimeout(reset);
 	}, [copied]);
-	function select(next: Intent, open = false) {
+	function select(next: Intent, focus?: TicketFocus) {
 		setIntent(next);
-		if (open || next.contractId !== intent.contractId || next.direction !== intent.direction)
-			setTicketKey((key) => key + 1);
+		if (focus || next.contractId !== intent.contractId || next.direction !== intent.direction) resetTicket(focus);
 		if (next.contractId !== openBook) setOpenBook(undefined);
-		if (open && matchMedia(compact).matches) setSheet(true);
 	}
 	// Changes made outside the form must not relabel a review or a receipt.
 	function changeBookSide(outcome: Outcome) {
 		if (outcome === intent.outcome) return;
 		setIntent({ contractId: selected.id, direction: intent.direction, outcome });
-		setTicketKey((key) => key + 1);
+		resetTicket();
 	}
 	function trade(next: Intent) {
-		select(next, true);
+		select(next, 'amount');
+		if (matchMedia(compact).matches) setSheet(true);
 	}
 	function pick(id: string) {
-		if (id !== selected.id) {
-			select({ ...intent, contractId: id, limit: undefined });
-			setOpenBook(undefined);
-		}
+		if (id !== selected.id) select({ ...intent, contractId: id, limit: undefined });
 	}
 	async function share() {
 		const link = location.origin + contractURL(market, selected, intent.outcome);
@@ -265,7 +264,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 			setCopy(link);
 		}
 	}
-	const tradeProps = { market, contract: selected, desk, intent, select };
+	const tradeProps = { market, contract: selected, desk, intent, select, focus: ticket.focus };
 	return (
 		<div className="event-layout">
 			<article className="event">
@@ -406,9 +405,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 					<MarketList events={related} />
 				</section>
 			</article>
-			<aside className="desktop-ticket">
-				{!sheet && <TradeTicket key={ticketKey} {...tradeProps} focusEntry={ticketKey > 0} />}
-			</aside>
+			<aside className="desktop-ticket">{!sheet && <TradeTicket key={ticket.key} {...tradeProps} />}</aside>
 			<div className="mobile-tray">
 				<div>
 					<span>Trade · {selected.label}</span>
@@ -420,7 +417,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 			</div>
 			{sheet && (
 				<Modal className="ticket-sheet" title="Trade" close={() => setSheet(false)}>
-					<TradeTicket key={ticketKey} {...tradeProps} close={() => setSheet(false)} />
+					<TradeTicket key={ticket.key} {...tradeProps} close={() => setSheet(false)} />
 				</Modal>
 			)}
 			{copy && (

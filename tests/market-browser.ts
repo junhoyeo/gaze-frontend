@@ -53,14 +53,25 @@ try {
 	await page.getByRole('dialog').waitFor({ state: 'hidden' });
 	assert(await search.evaluate((el) => el === document.activeElement));
 
+	const focused = (control: Locator) => control.evaluate((el) => el === document.activeElement);
+	const contract = page.getByLabel('Select contract');
+	await contract.focus();
+	await contract.selectOption('openai-2028');
+	assert(await focused(contract));
+	const legend = page.locator('.legend button').first();
+	await legend.click();
+	assert(await focused(legend));
+
 	// Selecting a different side in the book must never rewrite a reviewed trade or its receipt.
 	await button('Before 2028').click();
+	assert(await focused(button('Before 2028')));
 	const depth = page.locator('.depth');
 	await scan('order book');
 	await size.fill('32');
 	await size.press('Enter');
 	await button('Confirm practice buy').waitFor();
 	await button('No', depth).click();
+	assert(await focused(button('No', depth)));
 	assert.equal(await size.inputValue(), '');
 	assert(await button('Review order', ticket).isDisabled());
 	await button('Yes', depth).click();
@@ -75,6 +86,7 @@ try {
 	assert.equal(await ticket.getByRole('heading', { level: 3 }).count(), 0);
 	await button('Yes', depth).click();
 	await depth.locator('.asks button').first().click();
+	assert(await focused(size));
 	assert.equal(await page.getByLabel('Order type').inputValue(), 'limit');
 	await page.getByLabel('Limit price', { exact: true }).fill('0.12');
 	await size.fill('10');

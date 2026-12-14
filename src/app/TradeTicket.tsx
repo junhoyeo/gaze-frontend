@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Minus, Plus, X } from 'lucide-react';
 import { book, quote, availableCash, availableShares, place, type Draft, type Quote } from './trading';
 import type { Contract, Direction, Market, Outcome } from './market';
@@ -12,14 +12,16 @@ export interface Intent {
 	limit?: number;
 }
 
+export type TicketFocus = 'contract' | 'direction' | 'amount';
+
 interface TicketProps {
 	market: Market;
 	contract: Contract;
 	desk: Desk;
 	intent: Intent;
-	select: (intent: Intent) => void;
+	select: (intent: Intent, focus?: TicketFocus) => void;
 	close?: () => void;
-	focusEntry?: boolean;
+	focus?: TicketFocus;
 }
 
 function numeric(text: string, isBudget: boolean) {
@@ -27,7 +29,7 @@ function numeric(text: string, isBudget: boolean) {
 	return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
 }
 
-export function TradeTicket({ market, contract: c, desk, intent, select, close, focusEntry = false }: TicketProps) {
+export function TradeTicket({ market, contract: c, desk, intent, select, close, focus }: TicketProps) {
 	const { account } = desk;
 	const { outcome, direction } = intent;
 	const buying = direction === 'buy';
@@ -42,14 +44,19 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 	const [warning, setWarning] = useState('');
 	const [showWhy, setShowWhy] = useState(false);
 	const panel = useRef<HTMLElement>(null);
-	const entered = useRef(false);
-	useEffect(() => {
-		if (focusEntry || entered.current) {
-			const target = receipt ? 'h3' : review ? '.review-back' : '#order-size';
-			panel.current?.querySelector<HTMLElement>(target)?.focus();
-		}
-		entered.current = true;
-	}, [review, receipt, focusEntry]);
+	const returning = useRef(false);
+	useLayoutEffect(() => {
+		// Browsing contracts and inspecting depth should leave keyboard focus where it was.
+		const targets = {
+			contract: '.ticket-contract select',
+			direction: '.trade-tabs [aria-pressed="true"]',
+			amount: '#order-size',
+		};
+		const entry = returning.current ? 'amount' : focus;
+		const target = receipt ? 'h3' : review ? '.review-back' : entry && targets[entry];
+		if (target) panel.current?.querySelector<HTMLElement>(target)?.focus();
+		returning.current = review || !!receipt;
+	}, [review, receipt, focus]);
 	const budget = mode === 'amount';
 	const limitOrder = mode === 'limit';
 	const liquid = availableCash(account);
@@ -134,7 +141,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 		}
 	}
 	function setKind(action: Direction) {
-		if (action !== direction) select({ contractId: c.id, outcome, direction: action });
+		if (action !== direction) select({ contractId: c.id, outcome, direction: action }, 'direction');
 	}
 	function switchMode(next: Draft['mode']) {
 		setMode(next);
@@ -259,7 +266,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 								<select
 									aria-label="Select contract"
 									value={c.id}
-									onChange={(e) => select({ contractId: e.target.value, outcome, direction })}
+									onChange={(e) => select({ contractId: e.target.value, outcome, direction }, 'contract')}
 								>
 									{market.contracts.map((option) => (
 										<option key={option.id} value={option.id}>
