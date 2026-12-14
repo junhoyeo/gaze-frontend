@@ -59,6 +59,8 @@ test('calendar exports use UTC seconds, escaped text and UTF-8 line limits', () 
 test('ticket input uses hundredths, never floating point or implicit rounding', () => {
 	expect(hundredths('0.29')).toBe(29);
 	expect(hundredths('.5')).toBe(50);
+	expect(hundredths('0,32')).toBe(32);
 	expect(hundredths('51')).toBe(5100);
-	for (const text of ['', '.', '-1', '0.999', '1e4', '9007199254740992']) expect(hundredths(text)).toBeNull();
+	for (const text of ['', '.', '-1', '0.999', '0,123', '1,2.3', '1e4', '9007199254740992'])
+		expect(hundredths(text)).toBeNull();
 });

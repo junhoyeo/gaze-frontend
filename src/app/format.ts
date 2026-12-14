@@ -30,7 +30,8 @@ export function marketFor(id: string) {
 }
 
 // Parse a UI decimal directly so 0.29 GNOT never turns into 28 price units.
-export function hundredths(input: string): number | null {
+export function hundredths(text: string): number | null {
+	const input = text.replace(',', '.');
 	if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(input)) return null;
 	const [whole, fraction = ''] = input.split('.');
 	const value = Number(whole + fraction.padEnd(2, '0'));
