@@ -53,7 +53,9 @@ We ran a Gno test with six accounts: the resolver, the provider, the buyer, two 
 - **At six hours**, the provider withdrew the remaining 50,000 YES. Only the first recipient received the shares. The withdrawal accounted for the incentive, so `HasUnrealizedReward` returned false. The provider still had **116,510 ugnot to collect**. A wallet that checked only that flag would have missed the entire payment.
 - **In the same block**, the provider claimed the collateral. Only the second recipient received the 116,510 ugnot. The router then removed the record.
 
-As a final check, `TestCollectedPositionFlowWithSeparateAccounts` called `FinalizeMarket` again. It returned zero, and the balances of the router and all six accounts stayed the same. It advanced the clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
+As a final check, `TestCollectedPositionFlowWithSeparateAccounts` called `FinalizeMarket` again. It returned zero, and the balances of the router and all six accounts stayed the same.
+
+We advanced the test clock in five-second blocks and modeled incoming payments by crediting the router. We did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
 
 ## Eight markets, 72 positions
 
