@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "astro check"
+    "check": "astro check",
+    "test:browser": "bun tests/market-browser.ts"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
@@ -32,6 +33,8 @@
     "@types/bun": "^1.4.5",
     "@types/react": "19",
     "@types/react-dom": "19",
+    "axe-core": "4.14.1",
+    "playwright": "1.65.1",
     "typescript": "^6.0.3"
   }
 }
