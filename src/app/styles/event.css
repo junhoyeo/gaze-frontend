@@ -93,6 +93,7 @@
 	align-self: center;
 }
 .chart {
+	container-type: inline-size;
 	margin-top: 30px;
 }
 .legend {
@@ -134,11 +135,17 @@
 	opacity: 0.26;
 }
 .plot {
+	height: 262px;
 	cursor: crosshair;
 	position: relative;
 	touch-action: pan-y;
 	user-select: none;
 	margin-top: 5px;
+}
+@container (width < 560px) {
+	.plot {
+		height: 190px;
+	}
 }
 .plot text {
 	fill: var(--subtle);

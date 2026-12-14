@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Contract, Point, Range } from './market';
 
 type Line = { contract: Contract; points: Point[] };
@@ -6,7 +6,7 @@ type ChartProps = { series: Line[]; selected: string; onSelect: (id: string) => 
 
 function tickDate(t: number, range: Range, duration: number) {
 	const date = new Date(t);
-	if (range === '1D') return `${String(date.getUTCHours()).padStart(2, '0')}:00`;
+	if (range === '1D') return date.toISOString().slice(11, 16);
 	return date.toLocaleDateString('en-US', {
 		timeZone: 'UTC',
 		month: 'short',
@@ -38,13 +38,17 @@ function priceAxis(series: Line[]) {
 }
 
 export function PriceChart({ series, selected, onSelect, range }: ChartProps) {
-	const [width, setWidth] = useState(760);
+	const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
 	const [cursor, setCursor] = useState<number | null>(null);
 	const wrap = useRef<HTMLDivElement>(null);
 	const chart = useId().replaceAll(':', '');
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const el = wrap.current!;
-		const observer = new ResizeObserver(() => setWidth(el.clientWidth || 760));
+		function measure() {
+			setSize({ width: el.clientWidth, height: el.clientHeight });
+		}
+		measure();
+		const observer = new ResizeObserver(measure);
 		observer.observe(el);
 		return () => observer.disconnect();
 	}, []);
@@ -53,8 +57,7 @@ export function PriceChart({ series, selected, onSelect, range }: ChartProps) {
 	const hover = cursor !== null;
 	const index = Math.min(last, cursor ?? last);
 	const stamp = points[index].time;
-	const ticks = width < 400 ? 3 : width < 650 ? 4 : 6;
-	const height = width < 560 ? 190 : 262;
+	const ticks = width < 400 ? 3 : width < 650 ? 4 : range === '1W' ? 8 : range === '1D' ? 7 : 6;
 	const left = 2,
 		top = 16,
 		baseline = height - 32,
@@ -74,9 +77,20 @@ export function PriceChart({ series, selected, onSelect, range }: ChartProps) {
 			setCursor(null);
 			return;
 		}
-		if (!['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home', 'End'].includes(key)) return;
+		const page = Math.max(1, Math.round(last / 10));
+		const targets = new Map([
+			['ArrowRight', index + 1],
+			['ArrowUp', index + 1],
+			['ArrowLeft', index - 1],
+			['ArrowDown', index - 1],
+			['PageUp', index + page],
+			['PageDown', index - page],
+			['Home', 0],
+			['End', last],
+		]);
+		const n = targets.get(key);
+		if (n === undefined) return;
 		event.preventDefault();
-		const n = key === 'Home' ? 0 : key === 'End' ? last : index + (['ArrowRight', 'ArrowUp'].includes(key) ? 1 : -1);
 		setCursor(Math.max(0, Math.min(last, n)));
 	}
 	const label = series.map((s) => `${s.contract.label}: ${s.points[index].value}%`).join(', ');
@@ -108,59 +122,61 @@ export function PriceChart({ series, selected, onSelect, range }: ChartProps) {
 				onBlur={() => setCursor(null)}
 				onKeyDown={navigate}
 			>
-				<svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} aria-hidden="true">
-					{labels.map((v) => (
-						<g key={v}>
-							<path d={`M${left} ${y(v)}H${right + 5}`} stroke="#383d49" strokeDasharray="2 5" />
-							<text x={width - 1} y={y(v) + 4} textAnchor="end">
-								{v}%
-							</text>
-						</g>
-					))}
-					{Array.from({ length: ticks }, (_, i) => {
-						const k = Math.round((i * last) / (ticks - 1));
-						return (
-							<text
-								key={k}
-								x={x(k)}
-								y={height - 5}
-								textAnchor={i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle'}
-							>
-								{tickDate(points[k].time, range, totalTime)}
-							</text>
-						);
-					})}
-					{series.map(({ contract: c, points: line }) => {
-						const d = line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
-						const fill = `${chart}-${c.id}`;
-						return (
-							<g key={c.id}>
-								<defs>
-									<linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-										<stop offset="0%" stopColor={c.color} stopOpacity="0.14" />
-										<stop offset="100%" stopColor={c.color} stopOpacity="0" />
-									</linearGradient>
-								</defs>
-								<path d={`${d}L${right} ${baseline}H${left}Z`} fill={`url(#${fill})`} />
-								<path
-									d={d}
-									fill="none"
-									stroke={c.color}
-									strokeWidth={c.id === selected ? 2.35 : 2}
-									strokeLinejoin="round"
-									strokeLinecap="round"
-								/>
+				{width > 0 && (
+					<svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} aria-hidden="true">
+						{labels.map((v) => (
+							<g key={v}>
+								<path d={`M${left} ${y(v)}H${right + 5}`} stroke="#383d49" strokeDasharray="2 5" />
+								<text x={width - 1} y={y(v) + 4} textAnchor="end">
+									{v}%
+								</text>
 							</g>
-						);
-					})}
-					{hover && <path d={`M${position} 3V${baseline}`} stroke="#99a2b9" strokeDasharray="4 4" />}
-					{series.map(({ contract: c, points: line }) => (
-						<g key={c.id} transform={`translate(${position},${y(line[index].value)})`}>
-							<circle r={9} fill={c.color} opacity={0.15} />
-							<circle r={4.5} fill={c.color} stroke="#090a0d" strokeWidth={1.25} />
-						</g>
-					))}
-				</svg>
+						))}
+						{Array.from({ length: ticks }, (_, i) => {
+							const k = Math.round((i * last) / (ticks - 1));
+							return (
+								<text
+									key={k}
+									x={x(k)}
+									y={height - 5}
+									textAnchor={i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle'}
+								>
+									{tickDate(points[k].time, range, totalTime)}
+								</text>
+							);
+						})}
+						{series.map(({ contract: c, points: line }) => {
+							const d = line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
+							const fill = `${chart}-${c.id}`;
+							return (
+								<g key={c.id}>
+									<defs>
+										<linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+											<stop offset="0%" stopColor={c.color} stopOpacity="0.14" />
+											<stop offset="100%" stopColor={c.color} stopOpacity="0" />
+										</linearGradient>
+									</defs>
+									<path d={`${d}L${right} ${baseline}H${left}Z`} fill={`url(#${fill})`} />
+									<path
+										d={d}
+										fill="none"
+										stroke={c.color}
+										strokeWidth={c.id === selected ? 2.35 : 2}
+										strokeLinejoin="round"
+										strokeLinecap="round"
+									/>
+								</g>
+							);
+						})}
+						{hover && <path d={`M${position} 3V${baseline}`} stroke="#99a2b9" strokeDasharray="4 4" />}
+						{series.map(({ contract: c, points: line }) => (
+							<g key={c.id} transform={`translate(${position},${y(line[index].value)})`}>
+								<circle r={9} fill={c.color} opacity={0.15} />
+								<circle r={4.5} fill={c.color} stroke="#090a0d" strokeWidth={1.25} />
+							</g>
+						))}
+					</svg>
+				)}
 				{hover && (
 					<div
 						className="chart-tooltip"
@@ -168,7 +184,7 @@ export function PriceChart({ series, selected, onSelect, range }: ChartProps) {
 							left: Math.min(Math.max(8, position < width / 2 ? position + 16 : position - 201), width - 192),
 						}}
 					>
-						<time>{detailDate(stamp)}</time>
+						<time dateTime={new Date(stamp).toISOString()}>{detailDate(stamp)}</time>
 						{series.map(({ contract: c, points: line }) => (
 							<div key={c.id}>
 								<i style={{ background: c.color }} />
