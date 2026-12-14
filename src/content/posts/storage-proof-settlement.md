@@ -157,9 +157,9 @@ The pair’s elapsed time exceeded the header interval by 1,176 seconds. The fir
 
 ## Update (2026-12-14): proof arguments in wallet messages
 
-The node runs above used Gno scripts. The development code can also take a proof in a direct wallet message. A message cannot carry a list of strings, so the wallet joins the hex nodes of each proof with commas. It keeps the order returned by `eth_getProof`. The [wallet examples](/blog/what-a-wallet-sends/#each-proof-travels-as-one-string) show the arguments and a local storage settlement.
+The node runs above used Gno scripts. The development code now accepts a proof in a direct wallet message. Scripts that settle a market must also use the new string arguments instead of lists. A message cannot carry a list of strings, so the wallet joins the hex nodes of each proof with commas. It keeps the order returned by `eth_getProof`. The [wallet examples](/blog/what-a-wallet-sends/#each-proof-travels-as-one-string) show the arguments and a local storage settlement.
 
-To measure the extra work, we repeated three average settlements with the same Gno test setup on either side of the change. Each row measures the extra gas for that operation beyond its setup. The first two calls submit all six proofs. The last reads a recorded average.
+To measure the extra work, we repeated three average settlements with the same Gno test setup on either side of the change. Each measurement excludes the common setup. The last column is the difference between string and list inputs. The first two calls submit all six proofs. The last reads a recorded average.
 
 | Settlement | List arguments | String arguments | Extra gas |
 | --- | ---: | ---: | ---: |

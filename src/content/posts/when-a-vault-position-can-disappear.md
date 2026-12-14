@@ -1,6 +1,6 @@
 ---
 title: "When a vault position can disappear"
-description: "Nine people deposited in each market. Six collected everything. Why the router kept three records, how their owners returned after 400 simulated days, and what still grows after everyone leaves."
+description: "Nine providers deposited in each market. Six collected everything. Why the router kept three records, how their owners returned after 400 simulated days, and what still grows after everyone leaves."
 pubDate: 2026-12-14
 order: 6
 ---
@@ -23,7 +23,7 @@ The [vault rules](/blog/vault-offers-and-share-time/) keep YES and NO deposits s
 | An uncollected share of the incentive budget | The owner has not yet accounted for their share of the pot, even if the payment rounds to zero. |
 | A deposit or claim on the other side | Completing YES cannot remove an unfinished NO position. |
 
-That fourth case needs some explanation. Suppose a pot contains one coin and three providers earned equal shares. Each individual reward rounds down to zero. There is still one coin left in the pot. The vault has to distinguish the participants whose portions have been accounted for from the participants who have not yet claimed. Only after all participants have accounted for their portions can the vault release the remainder. The last claimant does not get the extra coin.
+That fourth case needs some explanation. Suppose a pot contains one coin and three providers earned equal shares. Each individual reward rounds down to zero. There is still one coin left in the pot. The vault has to distinguish the participants whose portions have been accounted for from those who have not yet settled through a claim or withdrawal. Only after all participants have accounted for their portions can the vault release the remainder to the treasury. The last claimant does not get the extra coin.
 
 This makes two questions useful to a wallet after the close:
 
@@ -44,7 +44,7 @@ The router does not delete anything on a timer. Closing the market does not do i
 
 ## Eight markets, 72 positions
 
-We ran a Gno test that opened eight markets. Each had nine providers, an initial pool seed of 10,000,000 collateral units, an incentive budget of 1,000,003 and 16 rounds in which a provider replenished the YES side and the vault sold all but one share. We used the same accounts, amounts, descriptions, calls and block times on the earlier code and the version with removal.
+We compared two development revisions, `f08a8a4` before removal and `5cc89f9` with it. These were Gno tests, not a production deployment. The test opened eight markets. Each had nine providers, an initial pool seed of 10,000,000 ugnot, an incentive budget of 1,000,003 ugnot and 16 rounds in which a provider replenished the YES side and the vault sold all but one share. We used the same accounts, amounts, descriptions, calls and block times on the earlier code and the version with removal.
 
 We counted stored positions after the close, resolution, a first finalization, six providers finishing collection and a second finalization. Three providers per market still had a reason to come back:
 
@@ -75,13 +75,13 @@ Here are the totals for the three returning providers across the eight markets, 
 | Pending proceeds | 526,280 | 16,000 | 16,000 |
 | Incentive after an earlier exit | 710,488 | 24,000 | 24,000 |
 
-The router held no collateral at the end. It did hold four YES shares: the one-share floor in each of the four markets in which YES lost. They have no redemption value. The treasury received 172 units from finalization across the eight markets. Those numbers were the same before and after the change.
+The router held no collateral at the end. It did hold four YES shares: the one-share floor in each of the four markets in which YES lost. They have no redemption value. The treasury received 172 ugnot from finalization across the eight markets. Those numbers were the same before and after the change.
 
 ## What still grows
 
 Removing the last position does not erase a market. The outcome, share issuers and pool still exist. The history that records how deposits shrink is another source of storage.
 
-Imagine a vault that sells nearly all of one side, then receives another large deposit. A provider who never returned now owns a very small fraction of what they put in. Repeating this process makes that fraction smaller still. The vault rescales the running product to preserve precision, keeping separate records of earnings and time for each scale. A position can read a bounded part of this history even while the stored history keeps growing.
+Imagine a vault that sells nearly all of one side, then receives another large deposit. A provider who has not returned now owns a small fraction of the shares they deposited. The rest were sold, and the provider is owed the proceeds. Repeating this process makes that fraction smaller still. The vault rescales the running product to preserve precision, keeping separate records of earnings and time for each scale. A position can read a bounded part of this history even while the stored history keeps growing.
 
 In a second test we held the number of markets at one and increased the number of refill rounds. Three provider records remained at the first count in each run.
 

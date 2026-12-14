@@ -9,7 +9,7 @@ A wallet on gno.land usually calls a realm with a MsgCall: a package path, a fun
 
 We followed trades, vault withdrawals and storage proofs through the new interface. A wallet also needs to know whose address determines the market id and which operations still take structured arguments. These changes have not been deployed to production.
 
-The examples come from our development notes on wallet messages, market identity and proof arguments, and from transactions on local development chains. The function count and the 258-check run describe development snapshot `b595804`, built with gnolang/gno at commit `a9d308e`.
+The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The direct proof calls used `29ab4e4`. All three used gnolang/gno at `a9d308e`.
 
 ## Terms
 
@@ -19,7 +19,7 @@ The examples come from our development notes on wallet messages, market identity
 - **MsgRun.** A message that runs a short Gno program, a script, which can call several functions.
 - **Crossing function.** An exported function whose first parameter is `cur realm`. A call to it runs in that realm's context. The chain supplies `cur`, so a wallet sends only the parameters after it.
 - **Signer.** The account whose key signs the transaction. In a MsgCall, the realm sees the signer as its caller.
-- **Shares and collateral.** A pamm market has YES and NO shares. One YES share and one NO share together redeem for one unit of the market's collateral.
+- **Shares and collateral.** A pamm market has YES and NO shares. One base unit of YES and one of NO merge into one base unit of collateral, one ugnot here.
 - **Base unit.** The smallest unit of an amount. Collateral in these examples is `ugnot`, the base unit of the chain's coin.
 
 ## A message is a function and a list of strings
@@ -35,11 +35,11 @@ Here is the vault deposit from our development notes. It deposits 100 YES shares
 
 The function's first parameter, `cur realm`, is absent from the list because the chain fills it in. A MsgCall converts its strings only into primitive types such as `string`, `bool`, `int64` and `uint64`, byte slices and byte arrays. A list of strings or a structured value cannot be a MsgCall argument.
 
-A paid call carries the payment as coins, separate from its arguments. A buy with a budget of 250,000 ugnot sends 250,000 ugnot with the message, even when part of that budget may come back as a refund. The deposit above sends no coins, because an amount of shares never calls for a matching payment. Omit the coin send on an unpaid call. In the Gno version we tested, the VM rejects a message carrying coins if the call never reads the payment. In a separate local check we attached one ugnot to an approval. The transaction failed, the allowance and the realm's coin balance stayed at zero, and the signer paid the fee.
+A paid call carries the payment as coins, separate from its arguments. A buy with a budget of 250,000 ugnot sends 250,000 ugnot with the message, even when part of that budget may come back as a refund. The deposit above moves shares, not coins. Omit the coin send on an unpaid call. In the Gno version we tested, the VM rejects a message carrying coins if the call never reads the payment. In the second node run we attached one ugnot to an approval. The transaction failed, the allowance and the realm's coin balance stayed at zero, and the signer paid the fee.
 
 ## Amounts, large numbers and other arguments
 
-**Amounts** are signed 64-bit integers (`int64`). They cover coin and share amounts in a single operation, slippage bounds and spending ceilings. A valid amount runs from 0 to 9,223,372,036,854,775,807. A wallet sends it in base units, as digits only: `250000`, never `250,000`, `0.25` or `250000ugnot`. The realms reject a negative amount instead of converting it into a large unsigned number. A value above the range cannot be written as an argument at all.
+**Amounts** are signed 64-bit integers (`int64`). They cover coin and share amounts in a single operation, slippage bounds and spending ceilings. A valid amount runs from 0 to 9,223,372,036,854,775,807. A wallet sends it in base units, as digits only: `250000`, never `250,000` or `250000ugnot`. The realms reject a negative amount instead of converting it into a large unsigned number. The chain rejects an out-of-range integer when it converts the argument.
 
 **Large values** are unsigned 256-bit integers sent as decimal strings. They include market thresholds and bounds, metric observations, report values and the allowance in `shares.Approve`. The largest is $2^{256} - 1$, a 78-digit number:
 
@@ -57,16 +57,16 @@ An allowance of `0` revokes an earlier allowance, and $2^{256} - 1$ written out 
 
 | Argument | Effect of zero |
 | --- | --- |
-| Amount of a pooled withdrawal or a migration | Selects every whole unit |
+| Withdrawal or migration at a pooled order book price | Selects all the caller's whole shares at that ask or whole coins at that bid. |
 | Amount of a vault withdrawal | Invalid |
-| Price limit | Skips the pooled book, and sets no price limit on an individual order route |
+| Price limit | Skips the pooled order book. On a route through individual orders, it sets no price limit. |
 | Minimum output | Sets no minimum |
 
 A call also has no deadline unless its entry point takes one. A caller that needs a deadline must choose an entry point with that parameter.
 
 ## Trades
 
-A buy is a paid call to `router.Buy`. The coins sent are the budget, and the arguments include `minSharesOut`, the smallest number of shares the buyer accepts. A sale is an unpaid call to `router.Sell`, which takes a minimum output, `minOut`. A minimum of zero accepts any result.
+A buy is a paid call to `router.Buy`. The coins sent must match the `collateralIn` budget argument. The buyer also sets `minSharesOut`, the smallest number of shares the buyer accepts. A sale is an unpaid call to `router.Sell`, which takes a minimum output, `minOut`. A minimum of zero accepts any result.
 
 Quote functions such as `QuoteBuy` return typed values. A wallet reads a quote with a query and uses it to choose arguments. The quote itself never goes into a transaction.
 
@@ -100,16 +100,22 @@ one transaction: one signature, one gas limit, one fee
 
 If message 2 fails, the chain also undoes message 1, and the fee is still charged. Two separate transactions give no such guarantee: the first can succeed while the second fails. Each message calls its realm directly, so every realm sees the signer as its caller.
 
-The node run checked rollback with a script. It opened a market, paid the router and then panicked. Afterwards the router held no coins, its rendered page was unchanged, and the signer had paid only the fee. A plain call that sent 250,000 ugnot and then aborted left the same result.
+The first node run checked rollback with a script. It opened a market, paid the router and then panicked. Afterwards the router held no coins, its rendered page was unchanged, and the signer had paid only the fee. A plain call that sent 250,000 ugnot and then aborted left the same result.
 
-Here is how each former operation maps to a message:
+The wallet code at `f08a8a4` also ran a two-message test on a fresh local node. The account started with no NO shares in a parimutuel market. At block 119 it paid 500 ugnot to buy 500 NO and sold 200 of them in the same transaction. The sale could succeed only because the first message had already credited the shares. The account ended with 300 NO and the pot held 30,230 ugnot.
+
+At block 121 it repeated the purchase but asked to sell 801. The first message would have raised the balance to 800. The second failed, and the chain undid the first. The balance stayed at 300 NO, the supply stayed at 300 and the pot stayed at 30,230. The signer paid only the 1,000,000 ugnot development fee. This was one signer and two calls in one realm. It does not establish the gas budget for a longer transaction.
+
+The earliest version of `Multicall` also took paid buys. A purchase is now a separate paid [buy message](#trades). To place a bid with coins, call `orderbook.CreateBidPool`. To fill an ask, call `orderbook.FillAsk`. Both are paid messages.
+
+The final version of the batch accepted only the unpaid operations in this table:
 
 | `Multicall` operation | Message instead | What differs |
 | --- | --- | --- |
 | `sell` | `router.Sell` | Set `minOut` on the sale. |
 | `deposit` | `router.DepositToVault` | Uses shares the caller holds. A further deposit can extend the cooldown. |
 | `withdraw` | `router.WithdrawFromVault` | Takes a positive upper bound. Collateral comes through `router.ClaimProceeds`. |
-| `merge` | `pamm.Merge` | Merges up to the requested amount and the YES and NO the caller holds. The batch required enough of each for the full amount. Name a receiver. |
+| `merge` | `pamm.Merge` | Merges the smallest of the requested amount, the caller's YES balance and the caller's NO balance. The batch required enough of each for the full amount. Name a receiver. |
 | `claim` | `pamm.Claim` or `pamm.ClaimAmount` | Redeems the whole winning balance, or a given positive amount. Name a receiver. |
 | `ask` | `orderbook.DepositShares` | Lists shares the caller already owns. |
 | `sellBid` | `orderbook.SellToBid` | The sale must fit the bid level and reach the given minimum. |
@@ -191,13 +197,13 @@ The read-only `VerifySlot` and `VerifyHex` in stateoracle keep their list argume
 | Payout: one YES condition in ConditionalTokens on Polygon | 22,296 |
 | Average: a pair contract on Ethereum at two blocks | 30,420 |
 
-At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. A six-proof average makes a message of about 31,000 bytes, about 3 percent of that limit. On a local node, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, under 5 percent of the block limit. The byte charge was about 128,000 gas of that, and verification took most of the rest.
+At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. A six-proof average makes a message of about 31,000 bytes, about 3 percent of that limit. On a local node, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, 4.75 percent of the default `gnoland start` block limit. The local development node allows 10 billion gas per block. The byte charge was about 128,000 gas of that, and verification took most of the rest.
 
-Splitting each string back into nodes costs the realm about 700 gas per character. That adds about 9 million gas to a storage settlement and about 32 million to a six-proof average, 7 to 8 percent of each. The average costs more than its 30,420 characters suggest because each account proof is split once for each of the two slots it proves. The split is a single `range` loop over the string. In the Gno VM, `strings.Split` costs about twelve times as much, because it scans the string twice by index.
+Splitting each string back into nodes costs the realm about 700 gas per character. That adds about 9 million gas to a storage settlement and about 32 million to a six-proof average. In [two tests of the average](/blog/storage-proof-settlement/#update-2026-12-14-proof-arguments-in-wallet-messages) the increase was 7.74 and 7.83 percent. The average costs more than its 30,420 characters suggest because each account proof is split once for each of the two slots it proves. The split is a single `range` loop over the string. In the Gno VM, `strings.Split` costs about twelve times as much, because it scans the string twice by index.
 
 ## Calls an ordinary message cannot make
 
-We listed the crossing functions of the ten Gaze realms with `vm/qfuncs`, a node query that reports each exported function with the base types of its parameters. After dropping the implicit `cur`, 144 of the 154 functions take only `string`, `bool`, `int`, `int64` and `uint64`, all of which a MsgCall can encode. A list built from the source code gave the same result. The other ten take structured arguments:
+We listed the crossing functions of the ten Gaze realms with `vm/qfuncs`, a node query that reports each exported function with the base types of its parameters. After dropping the implicit `cur`, 144 of the 154 functions take only `string`, `bool`, `int`, `int64` and `uint64`, all of which a MsgCall can encode. The other ten take structured arguments:
 
 | Purpose | Functions | What a wallet does instead |
 | --- | --- | --- |
@@ -214,12 +220,12 @@ Each kind of evidence in this post supports a different claim.
 | Evidence | Source | What it shows | What it does not show |
 | --- | --- | --- | --- |
 | Typed API coverage | Function signatures, read with `vm/qfuncs` | Which functions a MsgCall can express: 144 of 154 | Who may call them, or which inputs succeed |
-| Transaction evidence | Fresh local nodes: one node check run at `b595804`, and the proof calls above | What those transactions did: payments, rollbacks, refusals, creators, and the gas of two proof calls | Public networks, other wallets, and functions no transaction called |
+| Transaction evidence | The 258 checks at `b595804`, the 273 checks at `f08a8a4` and the proof calls at `29ab4e4` | What those transactions did: payments, rollbacks, refusals, creators, and the gas of two proof calls | Public networks, other wallets, and functions no transaction called |
 | Model outcomes | Values computed from the rules | What the rules imply for one input | Whether the code does the same, until a transaction check compares the two |
 
-**Transaction evidence.** The node check starts a fresh `gnodev` node, gno.land's local development chain, deploys the realms, sends transactions and reads the results back. In the recorded run, 57 transactions were included in blocks and one more was simulated. Six of the 57 were meant to fail, and did. A check compares one observed result with an expected one: a transaction's outcome, a balance, a position, an event count or a stored value. The run passed 258 such checks. That figure counts comparisons; the run made them over 57 transactions and one simulation. It reports no gas, so the gas figures in this post come from the separate proof calls.
+**Transaction evidence.** Each node check starts a fresh `gnodev` development chain, deploys the realms, sends transactions and reads the results back. A check compares one result, such as a balance, a position or an event count, with an expected value. The first run passed 258 checks over 57 transactions in blocks and one simulation. Six transactions were expected to fail and did. The second passed 273 checks over 60 transactions in blocks and one simulation. Eight transactions were expected to fail and did. The proof gas figures come from separate measurements.
 
-**Model outcomes.** The node check computes some of its expected values from the rules. For one market, it took the seconds the chain recorded: the market traded for three seconds, 60,000 YES shares were supplied for all three, and 40,000 NO shares for the last two. For that history, the share-time rule from [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) splits a 90,000 ugnot budget into pots of 62,307 and 27,693. The node reported the same pots. The computed pots alone are a model outcome: they show what the rules imply for this input. The node's matching numbers are transaction evidence that the code followed the rules for this one market. Neither covers other inputs.
+**Model outcomes.** The node check computes some of its expected values from the rules. In the first run, one market was open for trading for three seconds: 60,000 YES shares were supplied for all three, and 40,000 NO shares for the last two. For that history, the share-time rule from [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) splits a 90,000 ugnot budget into pots of 62,307 and 27,693. The node reported the same pots. In the second run, the deposits lasted four and three seconds, respectively. That changed the weights to 240,000 and 120,000 share-seconds. Both the calculation and the recorded pots came to 60,000 and 30,000 ugnot. The computed pots alone are a model outcome: they show what the rules imply for this input. The node's matching numbers are transaction evidence that the code followed the rules for this one market. Neither covers other inputs.
 
 ## If you build a wallet or client
 
@@ -233,8 +239,6 @@ Each kind of evidence in this post supports a different claim.
 
 ## Not verified
 
-- A transaction with several MsgCall messages on a node. The recorded run checked rollback with single calls and a script.
 - A vault withdrawal or claim by MsgCall after the cooldown on a real clock. Gno tests with a simulated clock cover both.
 - An average or a payout settled by MsgCall on a node. Gno tests cover both entry points with proof strings, and the size of an average message was measured without sending it.
 - Wallets other than `gnokey`, and any public network.
-- Later snapshots. The function count and the node run describe `b595804`.
