@@ -169,7 +169,9 @@ To measure the extra work, we repeated three average settlements with the same G
 
 The two proof calls cost 7.74 and 7.83 percent more in these tests. Each account proof is split twice because it is used for two storage slots. The last call does not parse a proof. The earlier table in this post used a different test setup. Comparing its numbers directly with the new ones would include a difference in setup cost. None of these test gas figures is the fee a user paid.
 
+We also [sent the proofs in direct wallet messages](/blog/what-a-wallet-sends/#direct-settlement-from-a-wallet) on a local node. One market settled from six proofs for 476,845,952 gas. A second market with the same comparison settled from the record for 31,727,141 gas. Both reported YES. These are transactions from a separate run at `79af81d`, with market creation in earlier blocks. They are not the `gno test` numbers above.
+
 ## Not verified
 
-- A breakdown of the node transaction gas. The node rows are whole `gnokey maketx run` transactions and include work that the `gno test` rows do not, such as market creation in the last row.
+- A breakdown of the node transaction gas. The earlier script rows are whole `gnokey maketx run` transactions. They include work such as creating a market that the later direct-message measurements exclude.
 - Finality of the blocks in the live run. The registry leaves finality to the relayers.

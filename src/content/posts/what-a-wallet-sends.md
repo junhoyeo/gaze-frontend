@@ -9,7 +9,7 @@ A wallet on gno.land usually calls a realm with a MsgCall: a package path, a fun
 
 We followed trades, vault withdrawals and storage proofs through the new interface. A wallet also needs to know whose address determines the market id and which operations still take structured arguments. These changes have not been deployed to production.
 
-The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The direct proof calls used `29ab4e4`. Our local `gnodev` binary reports gnolang/gno revision `a9d308e`.
+The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The first direct storage check used `29ab4e4`. A later run at `79af81d` covered storage, average and payout proofs. Our local `gnodev` binary reports gnolang/gno revision `a9d308e`.
 
 ## Terms
 
@@ -197,9 +197,35 @@ The read-only `VerifySlot` and `VerifyHex` in stateoracle keep their list argume
 | Payout: one YES condition in ConditionalTokens on Polygon | 22,296 |
 | Average: a pair contract on Ethereum at two blocks | 30,420 |
 
-At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. A six-proof average makes a message of about 31,000 bytes, about 3 percent of that limit. On a local node, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, 4.75 percent of the default `gnoland start` block limit. At 10 gas per byte, the size charge for that transaction was 127,820 gas. The local development node allows 10 billion gas per block.
+At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. The six-proof average transactions below were about 31,000 bytes. In the earlier local run at `29ab4e4`, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, 4.75 percent of the default `gnoland start` block limit. At 10 gas per byte, the size charge for that transaction was 127,820 gas. The local development node allows 10 billion gas per block.
 
 Splitting each string back into nodes costs the realm about 700 gas per character. That adds about 9 million gas to a storage settlement and about 32 million to a six-proof average. In [two tests of the average](/blog/storage-proof-settlement/#update-2026-12-14-proof-arguments-in-wallet-messages) the increase was 7.74 and 7.83 percent. The average costs more than its 30,420 characters suggest because each account proof is split once for each of the two slots it proves. The split is a single `range` loop over the string. In the Gno VM, `strings.Split` costs about twelve times as much, because it scans the string twice by index.
+
+## Direct settlement from a wallet
+
+A wallet might have enough room for six proofs in a signed transaction but still run out of gas before the market settles. We checked both on a fresh local `gnodev` chain at `79af81d`. We sent **23 direct messages** including setup, each in its own transaction. The node included all 23. Twenty-two succeeded. The remaining one tried to settle a market whose source had not reported a result. We checked 53 values against the recorded proofs and fresh reads from the local chain.
+
+Here are the nine verification and settlement transactions in order. The byte counts are for the signed transactions read back from the blocks. The gas column excludes separate transactions that registered the headers or opened the markets.
+
+| Local block | What the message did | Bytes | Gas used |
+| ---: | --- | ---: | ---: |
+| 19 | Settled an average-price market from six proofs | 30,772 | 476,845,952 |
+| 21 | Verified those six proofs again | 30,906 | 451,834,859 |
+| 25 | Settled the same comparison from the recorded average | 335 | 31,727,141 |
+| 29 | Settled the opposite comparison from the record | 335 | 32,317,589 |
+| 33 | Settled a reported YES payout | 22,650 | 314,628,210 |
+| 37 | Settled a reported NO payout | 22,190 | 310,183,835 |
+| 41 | Refused an unreported payout | 22,217 | 157,543,858 |
+| 45 | Settled a storage market from a slot proof | 12,782 | 147,311,951 |
+| 47 | Verified that slot again | 12,842 | 129,401,707 |
+
+The largest transaction by size and the most expensive by gas were different. The verification at block 21 used 3.09 percent of the default transaction size limit. The settlement at block 19 used 15.89 percent of the default block gas limit. Neither percentage estimates the fee on a public network.
+
+**The same question, two ways.** Was the average at least 1,400 USDC per WETH? The first settlement verified the cumulative price and timestamp at Ethereum blocks 26,603,408 and 26,603,418. The headers were 120 seconds apart. The pair's own timestamps were 180 seconds apart. The resulting average was 1,449.200760480787426257 USDC per WETH. The first market settled YES. A second market reading that record also settled YES and used about one fifteenth as much gas. A third asked whether the price was below 1,400 and settled NO. Resending the proofs at block 21 still did the verification work. The saving came from using the record, not just from its existence.
+
+**A refusal is not a NO.** The [three payout conditions](/blog/polymarket-payouts-conditional-tokens/#a-wallet-test-of-three-conditions) were all read at Polygon block 98,850,642. Two had a denominator of one. Their YES numerators were one and zero. The third had a denominator of zero. Only the first two markets settled. The unsuccessful call still used gas.
+
+**What we trusted.** These were recorded public proofs, not live readings. The local registry required a signature on each header. It used the recorded signatures for the two Ethereum headers and the Polygon pool header. The ConditionalTokens capture did not include a relayer signature, so a fresh local test relayer signed that captured header. This checks how Gaze handles the submitted header and proofs. It does not independently establish finality. None of these seven markets held funded positions, so this exercise did not pay out coins to holders.
 
 ## Calls an ordinary message cannot make
 
@@ -220,7 +246,7 @@ Each kind of evidence in this post supports a different claim.
 | Evidence | Source | What it shows | What it does not show |
 | --- | --- | --- | --- |
 | Typed API coverage | Function signatures, read with `vm/qfuncs` | Which functions a MsgCall can express: 144 of 154 | Who may call them, or which inputs succeed |
-| Transaction evidence | The 258 checks at `b595804`, the 273 checks at `f08a8a4` and the proof calls at `29ab4e4` | What those transactions did: payments, rollbacks, refusals, creators, and the gas of two proof calls | Public networks, other wallets, and functions no transaction called |
+| Transaction evidence | The 258 checks at `b595804`, the 273 checks at `f08a8a4` and the proof calls at `29ab4e4` and `79af81d` | What those transactions did: payments, rollbacks, refusals, creators, and the cost of submitting proofs and using recorded results | Public networks, other wallets, and functions no transaction called |
 | Model outcomes | Values computed from the rules | What the rules imply for one input | Whether the code does the same, until a transaction check compares the two |
 
 **Transaction evidence.** Each node check starts a fresh `gnodev` development chain, deploys the realms, sends transactions and reads the results back. A check compares one result, such as a balance, a position or an event count, with an expected value. The first run passed 258 checks over 57 transactions in blocks and one simulation. Six transactions were expected to fail and did. The second passed 273 checks over 60 transactions in blocks and one simulation. Eight transactions were expected to fail and did. The proof gas figures come from separate measurements.
@@ -240,5 +266,5 @@ Each kind of evidence in this post supports a different claim.
 ## Not verified
 
 - A vault withdrawal or claim by MsgCall after the cooldown on a real clock. Gno tests with a simulated clock cover both.
-- An average or a payout settled by MsgCall on a node. Gno tests cover both entry points with proof strings, and the size of an average message was measured without sending it.
+- Redemption by funded holders after the direct average and payout settlements. The proof run checked the settlement outcomes only.
 - Wallets other than `gnokey`, and any public network.

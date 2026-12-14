@@ -51,6 +51,18 @@ Gaze now requires one exact block for a mutable storage value. A payout market i
 
 That conclusion depends on the selected contract. The resolver verifies the two storage slots at the address supplied by the market creator. It does not prove that the code at that address implements the write-once rule. For the different choice we made for changing values, see [Which block decides the market?](/blog/which-block-decides-the-market/)
 
+### A wallet test of three conditions
+
+In a separate [direct-message run](/blog/what-a-wallet-sends/#direct-settlement-from-a-wallet), we set the minimum and proof heights to the same Polygon block, 98,850,642, and asked whether the YES payout was at least one. The local Gno node received a proof of the relevant ConditionalTokens slots for each condition.
+
+| Source at that block | Local result |
+| --- | --- |
+| YES numerator 1, denominator 1 | Settled YES |
+| YES numerator 0, denominator 1 | Settled NO |
+| Denominator 0 | Refused to settle. The market stayed unresolved. |
+
+The last transaction did not store a payout. A zero denominator means there is no reported result at this block. It is different from a zero numerator with a positive denominator. We used Polygon's recorded header and proofs, with a fresh **local test signature** for that header. The test did not establish finality or redeem a funded position.
+
 ## Scope of the result
 
 A separate settlement system, such as one that records a result only through `OracleAggregator`, needs its own proof path. A market label or a Polymarket URL does not establish which contract holds the payout. Check the deployment and condition ID before relying on this layout.
