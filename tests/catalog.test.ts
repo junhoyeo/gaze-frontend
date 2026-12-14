@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { contracts, markets, urlFor } from '../src/app/catalog';
 import { asOf, ranges } from '../src/app/market';
 import { historyFor, historyCSV } from '../src/app/history';
-import { contractURL, hundredths, marketFor } from '../src/app/format';
+import { closeCalendar, contractURL, hundredths, marketFor } from '../src/app/format';
 
 test('each contract resolves to one market and one addressable route', () => {
 	expect(new Set(contracts.map((c) => c.id)).size).toBe(contracts.length);
@@ -39,6 +39,21 @@ test('history, price change and exports share the same observation times', () =>
 			expect(csv).toHaveLength(series[0].points.length + 1);
 			expect(csv.at(-1)).toBe([new Date(asOf).toISOString(), ...m.contracts.map((c) => c.chance)].join(','));
 		}
+});
+
+test('calendar exports use UTC seconds, escaped text and UTF-8 line limits', () => {
+	const title = 'Will the café open in Montréal, Québec; before the deadline?';
+	const market = { ...markets[0], title };
+	const ics = closeCalendar(
+		market,
+		market.contracts[0],
+		'https://example.org',
+		Date.parse('2026-12-14T12:34:56.789Z'),
+	);
+	expect(ics).toContain('DTSTAMP:20261214T123456Z\r\n');
+	expect(ics).toContain('DTSTART:20270101T000000Z\r\n');
+	expect(ics.split('\r\n').every((line) => new TextEncoder().encode(line).length <= 75)).toBeTrue();
+	expect(ics.replaceAll('\r\n ', '')).toContain('Montréal\\, Québec\\; before the deadline?');
 });
 
 test('ticket input uses hundredths, never floating point or implicit rounding', () => {

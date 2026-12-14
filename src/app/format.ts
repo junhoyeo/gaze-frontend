@@ -37,6 +37,49 @@ export function hundredths(input: string): number | null {
 	return Number.isSafeInteger(value) ? value : null;
 }
 
+// iCalendar dates use UTC seconds. Fold content lines at 75 UTF-8 bytes, including the continuation space.
+export function closeCalendar(market: Market, c: Contract, origin: string, now: number) {
+	const stamp = (ms: number) =>
+		new Date(ms)
+			.toISOString()
+			.replace(/[-:]/g, '')
+			.replace(/\.\d{3}Z$/, 'Z');
+	const title = market.title.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
+	const when = Date.parse(c.closes);
+	const encoder = new TextEncoder();
+	function fold(line: string) {
+		let result = '',
+			bytes = 0;
+		for (const char of line) {
+			const width = encoder.encode(char).length;
+			if (bytes + width > 75) {
+				result += '\r\n ';
+				bytes = 1;
+			}
+			result += char;
+			bytes += width;
+		}
+		return result;
+	}
+	return [
+		'BEGIN:VCALENDAR',
+		'VERSION:2.0',
+		'PRODID:-//Gaze//Markets//EN',
+		'BEGIN:VEVENT',
+		`UID:${c.id}@gazeprotocol.org`,
+		`DTSTAMP:${stamp(now)}`,
+		`DTSTART:${stamp(when)}`,
+		`DTEND:${stamp(when + 60000)}`,
+		`SUMMARY:Gaze practice market closes: ${title}`,
+		`URL:${origin}${contractURL(market, c)}`,
+		'END:VEVENT',
+		'END:VCALENDAR',
+		'',
+	]
+		.map(fold)
+		.join('\r\n');
+}
+
 export function download(text: string, type: string, filename: string) {
 	const href = URL.createObjectURL(new Blob([text], { type }));
 	const a = document.createElement('a');

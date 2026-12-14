@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { type Contract, type Market, type Outcome, type Range, ranges } from './market';
 import { markets, categoryURL, volume } from './catalog';
-import { contractURL, dayLabel, download, money, number, sideName } from './format';
+import { closeCalendar, contractURL, dayLabel, download, money, number, sideName } from './format';
 import { historyFor, historyCSV } from './history';
 import { book, type Level } from './trading';
 import { Change, Modal, Thumb } from './primitives';
@@ -96,24 +96,7 @@ function OrderDepth({
 
 function Details({ market, contract: c }: { market: Market; contract: Contract }) {
 	function reminder() {
-		const date = (timestamp: number) => new Date(timestamp).toISOString().replaceAll(/[-:]/g, '').replace('.000', '');
-		const when = Date.parse(c.closes);
-		const body = [
-			'BEGIN:VCALENDAR',
-			'VERSION:2.0',
-			'PRODID:-//Gaze//Markets//EN',
-			'BEGIN:VEVENT',
-			`UID:${c.id}@gazeprotocol.org`,
-			`DTSTAMP:${date(Date.now())}`,
-			`DTSTART:${date(when)}`,
-			`DTEND:${date(when + 60000)}`,
-			`SUMMARY:Gaze practice market closes: ${market.title.replaceAll(',', '\\,')}`,
-			`URL:${location.origin}${contractURL(market, c)}`,
-			'END:VEVENT',
-			'END:VCALENDAR',
-			'',
-		];
-		download(body.join('\r\n'), 'text/calendar', `${c.id}.ics`);
+		download(closeCalendar(market, c, location.origin, Date.now()), 'text/calendar', `${c.id}.ics`);
 	}
 	return (
 		<div className="details-list">
@@ -163,11 +146,11 @@ function Details({ market, contract: c }: { market: Market; contract: Contract }
 				<ul className="timeline">
 					<li>
 						<Clock3 size={16} />
-						Trading opens <time>{dayLabel(market.opened)} · 00:00 UTC</time>
+						Trading opens <time dateTime={market.opened}>{dayLabel(market.opened)} · 00:00 UTC</time>
 					</li>
 					<li>
 						<Clock3 size={16} />
-						{c.label} closes <time>{dayLabel(c.closes)} · 00:00 UTC</time>
+						{c.label} closes <time dateTime={c.closes}>{dayLabel(c.closes)} · 00:00 UTC</time>
 					</li>
 				</ul>
 				<p>
