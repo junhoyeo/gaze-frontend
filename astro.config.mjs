@@ -1,4 +1,5 @@
 // @ts-check
+import react from '@astrojs/react';
 import { unified } from '@astrojs/markdown-remark';
 import { createHighlighter } from '@pierre/highlights/core';
 import go from '@pierre/highlights/langs/go';
@@ -71,6 +72,7 @@ function rehypeScrollableTables() {
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://gazeprotocol.org',
+	integrations: [react()],
 	markdown: {
 		processor: unified({
 			remarkPlugins: [remarkMath],

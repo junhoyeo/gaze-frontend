@@ -1,0 +1,234 @@
+/* Lists and positions */
+.directory {
+	padding: 42px 0 74px;
+}
+.title-line,
+.filter-row,
+.market-card header,
+.market-card footer,
+.card-price,
+.section-tabs {
+	display: flex;
+	align-items: center;
+}
+.title-line {
+	gap: 24px;
+	justify-content: space-between;
+}
+.title-line h1 {
+	font: 400 34px/1.1 var(--display);
+	letter-spacing: -0.04em;
+}
+.filter-row {
+	justify-content: space-between;
+	gap: 16px;
+	margin: 26px 0;
+}
+.filter-row .search-field {
+	max-width: 430px;
+}
+.filter-row select {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 0 12px;
+	min-width: 138px;
+	min-height: 44px;
+}
+.market-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 18px;
+}
+.market-card {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 22px;
+	background: linear-gradient(125deg, #13161d, var(--surface));
+	border-radius: 16px;
+	border: 1px solid #2b2e36;
+}
+.market-card:hover {
+	border-color: #474e5c;
+}
+.market-card .save {
+	margin-left: auto;
+}
+.market-card header {
+	gap: 14px;
+}
+.market-card h2 {
+	margin: 20px 0 16px;
+	font-size: 21px;
+	min-height: 2.6em;
+}
+.market-card h2 a:hover,
+.card-price:hover,
+.market-list a:hover strong,
+.contract-name:hover strong {
+	color: var(--yes);
+}
+.market-card footer {
+	justify-content: space-between;
+	color: var(--muted);
+	font-size: 13px;
+}
+.market-card footer a {
+	display: flex;
+	align-items: center;
+	color: var(--ink);
+	gap: 6px;
+	font-size: 14px;
+	font-weight: 550;
+	padding: 0 0 0 14px;
+}
+.card-price {
+	gap: 7px;
+	min-height: 42px;
+}
+.card-price b {
+	margin-left: auto;
+	font-size: 18px;
+}
+.card-price:last-of-type {
+	margin-bottom: 18px;
+}
+.market-card footer {
+	margin-top: auto;
+	padding-top: 17px;
+	border-top: 1px solid var(--line);
+}
+.market-list li + li,
+.records li + li {
+	border-top: 1px solid var(--line);
+}
+.market-list a,
+.contract-name {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 15px 0;
+	min-width: 0;
+}
+.market-list a > svg {
+	color: var(--muted);
+}
+.market-list b {
+	font-size: 18px;
+}
+.list-body,
+.contract-name > div {
+	display: grid;
+	gap: 4px;
+	flex: 1;
+}
+.list-body strong,
+.contract-name strong {
+	font-weight: 540;
+	line-height: 1.35;
+}
+.list-body span,
+.contract-name div span,
+.records .record-amount span,
+.records .record-net span,
+.restrained {
+	font-size: 13px;
+	color: var(--muted);
+}
+.empty-state {
+	max-width: 470px;
+	margin: 82px auto;
+	padding: 22px;
+	text-align: center;
+}
+.empty-state > svg {
+	width: 36px;
+	height: 36px;
+	color: #c1c7d9;
+	margin: 0 auto 18px;
+}
+.empty-state p {
+	color: var(--muted);
+	margin: 12px 0 23px;
+}
+.empty-state .plain-btn {
+	margin-top: 18px;
+}
+.overview {
+	background: linear-gradient(115deg, #141821, #0d0f14);
+	border: 1px solid #2f333d;
+	border-radius: 16px;
+	padding: 26px;
+	display: grid;
+	gap: 20px;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 28px 0;
+}
+.overview dt {
+	font-size: 14px;
+	color: var(--muted);
+}
+.overview dd {
+	font-size: 26px;
+	font-weight: 610;
+	letter-spacing: -0.04em;
+	margin-top: 7px;
+}
+.section-tabs {
+	border-bottom: 1px solid var(--line);
+	gap: 26px;
+	overflow-x: auto;
+}
+.section-tabs a {
+	margin-left: auto;
+}
+.section-tabs button {
+	position: relative;
+	padding: 14px 0;
+	white-space: nowrap;
+	color: var(--muted);
+	font-size: 16px;
+	font-weight: 550;
+}
+.section-tabs button[aria-pressed='true'] {
+	color: var(--ink);
+}
+.section-tabs button[aria-pressed='true']::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 2px;
+	background: var(--yes);
+}
+.records li {
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	padding: 18px 0;
+}
+.contract-name {
+	flex: 1;
+	padding: 0;
+}
+.record-amount,
+.record-net {
+	display: grid;
+	gap: 5px;
+	text-align: right;
+	flex: none;
+}
+.records .record-net span.yes {
+	color: var(--yes);
+}
+.records .record-net span.no {
+	color: var(--no);
+}
+.records strong {
+	font-size: 15px;
+}
+.records .plain-btn {
+	min-width: 94px;
+}
