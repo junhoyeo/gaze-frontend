@@ -10,13 +10,15 @@ This record distinguishes the evidence collected for each integration layer. The
 
 | Check | Recorded result |
 | --- | --- |
-| `bun test` | 152 tests passed, zero failed, 1,257 assertions across ten test files. |
-| `bun run check` | 85 files checked: zero errors, zero warnings and 36 informational hints. |
+| `bun test` | 168 tests passed, zero failed, 1,329 assertions across twelve test files. |
+| `bun run check` | 94 files checked: zero errors, zero warnings and 36 informational hints. |
 | `bun run build` | 37 pages generated successfully. |
-| Live browser integration | 23 checks passed against the built application with a test-only wallet, RPC and history service; 13 screenshots retained. |
-| Accessibility | Seven automated WCAG A/AA audits reported zero violations. This does not replace manual accessibility review. |
-| Responsive layout | No horizontal overflow at 1440 px desktop or 390 px mobile. |
+| Live browser integration | 29 checks passed against the built application with a test-only wallet, RPC and history service; 15 screenshots retained. |
+| Accessibility | Nine Live and six Practice automated WCAG A/AA audits reported zero violations. This does not replace manual accessibility review. |
+| Responsive layout | No horizontal overflow at 1440 px desktop or 390 px mobile; chart-first Live layout also checked at 820 px. |
 | Runtime errors | No uncaught browser errors or unexpected query failures in the browser scenarios. |
+
+The [Practice/Live UI unification](./UI-UNIFICATION.md) adds a shared shell, trade card, chart and dialog; a persistent mobile trade sheet; compact exact portfolio summaries; and targeted focus/deep-link regressions. The existing Practice buy, limit/cancel and mobile partial-sale browser suite also passes. See [UI evidence](./evidence/ui-unification-2026-12-14.json) for measurements and final compiled-asset hashes.
 
 The browser runner is `tests/live-browser.ts`. It creates its own static and RPC servers, uses the production UI, and injects a test Adena provider. Run it after building:
 

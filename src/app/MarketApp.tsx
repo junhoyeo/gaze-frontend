@@ -7,7 +7,6 @@ import {
 	ChevronDown,
 	ChevronRight,
 	CircleHelp,
-	Menu,
 	RotateCcw,
 	Search,
 	TrendingUp,
@@ -22,11 +21,11 @@ import { Browse, MarketList } from './Browse';
 import { Portfolio } from './Portfolio';
 import { EventPage } from './EventPage';
 import { asOf } from './market';
+import { AppHeader, AppFooter } from './AppHeader';
 
 type Overlay = 'search' | 'account' | 'menu' | null;
 const links = [
 	{ href: '/app/markets/', label: 'Markets', icon: TrendingUp },
-	{ href: '/app/live/markets/', label: 'Live', icon: TrendingUp },
 	{ href: '/app/watchlist/', label: 'Watchlist', icon: Bookmark },
 	{ href: '/app/portfolio/', label: 'Portfolio', icon: BriefcaseBusiness },
 	{ href: '/blog/', label: 'Research', icon: BookOpen },
@@ -151,33 +150,7 @@ export function MarketApp({ route }: { route: string }) {
 			<a href="#page" className="skip-link">
 				Skip to content
 			</a>
-			<header className="app-header">
-				<div className="bar wrap">
-					<a href="/" className="brand" aria-label="Gaze home">
-						<img src="/landing/gaze-wordmark.svg" width="103" height="29" alt="Gaze" />
-					</a>
-					<nav className="primary" aria-label="Main">
-						{links.map((l) => (
-							<a
-								key={l.href}
-								href={l.href}
-								aria-current={linkActive(l.href) ? 'location' : undefined}
-								className={linkActive(l.href) ? 'current' : ''}
-							>
-								{l.label}
-							</a>
-						))}
-					</nav>
-					<button
-						className="search-open"
-						aria-haspopup="dialog"
-						aria-keyshortcuts="Meta+k Control+k"
-						onClick={() => setOverlay('search')}
-					>
-						<Search size={17} />
-						<span>Search markets</span>
-						<kbd>⌘ K</kbd>
-					</button>
+			<AppHeader mode="practice" counterpart={route === 'portfolio' ? 'portfolio' : 'markets'} links={links.map(link => ({ ...link, active: linkActive(link.href) }))} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
 					<button className="account" onClick={() => setOverlay('account')} aria-haspopup="dialog">
 						<span className="practice">
 							<span className="status-dot" /> Practice
@@ -188,12 +161,8 @@ export function MarketApp({ route }: { route: string }) {
 						</span>
 						<ChevronDown size={15} />
 					</button>
-					<button className="menu-open icon-btn" onClick={() => setOverlay('menu')} aria-label="Open menu">
-						<Menu />
-					</button>
-				</div>
-				<div className="category-line">
-					<nav className="category-nav wrap" aria-label="Market categories">
+			} secondary={
+					<nav className="category-nav" aria-label="Market categories">
 						<a
 							href="/app/markets/"
 							className={route === 'markets' && !category ? 'current' : ''}
@@ -217,8 +186,7 @@ export function MarketApp({ route }: { route: string }) {
 							);
 						})}
 					</nav>
-				</div>
-			</header>
+			} />
 			{desk.unsaved && (
 				<div role="alert" className="unsaved">
 					Storage unavailable. Changes will be lost when you leave this page.
@@ -233,16 +201,7 @@ export function MarketApp({ route }: { route: string }) {
 					<Browse watchlist={route === 'watchlist'} category={category} desk={desk} />
 				)}
 			</main>
-			<footer className="app-footer wrap">
-				<a href="/" aria-label="Gaze home">
-					<img src="/landing/gaze-wordmark.svg" width="77" height="22" alt="Gaze" />
-				</a>
-				<span>Practice markets. No real funds.</span>
-				<a href="/blog/">Research</a>
-				<button onClick={() => setOverlay('account')}>
-					<CircleHelp size={16} /> How it works
-				</button>
-			</footer>
+			<AppFooter actions={<><a href="/blog/">Research</a><button onClick={() => setOverlay('account')}><CircleHelp size={16} /> How it works</button></>}>Practice markets. No real funds.</AppFooter>
 			{overlay === 'search' && <SearchMarkets close={close} />}
 			{overlay === 'account' && <Practice desk={desk} close={close} />}
 			{overlay === 'menu' && (

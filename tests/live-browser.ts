@@ -75,7 +75,7 @@ page.setDefaultTimeout(15_000);
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 const button = (name: string, within = page) => within.getByRole('button', { name, exact: true });
-const ticket = () => page.getByRole('complementary', { name: 'Live trade ticket' });
+const ticket = () => page.locator('.live-ticket-host');
 const positionMetric = (label: string) => page.locator('.live-metric').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
 
 async function ready() {
@@ -101,7 +101,14 @@ async function audit(label: string) {
   if (issues.length) console.error(JSON.stringify({ label, accessibilityViolations: issues }));
   else report.checks.push(`${label}: no automated WCAG A/AA violations`);
 }
+async function openTicket() {
+  if ((page.viewportSize()?.width ?? 1440) <= 940 && !await page.locator('.live-trade-sheet').isVisible()) {
+    await page.locator('.live-mobile-tray').getByRole('button', { name: 'Trade', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Live trade ticket', exact: true }).waitFor();
+  }
+}
 async function quote(size: string) {
+  await openTicket();
   await ticket().getByLabel('Trade amount', { exact: true }).fill(size);
   await ticket().getByRole('button', { name: /^(Get quote|Refresh quote)$/ }).click();
   await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
@@ -121,16 +128,69 @@ async function confirmed() {
 
 try {
   await page.goto(`${origin}/app/live/markets/`); await ready();
-  await page.getByRole('heading', { name: 'Markets, on chain.', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Live markets', exact: true }).waitFor();
   await button('Connect Adena').first().click();
   await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
   await page.getByLabel('Trade amount', { exact: true }).waitFor();
-  const historyRange = page.getByLabel('Select historical block', { exact: true });
+  const historyRange = page.getByRole('slider', { name: 'Historical chart time, use arrow keys to explore blocks', exact: true });
   await historyRange.waitFor(); await historyRange.focus(); await historyRange.press('Home'); await historyRange.press('ArrowRight');
   assert.match(await historyRange.getAttribute('aria-valuetext') ?? '', /Block 32/);
   report.checks.push('Committed price chart supports keyboard-selected exact block observations');
   await audit('Desktop live market');
   await screenshot('01-live-desktop-market.png');
+
+  // UI unification must preserve a single ticket and its exact inputs across surfaces.
+  const desktopWidth = await page.locator('.live-trade-column').evaluate(el => el.getBoundingClientRect().width);
+  assert(desktopWidth >= 340 && desktopWidth <= 381, 'Desktop ticket retains the Practice width');
+  for (const width of [820, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('.live-mobile-tray').waitFor();
+    await noOverflow(`Live market at ${width}px`);
+    const chartBox = await page.locator('.live-market-history .plot').boundingBox();
+    assert(chartBox && chartBox.y < 650, 'Market chart is visible before opening the mobile order sheet');
+    assert(!await ticket().getByLabel('Trade amount', { exact: true }).isVisible());
+  }
+  await screenshot('14-live-mobile-market.png');
+  await audit('Mobile chart-first market');
+  await openTicket();
+  await ticket().getByLabel('Trade amount', { exact: true }).fill('0.000001');
+  await ticket().getByRole('button', { name: '+1', exact: true }).click();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await quote('1.000001');
+  await screenshot('15-live-mobile-trade-sheet.png');
+  await audit('Mobile shared trade sheet');
+  await button('Close trade ticket').click();
+  const mobileTrigger = page.locator('.live-mobile-tray').getByRole('button', { name: 'Trade', exact: true });
+  assert(await mobileTrigger.evaluate(el => el === document.activeElement));
+  await openTicket();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.locator('.live-trade-column').getByLabel('Trade amount', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Trade amount', { exact: true }).count(), 1);
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 0, 'Opening, closing and resizing never signs');
+  report.checks.push('Shared mobile sheet preserves one exact-input ticket and quote across close/reopen and desktop resize; chart stays first at 820/390px');
+  report.checks.push('Quick amount increments retain six-decimal bigint precision without any wallet dispatch');
+
+  // A desktop review's return target moves into the closed sheet on mobile.
+  // Closing the review must return keyboard focus to a visible control.
+  await review();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.live-trade-sheet .live-ticket-host').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('dialog[open]').count(), 1, 'Only the transaction review is modal during resize');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert(await mobileTrigger.isVisible(), 'The mobile return target is visible');
+  assert(await mobileTrigger.evaluate(el => el === document.activeElement), 'Review close restores focus after the old target moves into a hidden sheet');
+  assert.equal(fixture.walletCalls.length, 0, 'Closing a resized review never signs');
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.locator('.live-trade-column').getByLabel('Trade amount', { exact: true }).waitFor();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  report.checks.push('Desktop review → mobile resize → close restores focus to the visible Trade trigger without losing input or signing');
+
 
   for (const outcome of ['failure', 'unsupported'] as const) {
     await quote('1'); fixture.nextSimulationOutcome = outcome;
@@ -170,8 +230,9 @@ try {
   report.checks.push('Adena request carries exact native input, storage cap, and false mint policy; confirmed view consumes an execution receipt');
   report.checks.push('Changing an input invalidates the previously displayed quote');
   report.checks.push('Native simulation binds the exact wallet calls, memo, fee, gas and storage caps; the same request is simulated again before dispatch');
+  await page.locator('.live-market-section > summary').filter({ hasText: 'Position performance' }).click();
   await positionMetric('Remaining share cost').filter({ hasText: '40 GNOT' }).waitFor();
-  await page.getByRole('heading', { name: 'Position performance', exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole('heading', { name: 'Position performance', exact: true }).first().scrollIntoViewIfNeeded();
   await screenshot('10-live-known-cost-basis.png');
   report.checks.push('Indexed complete acquisition history displays exact cost basis and separately labeled fees');
 
@@ -194,13 +255,36 @@ try {
   assert(fixture.reads.filter(read => read.query?.includes('FrontendPositionJSON')).length > readsBefore);
   assert.equal(fixture.walletCalls.length, 2, 'Reload must not create another signing request');
   await screenshot('04-live-reloaded-portfolio.png');
+  await page.locator('.live-portfolio-performance > summary').first().click();
   await page.getByText('opposite sale remainder cost allocation unknown', { exact: true }).waitFor();
   report.checks.push('Buy → partial sale → reload reconstructs exact 60.000003 YES and 0.000007 NO from RPC, ignoring practice storage');
   report.checks.push('Ambiguous opposite-side sale residuals display unknown basis instead of fabricated profit');
 
+  // Portfolio Sell links select a side and open one mobile sheet, but must not
+  // quote, simulate, or submit a transaction merely because a URL contains intent.
+  const quoteReadCount = () => fixture.reads.filter(read => read.query?.includes('.Quote')).length;
+  const beforeIntent = { quotes: quoteReadCount(), simulations: fixture.simulationCalls.length, wallet: fixture.walletCalls.length, included: fixture.transactions.size };
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const outcome of ['no', 'yes'] as const) {
+    await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}&action=sell&outcome=${outcome}`); await ready();
+    await page.getByRole('dialog', { name: 'Live trade ticket', exact: true }).waitFor();
+    await ticket().getByLabel('Trade amount', { exact: true }).waitFor();
+    assert.equal(await page.locator('dialog[open]').count(), 1, 'A Sell deep link opens exactly one sheet');
+    assert.equal(await page.getByLabel('Trade amount', { exact: true }).count(), 1, 'A Sell deep link mounts one order ticket');
+    assert.equal(await ticket().getByRole('button', { name: 'Sell', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByRole('button', { name: outcome.toUpperCase(), exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByRole('button', { name: outcome === 'no' ? 'YES' : 'NO', exact: true }).getAttribute('aria-pressed'), 'false');
+    assert.equal(await ticket().getByRole('button', { name: 'Trade', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '');
+    assert(await ticket().getByRole('button', { name: 'Get quote', exact: true }).isDisabled());
+    assert.deepEqual({ quotes: quoteReadCount(), simulations: fixture.simulationCalls.length, wallet: fixture.walletCalls.length, included: fixture.transactions.size }, beforeIntent, 'URL intent must not trigger a quote or transaction');
+  }
+  report.checks.push('Mobile Sell NO and Sell YES deep links open one correctly selected sheet without quoting, simulating, or dispatching a wallet transaction');
+
   // Explicit complete-set exposure and the withdrawal/claim lock require consent.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await openTicket();
   await ticket().getByRole('button', { name: 'Buy + vault', exact: true }).click();
   await quote('5'); await review();
   const dialog = page.getByRole('dialog');
@@ -222,6 +306,7 @@ try {
 
   // Adena uses the same rejection response for explicit Cancel and popup close
   // after dispatch. The dApp must retain both until Activity resolves them.
+  await openTicket();
   await ticket().getByRole('button', { name: 'Trade', exact: true }).click();
   await ticket().getByRole('button', { name: 'Buy', exact: true }).click();
   await quote('1'); await review();

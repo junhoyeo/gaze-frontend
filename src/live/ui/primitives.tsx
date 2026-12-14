@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { X, ArrowUpRight, LoaderCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { DialogFrame } from '../../app/DialogFrame';
+import { ArrowUpRight, LoaderCircle } from 'lucide-react';
 import { formatUnits } from '../core/amounts';
 
 export function amount(raw: bigint | null | undefined, suffix = ''): string {
@@ -34,13 +35,5 @@ export function External({ href, children }: { href: string; children: ReactNode
 	return <a href={href} target="_blank" rel="noreferrer" className="live-external">{children}<ArrowUpRight size={14} aria-hidden="true" /></a>;
 }
 export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-	const ref = useRef<HTMLDialogElement>(null);
-	useEffect(() => {
-		const prior = document.activeElement as HTMLElement | null;
-		ref.current?.showModal();
-		return () => { ref.current?.close(); prior?.focus(); };
-	}, []);
-	return <dialog className="live-dialog" ref={ref} aria-label={title} onCancel={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
-		<div className="live-dialog-body"><header><h2>{title}</h2><button className="icon-btn" type="button" onClick={close} aria-label="Close dialog"><X /></button></header>{children}</div>
-	</dialog>;
+	return <DialogFrame title={title} close={close} closeLabel="Close dialog" className="live-dialog"><div className="live-dialog-content">{children}</div></DialogFrame>;
 }

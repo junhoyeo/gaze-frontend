@@ -1,0 +1,39 @@
+/* Shared TradeCard supplies Practice's surface, tabs, outcome buttons and amounts. */
+.live-trade-card .ticket-question { max-width: 100%; }
+.live-trade-card .ticket-top .trade-tabs button:disabled { opacity: .4; cursor: not-allowed; }
+.live-ticket-kind { margin-left: auto; color: var(--muted); font-size: 13px; }
+.live-ticket-mode { display: flex; gap: 6px; margin: 15px 0; }
+.live-ticket-mode button { padding: 7px 11px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); font-size: 12px; }
+.live-ticket-mode button[aria-pressed=true] { color: var(--ink); border-color: var(--strong-line); background: #1b1d23; }
+.live-ticket-mode button:hover { color: var(--ink); }
+.live-trade-card .amount-input > input { width: 0; min-width: 0; }
+.live-trade-card .select-side { margin-bottom: 20px; }
+.live-ticket-exposure { color: var(--muted); font-size: 13px; line-height: 1.6; margin: -5px 0 18px; }
+.live-ticket-summary > div { font-size: 13px; }
+.live-ticket-summary dd { overflow-wrap: anywhere; }
+.live-ticket-summary .payout { margin-top: 5px; }
+.live-ticket-summary .payout dt { max-width: 58%; }
+.live-ticket-settings { margin-top: 18px; border-top: 1px solid #ffffff19; padding-top: 14px; }
+.live-ticket-settings > summary { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.live-ticket-slippage { margin-left: auto; font-size: 11px; }
+.live-ticket-settings > summary > svg { margin-left: auto; }
+.live-ticket-settings .live-ticket-slippage + svg { margin-left: 0; }
+.live-ticket-settings[open] > div { display: grid; gap: 15px; padding-top: 18px; }
+.live-ticket-settings .live-field { font-size: 13px; }
+.live-ticket-settings .live-field input { font-size: 14px; border-radius: 9px; }
+.live-ticket-settings .live-help { margin: 0; }
+.live-trade-card .live-notice { margin-top: 16px; }
+.live-trade-card .live-loading { padding: 24px 0 8px; }
+.live-ticket-footnote { font-size: 12px; line-height: 1.6; color: var(--muted); margin-top: 14px; text-align: center; }
+.live-ticket-route .live-route { padding: 22px; }
+.live-ticket-preview .live-metrics { gap: 20px 14px; }
+.live-ticket-preview .live-metric dd { font-size: 18px; }
+
+@media (max-width: 940px) {
+	.live-trade-card .amount-input > input { font-size: 22px; }
+	.live-ticket-mode button { min-height: 40px; font-size: 13px; }
+	.live-ticket-summary > div { font-size: 14px; }
+	.live-ticket-settings > summary { min-height: 28px; font-size: 14px; }
+	.live-ticket-settings .live-field input { font-size: 16px; }
+	.live-ticket-exposure, .live-ticket-footnote { font-size: 13px; }
+}

@@ -1,0 +1,38 @@
+/* The market chart shares the Practice renderer and its chart/legend/range styles. */
+.live-market-history { min-width: 0; }
+.live-market-history .chart { margin-top: 0; }
+.live-market-history .live-price-history .plot svg { width: 100%; height: 100%; display: block; }
+.live-market-history .legend button { font-size: inherit; }
+.live-market-history .chart-tooltip { min-width: 195px; }
+.live-market-history .chart-tooltip > span { font-size: 11px; color: var(--muted); }
+.live-market-history .range-bar { margin-bottom: 20px; }
+.live-history-empty { min-height: 262px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; color: var(--muted); border-bottom: 1px solid var(--line); padding: 30px 20px; }
+.live-history-empty h3 { font-size: 17px; color: var(--ink); }
+.live-history-empty p { max-width: 440px; font-size: 13px; line-height: 1.65; }
+.live-history-details { border: 1px solid var(--line); border-radius: 11px; background: linear-gradient(100deg,#10161b,#0c0f14 75%); overflow: hidden; }
+.live-history-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 12px 16px; cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
+.live-history-details > summary::-webkit-details-marker { display: none; }
+.live-history-details > summary > span { display: inline-flex; gap: 9px; align-items: center; }
+.live-history-details > summary > svg { flex-shrink: 0; transition: transform .15s ease; }
+.live-history-details[open] > summary > svg { transform: rotate(180deg); }
+.live-history-details > summary:hover { color: var(--ink); }
+.live-history-detail-body { border-top: 1px solid var(--line); display: grid; gap: 16px; padding: 18px 16px; }
+.live-history-detail-body .live-help { font-size: 12px; line-height: 1.65; }
+.live-history-detail-body input[type=range] { min-height: 32px; }
+.live-history-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0; }
+.live-history-actions > .live-help { font-size: 12px; }
+.live-history-actions .plain-btn { font-size: 12px; gap: 7px; }
+.live-history-count { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 5px; background: var(--raised); font-size: 11px; }
+.live-executed-fills .live-table { min-width: 600px; }
+.live-executed-fills .live-history-detail-body { padding: 0 0 16px; }
+.live-executed-fills .live-history-detail-body > p,.live-executed-fills .live-history-detail-body > button { margin-inline: 16px; }
+@media (max-width: 600px) {
+	.live-market-history .range-bar { margin-bottom: 16px; }
+	.live-market-history .volume { font-size: 12px; }
+	.live-history-empty { min-height: 229px; }
+	.live-history-actions { align-items: flex-start; }
+	.live-history-actions > .live-help { max-width: 175px; line-height: 1.6; }
+	.live-history-actions .plain-btn { font-size: 11px; }
+	.live-history-details > summary { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .live-history-details > summary > svg { transition: none; } }

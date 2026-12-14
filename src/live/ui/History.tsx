@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Download, History, RefreshCw } from 'lucide-react';
+import { ChevronDown, Download, History, RefreshCw } from 'lucide-react';
+import { ProbabilityChart } from '../../app/ProbabilityChart';
+import { ranges, type Range } from '../../app/market';
+import './history.css';
 import { HistoryClient } from '../history/client';
 import type { HistoricalPricePoint, HistoryAccount, HistoryCoverage, HistoryMarket, HistoryPosition, HistoryTransaction } from '../history/types';
 import { formatBps, formatRatio } from '../data/pricing';
@@ -133,39 +136,45 @@ export function MarketHistory({ desk, marketId }: { desk: LiveDesk; marketId: st
 		finally { if (epoch === request.current) setLoading(false); }
 	}
 	useEffect(() => { setPage(null); setPoints([]); setTrades([]); setPointsNext(null); setTradesNext(null); setError(''); if (client) void load(); return () => { request.current++; }; }, [client, marketId, desk.revision]);
-	return <Panel title="Market history" eyebrow="Committed prices and executed trades"><div className="live-pad live-stack">
-		{!client ? <Unavailable /> : <>
-			{page && <Coverage coverage={page.coverage} />}
-			{points.length > 0 ? <PriceHistory points={points} continuous={page?.coverage.continuous ?? false} /> : page && !loading ? <p className="live-help">No price observations have been indexed for this market.</p> : null}
-			{trades.length > 0 && <div className="live-table-wrap"><table className="live-table"><caption>Actual routed fills</caption><thead><tr><th>Time / block</th><th>Action</th><th>Collateral</th><th>Selected shares</th><th>Average execution price</th></tr></thead><tbody>{trades.map((trade, i) => <tr key={trade.hash + ':' + i}><td><span title={trade.hash}>{date(trade.timestamp)}</span><small>Block {trade.height}</small></td><td>{trade.action === 'mint-vault' ? 'Buy + vault' : trade.action === 'sell' ? 'Sell' : 'Buy'} {trade.outcome.toUpperCase()}</td><td>{exact(trade.collateralRaw)}</td><td>{exact(trade.sharesRaw, trade.outcome.toUpperCase())}{BigInt(trade.oppositeVaultSharesRaw) > 0n && <small>+ {exact(trade.oppositeVaultSharesRaw, trade.outcome === 'yes' ? 'NO in vault' : 'YES in vault')}</small>}</td><td>{trade.priceKind === 'combined-input-ratio' ? 'Combined position' : `${formatRatio(BigInt(trade.averagePriceNumerator), BigInt(trade.averagePriceDenominator), 6)} GNOT`}</td></tr>)}</tbody></table><p className="live-help">These are executed receipt amounts. Selected shares are acquired on buys and consumed on sales. Buy + vault also creates opposite-side ownership, so one directional acquisition price is not assigned to the combined input.</p></div>}
+	return <section className="live-market-history" aria-label="Market history">
+		<h2 className="sr-only">Market history</h2>
+		{!client ? <div className="live-history-empty"><History size={25} /><h3>Price history is not available yet</h3><p>Current market prices and balances remain available. This deployment has no price-history service connected.</p></div> : <>
+			{points.length > 0 ? <PriceHistory points={points} continuous={page?.coverage.continuous ?? false} coverage={page?.coverage} /> : page && !loading ? <div className="live-history-empty"><History size={25} /><h3>No recorded prices yet</h3><p>Price observations will appear here as this market is indexed.</p></div> : null}
+			{page && (!page.coverage.continuous || !page.coverage.caughtUp) && <Notice>{!page.coverage.continuous ? 'Some price history is missing. Observations are shown separately across the gaps.' : 'History is catching up. The latest market state may be newer than this chart.'}</Notice>}
 			{error && <Notice error>{error}</Notice>}{loading && <Busy>Reading market history…</Busy>}
-			<div className="live-actions"><button className="live-btn small" disabled={loading} onClick={() => void load()}><RefreshCw size={14} />Refresh history</button>{pointsNext && <button className="live-btn small" disabled={loading} onClick={() => void load('prices', pointsNext)}><History size={14} />Load older observations</button>}{tradesNext && <button className="live-btn small" disabled={loading} onClick={() => void load('trades', tradesNext)}>Load older fills</button>}</div>
+			<div className="live-history-actions"><span className="live-help">Pool spot · your fill price may differ</span><div className="live-actions"><button className="plain-btn" disabled={loading} onClick={() => void load()}><RefreshCw size={14} />Refresh history</button>{pointsNext && <button className="plain-btn" disabled={loading} onClick={() => void load('prices', pointsNext)}><History size={14} />Load older observations</button>}</div></div>
+			{(trades.length > 0 || tradesNext) && <details className="live-history-details live-executed-fills"><summary><span>Executed trades <span className="live-history-count">{trades.length}</span></span><ChevronDown size={17} /></summary><div className="live-history-detail-body">
+				<div className="live-table-wrap"><table className="live-table"><caption className="sr-only">Actual routed fills</caption><thead><tr><th>Time / block</th><th>Action</th><th>Collateral</th><th>Selected shares</th><th>Average execution price</th></tr></thead><tbody>{trades.map((trade, i) => <tr key={trade.hash + ':' + i}><td><span title={trade.hash}>{date(trade.timestamp)}</span><small>Block {trade.height}</small></td><td>{trade.action === 'mint-vault' ? 'Buy + vault' : trade.action === 'sell' ? 'Sell' : 'Buy'} {trade.outcome.toUpperCase()}</td><td>{exact(trade.collateralRaw)}</td><td>{exact(trade.sharesRaw, trade.outcome.toUpperCase())}{BigInt(trade.oppositeVaultSharesRaw) > 0n && <small>+ {exact(trade.oppositeVaultSharesRaw, trade.outcome === 'yes' ? 'NO in vault' : 'YES in vault')}</small>}</td><td>{trade.priceKind === 'combined-input-ratio' ? 'Combined position' : `${formatRatio(BigInt(trade.averagePriceNumerator), BigInt(trade.averagePriceDenominator), 6)} GNOT`}</td></tr>)}</tbody></table></div>
+				<p className="live-help">These are executed receipt amounts. Selected shares are acquired on buys and consumed on sales. Buy + vault also creates opposite-side ownership, so one directional acquisition price is not assigned to the combined input.</p>
+				{tradesNext && <button className="plain-btn" disabled={loading} onClick={() => void load('trades', tradesNext)}>Load older fills</button>}
+			</div></details>}
 		</>}
-	</div></Panel>;
+	</section>;
 }
 
-function PriceHistory({ points, continuous }: { points: HistoricalPricePoint[]; continuous: boolean }) {
-	const id = useId(), [selection, setSelection] = useState(points.length - 1);
-	useEffect(() => setSelection(points.length - 1), [points]);
-	const selected = points[Math.min(selection, points.length - 1)]!;
-	const start = BigInt(points[0]!.height), end = BigInt(points[points.length - 1]!.height), span = end - start || 1n;
-	const x = (p: HistoricalPricePoint) => 48 + Number((BigInt(p.height) - start) * 628_000n / span) / 1_000;
-	const y = (bps: number) => 20 + (10_000 - bps) / 10_000 * 180;
-	let path = '', previous: HistoricalPricePoint | null = null;
-	for (const point of points) {
-		if (point.spotYesBps === null) { previous = null; continue; }
-		path += previous && continuous ? ` H ${x(point)} V ${y(point.spotYesBps)}` : ` M ${x(point)} ${y(point.spotYesBps)}`;
-		previous = point;
-	}
-	return <div className="live-price-history live-stack"><div className="live-price-line"><strong>AMM YES spot</strong><span>{selected.spotYesBps === null ? 'Unavailable' : formatBps(selected.spotYesBps)}</span></div>
-		<svg viewBox="0 0 720 230" role="img" aria-labelledby={id + '-title'}><title id={id + '-title'}>Committed AMM YES spot from block {start.toString()} to {end.toString()}. Select a block below for exact values.</title>
-			{[0, 5_000, 10_000].map(bps => <g key={bps}><line x1="48" x2="676" y1={y(bps)} y2={y(bps)} stroke="currentColor" opacity="0.12" /><text x="0" y={y(bps) + 4} fill="currentColor" fontSize="12">{bps / 100}%</text></g>)}
-			<path d={path} fill="none" stroke="var(--yes)" strokeWidth="2.5" />
-			{points.map((point, i) => point.spotYesBps === null ? null : <circle key={point.height} cx={x(point)} cy={y(point.spotYesBps)} r={point === selected ? 5 : 2.5} fill="var(--yes)" onMouseEnter={() => setSelection(i)} onClick={() => setSelection(i)}><title>Block {point.height}: {formatBps(point.spotYesBps)}</title></circle>)}
-			<text x="48" y="225" fill="currentColor" fontSize="12">Block {start.toString()}</text><text x="676" y="225" textAnchor="end" fill="currentColor" fontSize="12">Block {end.toString()}</text>
-		</svg>
-		<label className="live-field" htmlFor={id}>Select historical block<input id={id} type="range" min={0} max={points.length - 1} value={Math.min(selection, points.length - 1)} onChange={event => setSelection(Number(event.target.value))} aria-valuetext={`Block ${selected.height}, ${selected.spotYesBps === null ? 'spot unavailable' : formatBps(selected.spotYesBps)}`} /></label>
-		<output htmlFor={id} className="live-help">Block {selected.height} · {date(selected.timestamp)} · YES reserve {exact(selected.reserveYesRaw, 'shares')} · NO reserve {exact(selected.reserveNoRaw, 'shares')}{selected.resolved ? ` · resolved ${selected.outcome ? 'YES' : 'NO'}` : ''}.</output>
-		<p className="live-help">Each point comes from committed pool state. The line holds that spot until the next observation; no candles or intermediate trades are inferred.{!continuous ? ' Missing history is shown as separate points.' : ''} Your order’s average execution price can differ from the pool spot.</p>
+const historyDuration: Record<Range, number> = { '1D': 86_400_000, '1W': 7 * 86_400_000, '1M': 30 * 86_400_000, ALL: Infinity };
+
+function PriceHistory({ points, continuous, coverage }: { points: HistoricalPricePoint[]; continuous: boolean; coverage?: HistoryCoverage }) {
+	const id = useId();
+	const [range, setRange] = useState<Range>('ALL');
+	const visible = useMemo(() => {
+		const cutoff = Date.now() - historyDuration[range];
+		return points.filter(point => Date.parse(point.timestamp) >= cutoff);
+	}, [points, range]);
+	const [selection, setSelection] = useState(visible.length - 1);
+	useEffect(() => setSelection(visible.length - 1), [visible]);
+	const index = Math.max(0, Math.min(selection, visible.length - 1));
+	const selected = visible[index];
+	const series = useMemo(() => [{ id: 'yes', label: 'AMM YES spot', color: 'var(--yes)', interpolation: continuous ? 'step' as const : 'points' as const,
+		points: visible.map(point => ({ time: Date.parse(point.timestamp), value: point.spotYesBps === null ? null : point.spotYesBps / 100, detail: `Block ${point.height}` })) }], [visible, continuous]);
+	return <div className="live-price-history">
+		{visible.length > 0 ? <ProbabilityChart key={range} series={series} selected="yes" range={range} selectedIndex={index} onInspect={setSelection} sliderLabel="Historical chart time, use arrow keys to explore blocks" formatValue={value => value === null ? 'Unavailable' : formatBps(Math.round(value * 100))} /> : <div className="live-history-empty"><History size={25} /><h3>No recorded prices in this period</h3><p>Choose a longer period or load older observations.</p></div>}
+		<div className="range-bar"><div className="volume" title="Recorded observations in the selected period of loaded history"><strong>{visible.length.toLocaleString('en-US')}</strong> observations</div><div className="ranges" role="group" aria-label="Chart period">{ranges.map(value => <button type="button" key={value} onClick={() => setRange(value)} aria-pressed={value === range}>{value === 'ALL' ? 'All' : value}</button>)}</div></div>
+		<details className="live-history-details"><summary><span><History size={16} />History details</span><ChevronDown size={17} /></summary><div className="live-history-detail-body">
+			{selected && <><label className="live-field" htmlFor={id}>Select historical block<input id={id} type="range" min={0} max={visible.length - 1} value={index} onChange={event => setSelection(Number(event.target.value))} aria-valuetext={`Block ${selected.height}, ${selected.spotYesBps === null ? 'spot unavailable' : formatBps(selected.spotYesBps)}`} /></label>
+			<output htmlFor={id} className="live-help">Block {selected.height} · {date(selected.timestamp)} · YES reserve {exact(selected.reserveYesRaw, 'shares')} · NO reserve {exact(selected.reserveNoRaw, 'shares')}{selected.resolved ? ` · resolved ${selected.outcome ? 'YES' : 'NO'}` : ''}.</output></>}
+			{coverage && <Coverage coverage={coverage} />}
+			<p className="live-help">Every point is an observed pool spot. The step line holds the last observation until the next one; no intermediate trades or candles are inferred. Missing observations break the line. All shows the loaded history; use Load older observations when available to extend it.</p>
+		</div></details>
 	</div>;
 }
