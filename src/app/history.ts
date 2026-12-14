@@ -9,11 +9,11 @@ const interval = { '1D': hour / 4, '1W': hour, '1M': hour * 3, ALL: day } as con
 // These are illustrative practice paths, never exchange data.
 const paths: Record<string, number[]> = {
 	'openai-2027': [
-		17, 9, 11, 10, 12, 8, 19, 14, 16, 13, 23, 18, 28, 26, 14, 12, 16, 9, 10, 14, 8, 11, 7, 5, 7, 3, 4, 5, 3, 4,
+		17, 9, 11, 10, 12, 8, 19, 14, 16, 13, 23, 18, 28, 26, 14, 12, 16, 9, 10, 14, 8, 11, 7, 5, 7, 3, 4, 5, 7, 6,
 	],
 	'openai-2028': [
 		33, 29, 34, 33, 38, 42, 37, 31, 34, 42, 43, 39, 45, 52, 50, 38, 36, 45, 37, 32, 35, 28, 33, 37, 29, 27, 34, 31,
-		38, 41,
+		30, 29,
 	],
 };
 
@@ -62,10 +62,15 @@ export function historyFor(market: Market, range: Range) {
 	const from = Math.max(opened, asOf - span[range]);
 	const step = Math.min(interval[range], (asOf - from) / 90);
 	const count = Math.round((asOf - from) / step);
+	// Deadlines are nested and listed earliest first. A later date includes
+	// every event that would settle Yes by the previous date.
+	const earlier: number[] = [];
 	return market.contracts.map((contract) => {
 		const points: Point[] = Array.from({ length: count + 1 }, (_, i) => {
 			const time = from + Math.round(((asOf - from) * i) / count);
-			return { time, value: seriesValue(contract, opened, time) };
+			const value = Math.max(earlier[i] ?? 0, seriesValue(contract, opened, time));
+			earlier[i] = value;
+			return { time, value };
 		});
 		return { contract, points };
 	});

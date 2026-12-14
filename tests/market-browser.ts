@@ -57,18 +57,18 @@ try {
 	await button('Before 2028').click();
 	const depth = page.locator('.depth');
 	await scan('order book');
-	await size.fill('37');
+	await size.fill('32');
 	await size.press('Enter');
 	await button('Confirm practice buy').waitFor();
 	await button('No', depth).click();
 	assert.equal(await size.inputValue(), '');
 	assert(await button('Review order', ticket).isDisabled());
 	await button('Yes', depth).click();
-	await size.fill('37');
+	await size.fill('32');
 	await confirm('buy');
-	assert.equal((await account()).cash, 96300);
+	assert.equal((await account()).cash, 96800);
 	assert.deepEqual((await account()).positions, [
-		{ contractId: 'openai-2028', outcome: 'yes', shares: 100, cost: 3700 },
+		{ contractId: 'openai-2028', outcome: 'yes', shares: 100, cost: 3200 },
 	]);
 	await scan('receipt');
 	await button('No', depth).click();
@@ -85,7 +85,7 @@ try {
 	await page.getByRole('button', { name: /^Open orders/ }).click();
 	await page.getByRole('button', { name: /^Cancel Yes/ }).click();
 	assert.equal((await account()).orders.length, 0);
-	assert.equal((await account()).cash, 96300);
+	assert.equal((await account()).cash, 96800);
 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await button('Positions').click();
@@ -101,7 +101,7 @@ try {
 	const updated = await account();
 	assert.equal(updated.positions[0].shares, 60);
 	assert.equal(updated.fills.at(-1)?.pnl, -80);
-	assert.equal(updated.cash, 97700);
+	assert.equal(updated.cash, 98000);
 	await button('Done').click();
 	await button('Open menu').click();
 	await page.getByRole('dialog').getByRole('link', { name: 'Markets' }).click();

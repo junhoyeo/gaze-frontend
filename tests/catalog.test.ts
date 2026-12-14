@@ -27,6 +27,14 @@ test('history, price change and exports share the same observation times', () =>
 				expect(points.at(-1)).toEqual({ time: asOf, value: contract.chance });
 				if (range === '1D') expect(points[0].value).toBe(contract.chance - contract.change);
 			}
+			for (const [index, later] of series.entries()) {
+				if (!index) continue;
+				const earlier = series[index - 1];
+				expect(Date.parse(earlier.contract.closes)).toBeLessThan(Date.parse(later.contract.closes));
+				expect(
+					earlier.points.every((p, i) => p.time === later.points[i].time && p.value <= later.points[i].value),
+				).toBeTrue();
+			}
 			const csv = historyCSV(series).trim().split('\r\n');
 			expect(csv).toHaveLength(series[0].points.length + 1);
 			expect(csv.at(-1)).toBe([new Date(asOf).toISOString(), ...m.contracts.map((c) => c.chance)].join(','));

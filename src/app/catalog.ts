@@ -25,7 +25,7 @@ export const markets: Market[] = [
 		category: 'Companies',
 		title: 'Will OpenAI replace Sam Altman as CEO?',
 		opened,
-		contracts: [deadline('openai', '2027', 2, -2, 184960, iris), deadline('openai', '2028', 37, -4, 92138)],
+		contracts: [deadline('openai', '2027', 5, -1, 128410, iris), deadline('openai', '2028', 32, 3, 81660)],
 		brief: 'Each deadline settles separately. An interim appointment alone does not count.',
 		about:
 			'A change in leadership can happen in stages. These contracts ask when OpenAI will first name a permanent chief executive other than Sam Altman. A transition in 2027 would settle the first contract No and the second Yes.',
@@ -73,11 +73,11 @@ export const markets: Market[] = [
 		category: 'Economy',
 		title: 'Will the Fed lower interest rates?',
 		opened: '2026-12-01T00:00:00Z',
-		contracts: [deadline('fed', '2027', 24, -3, 195204)],
+		contracts: [{ ...deadline('fed', '2027', 24, -3, 195204), label: 'Q1 2027', closes: '2027-04-01T00:00:00Z' }],
 		brief: 'A lower upper bound for the federal funds target range counts as a cut.',
 		about:
 			'The Federal Open Market Committee sets a target range for the federal funds rate. This market compares official decisions, not changes in market yields.',
-		rule: 'Yes if the FOMC announces a reduction in the upper bound of its federal funds target range during December 2026. Otherwise, No.',
+		rule: 'Yes if the FOMC announces a reduction in the upper bound of its federal funds target range during the first quarter of 2027. Otherwise, No.',
 		source: { label: 'Federal Reserve', url: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' },
 	},
 	{
