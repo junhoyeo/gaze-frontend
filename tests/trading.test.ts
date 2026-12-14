@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { contracts as examples } from '../src/app/catalog';
 import type { Contract, Direction } from '../src/app/market';
 import {
 	availableCash,
@@ -57,6 +58,20 @@ describe('book', () => {
 });
 
 describe('market orders', () => {
+	test('can close a full starting balance purchase in a single sale on every sample book', () => {
+		for (const contract of examples) {
+			for (const outcome of ['yes', 'no'] as const) {
+				const full = newAccount();
+				const position = place(full, contract, { outcome, direction: 'buy', mode: 'amount', quantity: full.cash }, 1);
+				const quantity = availableShares(position, contract.id, outcome);
+				const result = place(position, contract, { outcome, direction: 'sell', mode: 'shares', quantity }, 2);
+				expect(result.positions).toHaveLength(0);
+				expect(result.cash).toBeGreaterThan(position.cash);
+				expect(result.cash).toBeLessThan(full.cash);
+			}
+		}
+	});
+
 	test('buys shares at each ask price, and the book is not used up', () => {
 		const draft = buyYes('shares', 300);
 		const levels = [
@@ -80,18 +95,18 @@ describe('market orders', () => {
 		expect(quote(newAccount(), tight, buyYes('amount', 10_000))).toMatchObject({ error: null, shares: 212, cost: 9964, total: 9964 });
 		expect(quote(newAccount(), tight, buyYes('amount', 10_058))).toMatchObject({ error: null, shares: 213, cost: 10_011 });
 		expect(place(newAccount(), tight, buyYes('amount', 10_000), 0).cash).toBe(100_000 - 9964);
-		expect(quote(newAccount(), thin, buyYes('amount', 29_994))).toMatchObject({ error: null, shares: 304, cost: 29_994 });
-		expect(quote(newAccount(), thin, buyYes('amount', 29_995)).error).toBe(
-			'The book offers 304 Yes shares for 299.94 GNOT in all. Lower the amount or set a limit price.',
-		);
+		const cost = 98 * 3333 + 99 * 24810;
+		const funded = { ...newAccount(), cash: cost + 1 };
+		expect(quote(funded, thin, buyYes('amount', cost))).toMatchObject({ error: null, shares: 28143, cost });
+		expect(quote(funded, thin, buyYes('amount', cost + 1)).error).toContain('The book offers 28143 Yes shares');
 		expect(quote(newAccount(), tight, buyYes('amount', 46)).error).toBe('This amount is too small to buy one Yes share.');
 	});
 
 	test('stops at the cash and the depth available', () => {
 		expect(quote(newAccount(), tight, buyYes('shares', 2041))).toMatchObject({ error: null, cost: 99_965 });
-		expect(quote(newAccount(), tight, buyYes('shares', 2042)).error).toBe('This order needs 1000.15 GNOT, but only 1000.00 GNOT is available.');
+		expect(quote(newAccount(), tight, buyYes('shares', 2042)).error).toBe('This order needs 1,000.15 GNOT, but only 1,000.00 GNOT is available.');
 		expect(quote(newAccount(), tight, buyYes('amount', 100_001)).error).toBe(
-			'This order needs 1000.01 GNOT, but only 1000.00 GNOT is available.',
+			'This order needs 1,000.01 GNOT, but only 1,000.00 GNOT is available.',
 		);
 		expect(quote(newAccount(), tight, buyYes('shares', 3023)).error).toBe(
 			'Only 3022 Yes shares are offered. Lower the quantity or set a limit price.',
@@ -100,18 +115,18 @@ describe('market orders', () => {
 
 	test('sells at each bid, credits the proceeds and realizes profit or loss on average cost', () => {
 		const bought = place(newAccount(), tight, buyYes('shares', 300), 0);
-		const once = place(bought, tight, sellYes('shares', 100), 1);
-		expect(once.cash).toBe(85_813 + 4600);
-		expect(once.fills.at(-1)).toMatchObject({ direction: 'sell', price: 46, shares: 100, pnl: 4600 - 4729 });
-		expect(once.positions).toEqual([{ contractId: tight.id, outcome: 'yes', shares: 200, cost: 14187 - 4729 }]);
+		const once = place(bought, tight, sellYes('shares', 50), 1);
+		expect(once.cash).toBe(85_813 + 2300);
+		expect(once.fills.at(-1)).toMatchObject({ direction: 'sell', price: 46, shares: 50, pnl: 2300 - 2365 });
+		expect(once.positions).toEqual([{ contractId: tight.id, outcome: 'yes', shares: 250, cost: 14187 - 2365 }]);
 
-		const closed = place(once, tight, sellYes('shares', 200), 2);
+		const closed = place(once, tight, sellYes('shares', 250), 2);
 		expect(closed.fills.slice(-2).map((f) => [f.price, f.shares, f.pnl])).toEqual([
-			[46, 185, -239],
-			[45, 15, -34],
+			[46, 213, -274],
+			[45, 37, -85],
 		]);
 		expect(closed.positions).toEqual([]);
-		expect(closed.cash - 100_000).toBe(-129 - 239 - 34);
+		expect(closed.cash - 100_000).toBe(-65 - 274 - 85);
 
 		// The same contract after its price rose: Yes bids now start at 60.
 		const sold = place(bought, { ...tight, yes: 61, no: 40 }, sellYes('shares', 300), 3);
@@ -190,10 +205,10 @@ describe('limit orders', () => {
 	});
 
 	test('rest what the depth cannot fill and stop at the cash', () => {
-		expect(quote(newAccount(), thin, buyYes('limit', 400, 99))).toMatchObject({ error: null, filled: 304, resting: 96, total: 29_994 + 96 * 99 });
+		expect(quote(newAccount(), tight, buyYes('limit', 400, 47))).toMatchObject({ error: null, filled: 213, resting: 187, total: 400 * 47 });
 		expect(quote(newAccount(), tight, buyYes('limit', 2500, 40)).error).toBeNull();
 		expect(quote(newAccount(), tight, buyYes('limit', 2501, 40)).error).toBe(
-			'This order needs 1000.40 GNOT, but only 1000.00 GNOT is available.',
+			'This order needs 1,000.40 GNOT, but only 1,000.00 GNOT is available.',
 		);
 	});
 

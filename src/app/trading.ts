@@ -1,4 +1,5 @@
 import type { Contract, Direction, Outcome } from './market';
+import { money, sideName as title } from './format';
 
 /*
  * Practice trading against example order depth. Money is integer hundredths of a practice GNOT, shares
@@ -78,17 +79,26 @@ export type Quote = {
 
 const PAYOUT = 100;
 const START = 100_000;
-/** The value, in hundredths, that the example book offers at each of five prices from the best one. */
+/** Notional depth in hundredths of a practice GNOT at five levels on the cheaper outcome. */
 const DEPTH = [10_000, 20_000, 30_000, 40_000, 50_000];
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const gnot = (hundredths: number) => `${(hundredths / 100).toFixed(2)} GNOT`;
-const title = (outcome: Outcome) => (outcome === 'yes' ? 'Yes' : 'No');
+const gnot = (hundredths: number) => `${money(hundredths)} GNOT`;
 
 /** The example book for one outcome. Asks rise and bids fall from index 0, the best price on each side. */
 export function book(contract: Contract, outcome: Outcome): { asks: Level[]; bids: Level[] } {
-	const offers = (best: number) =>
-		DEPTH.map((value, i) => ({ price: best + i, size: Math.round(value / (best + i)) })).filter((l) => l.price < PAYOUT);
+	// Quote the same total shares on both outcomes so one practice order can
+	// also close the resulting position. Combine levels at the 0.99 boundary.
+	const cheaper = Math.min(contract.yes, contract.no);
+	const offers = (best: number) => {
+		const levels: Level[] = [];
+		for (const [i, value] of DEPTH.entries()) {
+			const size = Math.round(value / (cheaper + i));
+			if (best + i < PAYOUT) levels.push({ price: best + i, size });
+			else levels[levels.length - 1].size += size;
+		}
+		return levels;
+	};
 	return {
 		asks: offers(contract[outcome]),
 		// A bid for one outcome is an offer of the other at the complementary price.
