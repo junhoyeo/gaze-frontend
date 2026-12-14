@@ -155,7 +155,23 @@ The comparison with 1,400 USDC settled YES. The opposite comparison settled NO f
 
 The pair’s elapsed time exceeded the header interval by 1,176 seconds. The first observation was 1,212 seconds old at its block, and the second was 36 seconds old. The difference in those ages adds 1,176 seconds to the 600-second header interval. Waiting longer between requests gave the pair a chance to update. It did not set the averaging window or make the observed blocks final.
 
+## Update (2026-12-14): proof arguments in wallet messages
+
+The node runs above used Gno scripts. The development code now accepts a proof in a direct wallet message. Scripts that settle a market must also use the new string arguments instead of lists. A message cannot carry a list of strings, so the wallet joins the hex nodes of each proof with commas. It keeps the order returned by `eth_getProof`. The [wallet examples](/blog/what-a-wallet-sends/#each-proof-travels-as-one-string) show the arguments and a local storage settlement.
+
+To measure the extra work, we repeated three average settlements with the same Gno test setup on either side of the change. Each measurement excludes the common setup. The last column is the difference between string and list inputs. The first two calls submit all six proofs. The last reads a recorded average.
+
+| Settlement | List arguments | String arguments | Extra gas |
+| --- | ---: | ---: | ---: |
+| First market from proofs | 414,324,953 | 446,411,637 | 32,086,684 |
+| Second market from proofs | 409,949,477 | 442,036,161 | 32,086,684 |
+| Third market from the record | 8,472,578 | 8,472,578 | 0 |
+
+The two proof calls cost 7.74 and 7.83 percent more in these tests. Each account proof is split twice because it is used for two storage slots. The last call does not parse a proof. The earlier table in this post used a different test setup. Comparing its numbers directly with the new ones would include a difference in setup cost. None of these test gas figures is the fee a user paid.
+
+For a separate [test of direct wallet messages](/blog/what-a-wallet-sends/#direct-settlement-from-a-wallet), we used recorded proofs at Ethereum blocks 26,603,408 and 26,603,418. Those inputs gave an average of about 1,449.20 USDC per WETH. The live run above used blocks 26,624,185 and 26,624,235 and gave about 1,475.54 USDC per WETH. One market settled from six proofs for 476,845,952 gas. A second market with the same comparison settled from the record for 31,727,141 gas. Both reported YES. These are transactions from a separate run at `79af81d`, with market creation in earlier blocks. They are not the `gno test` numbers above.
+
 ## Not verified
 
-- A breakdown of the node transaction gas. The node rows are whole `gnokey maketx run` transactions and include work that the `gno test` rows do not, such as market creation in the last row.
+- A breakdown of the node transaction gas. The live script and the direct-message runs used different proofs. Some script transactions also included market creation, which the direct settlement measurements exclude. Their gas difference does not isolate the cost of the message format.
 - Finality of the blocks in the live run. The registry leaves finality to the relayers.
