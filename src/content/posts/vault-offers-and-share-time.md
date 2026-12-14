@@ -299,14 +299,15 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 
 ### Withdrawing shares and claiming proceeds after six hours
 
-The deposit landed on December 13 at 21:47:47 UTC. The resolver closed the market about half an hour later, but the cooldown still ran until 03:47:47 UTC on December 14. The node refused another claim with 298 seconds left and another withdrawal with 297 seconds left. The router's countdown matched the time left on the chain in all 60 observations before expiry in the final phase.
+The deposit landed on December 13 at 21:47:47 UTC. The resolver closed the market about half an hour later, but the cooldown still ran until 03:47:47 UTC on December 14. The node refused another claim with 298 seconds left and another withdrawal with 297 seconds left. We read the countdown 60 times in the final minutes. Each reading matched the deadline minus the chain time returned by the same query.
 
-When the countdown reached zero, the wallet preview showed 50,000 YES to withdraw and 116,510 ugnot to claim. Our first withdrawal attempt stopped in simulation. It needed 103,604,462 gas against a limit of 100,000,000. The simulation printed an event, but the chain included no transaction. The share and collateral balances were unchanged.
+When the countdown reached zero, the wallet preview showed 50,000 YES to withdraw and 116,510 ugnot to claim. Our first withdrawal attempt stopped in simulation. It needed 103,604,462 gas against a limit of 100,000,000. The simulation printed `VaultWithdraw`, but it reported height zero and no transaction hash. The chain included no withdrawal from that attempt. The share and collateral balances were unchanged.
 
 We raised the requested gas limit to 200,000,000 and made separate follow-up calls on **the same chain and the same deposit**. We did not start a new clock. The times below include the time we spent checking the simulation and preparing those calls.
 
 - **21,831 seconds after the deposit**, at block 19,803, the owner withdrew the remaining 50,000 YES. The withdrawal returned two numbers: `50000 116510`. Only the first represented a transfer. The second was the collateral now pending. The router still held 116,510 ugnot.
-- **21,832 seconds after the deposit**, at block 19,805, the router transferred 116,510 ugnot to the owner. Nothing remained to collect. The node refused a second claim and a second withdrawal. Another finalization paid zero.
+- **21,832 seconds after the deposit**, at block 19,805, the router transferred 116,510 ugnot to the owner. Nothing remained to collect. The node refused both repeat calls.
+- **21,887 seconds after the deposit**, at block 19,860, another finalization paid zero.
 
 This evidence comes from the original run and follow-up transactions, not a single uninterrupted test. The same account played all the roles. A [separate Gno test with six accounts](/blog/when-a-vault-position-can-disappear/) checked who received each asset using a simulated clock.
 
