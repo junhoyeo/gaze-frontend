@@ -42,6 +42,23 @@ At the end of a successful claim or withdrawal, the router checks both sides of 
 
 The router does not delete anything on a timer. Closing the market does not do it. Finalizing a market does not do it either. In particular, the market can finish settlement with a provider absent, and the provider can still collect afterward.
 
+## Who gets the shares and who gets the money?
+
+A test with one account in every role can miss a payment to the wrong address. Suppose the owner asks the router to send the shares to one person and the collateral to another. Paying the owner instead would leave the same total in circulation. Checking only the router's balance would miss the mistake.
+
+We ran a separate Gno test with six accounts: the resolver, the owner, the buyer, two recipients and the treasury. The owner deposited 100,000 YES. The vault sold 50,000 of them for 26,510 ugnot. The resolver closed the market early, resolved it to YES and finalized it while the owner was away. The treasury received nothing. The owner's claim included the entire 90,000 ugnot incentive budget.
+
+| Time since deposit on the test clock | What happened | What the router still owed the owner |
+| --- | --- | --- |
+| 1,800 seconds | Sale, close, resolution and finalization | 50,000 YES and 116,510 ugnot |
+| 21,595 seconds | The router refused both withdrawal and claim | 50,000 YES and 116,510 ugnot |
+| 21,600 seconds | The first recipient received 50,000 YES | 116,510 ugnot |
+| Same block | The second recipient received 116,510 ugnot | Nothing. The router removed the record. |
+
+The withdrawal accounted for the incentive. At that point `HasUnrealizedReward` was false, but the owner still had **116,510 ugnot to collect**. A wallet that checked only that flag would have missed the entire payment. A second finalization moved nothing.
+
+The test checked the router and all six accounts after each transfer. It advanced a simulated clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
+
 ## Eight markets, 72 positions
 
 We compared two development revisions, `f08a8a4` before removal and `5cc89f9` with it. These were Gno tests, not a production deployment. The test opened eight markets. Each had nine providers, an initial pool seed of 10,000,000 ugnot, an incentive budget of 1,000,003 ugnot and 16 rounds in which a provider replenished the YES side and the vault sold all but one share. We used the same accounts, amounts, descriptions, calls and block times on the earlier code and the version with removal.
