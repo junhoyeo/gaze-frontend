@@ -24,3 +24,7 @@ pnpm-debug.log*
 .idea/
 .vercel
 .env*.local
+
+# Per-node deployment identities and browser acceptance output
+public/deployments/local.json
+test-results/

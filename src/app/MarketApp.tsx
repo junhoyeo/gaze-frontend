@@ -26,6 +26,7 @@ import { asOf } from './market';
 type Overlay = 'search' | 'account' | 'menu' | null;
 const links = [
 	{ href: '/app/markets/', label: 'Markets', icon: TrendingUp },
+	{ href: '/app/live/markets/', label: 'Live', icon: TrendingUp },
 	{ href: '/app/watchlist/', label: 'Watchlist', icon: Bookmark },
 	{ href: '/app/portfolio/', label: 'Portfolio', icon: BriefcaseBusiness },
 	{ href: '/blog/', label: 'Research', icon: BookOpen },

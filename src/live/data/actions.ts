@@ -1,0 +1,180 @@
+import { int64Amount } from '../core/amounts';
+import { assertGnoAddress } from '../core/encoding';
+import type { DeploymentManifest } from '../core/manifest';
+import { makeCall, type MsgCall } from '../core/messages';
+
+export interface ActionContext {
+  manifest: DeploymentManifest;
+  account: string;
+  recipient?: string;
+}
+
+interface MarketAction { marketId: string }
+interface TradeParams extends MarketAction {
+  input: bigint;
+  minOutput: bigint;
+  bookLimitBps: number;
+  deadline: bigint;
+}
+export interface BuyParams extends TradeParams { buyYes: boolean }
+export interface SellParams extends TradeParams { sellYes: boolean }
+export interface MintParams extends MarketAction { keepYes: boolean; input: bigint; deadline: bigint }
+export interface LimitParams extends MarketAction { isYes: boolean; input: bigint; priceBps: number }
+export interface BookParams extends MarketAction { isYes: boolean; isBid: boolean; priceBps: number }
+export interface VaultParams extends MarketAction { isYes: boolean; amount: bigint; deadline: bigint }
+
+/** Ordinary Trade always disables the on-chain mint-and-vault fallback. */
+export function buyTrade(context: ActionContext, params: BuyParams): MsgCall {
+  return buyWithPolicy(context, { ...params, allowVaultMint: false });
+}
+
+/** Advanced route policy, requiring a separate explicit confirmation in the UI. */
+export function buyWithPolicy(context: ActionContext, params: BuyParams & { allowVaultMint: boolean }): MsgCall {
+  return call(context, 'router', 'BuyWithPolicy', [
+    marketId(params.marketId), boolean(params.buyYes), int64Amount(params.input),
+    int64Amount(params.minOutput), bookLimit(params.bookLimitBps), recipient(context),
+    boolean(params.allowVaultMint), deadline(params.deadline),
+  ], params.input);
+}
+
+export function sellTrade(context: ActionContext, params: SellParams): MsgCall {
+  return call(context, 'router', 'SellWithSweep', [
+    marketId(params.marketId), boolean(params.sellYes), int64Amount(params.input),
+    int64Amount(params.minOutput), bookLimit(params.bookLimitBps), recipient(context), deadline(params.deadline),
+  ]);
+}
+
+/** Explicit Buy + vault splits the full amount and credits both outcomes. */
+export function mintAndVault(context: ActionContext, params: MintParams): MsgCall {
+  return call(context, 'router', 'MintAndVaultWithDeadline', [
+    marketId(params.marketId), int64Amount(params.input), boolean(params.keepYes), recipient(context), deadline(params.deadline),
+  ], params.input);
+}
+
+/** Deposit owned shares into the pooled ask level. This creates no new pair. */
+export function limitAsk(context: ActionContext, params: LimitParams): MsgCall {
+  return call(context, 'orderbook', 'DepositShares', [
+    marketId(params.marketId), boolean(params.isYes), int64Amount(params.input), price(params.priceBps), recipient(context),
+  ]);
+}
+
+/** Bid input is collateral escrow, not a desired-share quantity. */
+export function limitBid(context: ActionContext, params: LimitParams): MsgCall {
+  return call(context, 'orderbook', 'CreateBidPool', [
+    marketId(params.marketId), int64Amount(params.input), boolean(params.isYes), price(params.priceBps), recipient(context),
+  ], params.input);
+}
+
+export function claimBook(context: ActionContext, params: BookParams): MsgCall {
+  return call(context, 'orderbook', params.isBid ? 'ClaimBidShares' : 'ClaimProceeds', [
+    marketId(params.marketId), boolean(params.isYes), price(params.priceBps), recipient(context),
+  ]);
+}
+
+/** Zero explicitly selects all whole remaining units in this pooled position. */
+export function withdrawBook(context: ActionContext, params: BookParams & { amount?: bigint }): MsgCall {
+  return call(context, 'orderbook', params.isBid ? 'WithdrawFromBidPool' : 'WithdrawFromPool', [
+    marketId(params.marketId), boolean(params.isYes), price(params.priceBps), int64Amount(params.amount ?? 0n, true), recipient(context),
+  ]);
+}
+
+/** Close a depleted cycle and collect its remaining payout. */
+export function exitBook(context: ActionContext, params: BookParams): MsgCall {
+  return call(context, 'orderbook', params.isBid ? 'ExitDepletedBidPool' : 'ExitDepletedAskPool', [
+    marketId(params.marketId), boolean(params.isYes), price(params.priceBps), recipient(context),
+  ]);
+}
+
+export function migrateBook(context: ActionContext, params: BookParams & { newPriceBps: number; amount?: bigint }): MsgCall {
+  if (params.priceBps === params.newPriceBps) throw new Error('Choose a different pooled price level.');
+  return call(context, 'orderbook', params.isBid ? 'MigrateBidPosition' : 'MigrateAskPosition', [
+    marketId(params.marketId), boolean(params.isYes), price(params.priceBps), price(params.newPriceBps),
+    int64Amount(params.amount ?? 0n, true), recipient(context),
+  ]);
+}
+
+export function depositVault(context: ActionContext, params: VaultParams): MsgCall {
+  return call(context, 'router', 'DepositToVaultWithDeadline', [
+    marketId(params.marketId), boolean(params.isYes), int64Amount(params.amount), recipient(context), deadline(params.deadline),
+  ]);
+}
+
+/** This amount is a positive upper bound; zero is not the vault's all sentinel. */
+export function withdrawVault(context: ActionContext, params: VaultParams): MsgCall {
+  return call(context, 'router', 'WithdrawFromVaultWithDeadline', [
+    marketId(params.marketId), boolean(params.isYes), int64Amount(params.amount), recipient(context), deadline(params.deadline),
+  ]);
+}
+
+/** A single existing API collects proceeds and rewards across both vault sides. */
+export function claimVault(context: ActionContext, params: MarketAction): MsgCall {
+  return call(context, 'router', 'ClaimProceeds', [marketId(params.marketId), recipient(context)]);
+}
+
+export function split(context: ActionContext, params: MarketAction & { amount: bigint }): MsgCall {
+  return call(context, 'pamm', 'Split', [marketId(params.marketId), int64Amount(params.amount), recipient(context)], params.amount);
+}
+
+/** Up to amount pairs are merged, bounded by actual YES and NO wallet balances. */
+export function merge(context: ActionContext, params: MarketAction & { amount: bigint }): MsgCall {
+  return call(context, 'pamm', 'Merge', [marketId(params.marketId), int64Amount(params.amount), recipient(context)]);
+}
+
+/** No amount means all winning wallet shares; an amount redeems that exact size. */
+export function redeem(context: ActionContext, params: MarketAction & { amount?: bigint }): MsgCall {
+  return params.amount === undefined
+    ? call(context, 'pamm', 'Claim', [marketId(params.marketId), recipient(context)])
+    : call(context, 'pamm', 'ClaimAmount', [marketId(params.marketId), int64Amount(params.amount), recipient(context)]);
+}
+
+/** Permissionless after trading closes; it does not resolve the market. */
+export function settleBudget(context: ActionContext, params: MarketAction): MsgCall {
+  return call(context, 'router', 'SettleRebalanceBudget', [marketId(params.marketId)]);
+}
+
+/** Treasury settlement after resolution; user-owned deposits remain claimable. */
+export function finalizeMarket(context: ActionContext, params: MarketAction): MsgCall {
+  return call(context, 'router', 'FinalizeMarket', [marketId(params.marketId)]);
+}
+
+export function fundIncentives(context: ActionContext, params: MarketAction & { amount: bigint }): MsgCall {
+  return call(context, 'router', 'FundBudget', [marketId(params.marketId), int64Amount(params.amount)], params.amount);
+}
+
+export function marketId(value: string): string {
+  if (!/^[a-f0-9]{64}$/.test(value)) throw new Error('Market ID must be the canonical 32-byte on-chain ID.');
+  return value;
+}
+
+export function bookLimit(value: number): string {
+  // The router's 0 sentinel skips the book. 10,000 is also accepted on-chain,
+  // but disallowed here because it deceptively resembles an unrestricted ceiling.
+  if (!Number.isSafeInteger(value) || value < 0 || value >= 10_000) throw new Error('Book limit must be 0 (skip) or 1–9,999 bps.');
+  return String(value);
+}
+
+export function deadline(value: bigint): string {
+  return int64Amount(value);
+}
+
+function price(value: number): string {
+  if (value === 0) throw new Error('A pooled limit price must be 1–9,999 bps.');
+  return bookLimit(value);
+}
+
+function boolean(value: boolean): string {
+  if (typeof value !== 'boolean') throw new Error('Native boolean arguments must be explicit.');
+  return value ? 'true' : 'false';
+}
+
+function recipient(context: ActionContext): string {
+  return assertGnoAddress(context.recipient ?? context.account);
+}
+
+function call(context: ActionContext, realm: 'router' | 'pamm' | 'orderbook', functionName: string, args: string[], sendRaw = 0n): MsgCall {
+  return makeCall({
+    caller: context.account,
+    packagePath: context.manifest.realms[realm], functionName, args, sendRaw,
+    maxDepositRaw: context.manifest.gas.maxDepositRaw,
+  });
+}

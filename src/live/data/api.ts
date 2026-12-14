@@ -1,0 +1,145 @@
+import { int64Amount } from '../core/amounts';
+import { assertGnoAddress, gnoString, record } from '../core/encoding';
+import type { DeploymentManifest } from '../core/manifest';
+import { bookLimit, deadline, marketId } from './actions';
+import { hasPosition } from './pricing';
+import { decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote } from './schema';
+import type {
+  BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
+  PortfolioPage, RouteQuote, SellQuoteRequest,
+} from './types';
+
+/** Structural interface keeps the data adapter independently testable. */
+export interface LiveRpc {
+  evaluateJSON<T>(packagePath: string, expression: string, height?: string): Promise<T>;
+  getBalance(account: string, height?: string): Promise<bigint>;
+}
+
+export class LiveApi {
+  constructor(readonly rpc: LiveRpc, readonly manifest: DeploymentManifest) {}
+
+  async version(): Promise<void> {
+    const result = record(await this.read('FrontendVersionJSON()'), 'Frontend ABI');
+    if (result.schemaVersion !== 1 || result.abi !== 'gauge-live-v1' || result.chainId !== this.manifest.chainId
+      || result.coinDenom !== this.manifest.coinDenom || result.shareDecimals !== this.manifest.shareDecimals) {
+      throw new Error('The node does not match the configured Live deployment ABI, chain, or share scale.');
+    }
+  }
+
+  async markets(start = 0, count = 20, height?: string): Promise<MarketPage> {
+    pageBounds(start, count);
+    const page = decodeMarketPage(await this.read(`FrontendMarketsJSON(${start}, ${count})`, height));
+    if (page.offset !== start || page.count > count) throw new Error('Market pagination response does not match the requested window.');
+    return page;
+  }
+
+  async market(id: string, height?: string): Promise<LiveMarket> {
+    const expected = marketId(id);
+    const result = decodeMarket(await this.read(`FrontendMarketJSON(${gnoString(expected)})`, height));
+    if (result.id !== expected) throw new Error('Market view returned another market.');
+    return result;
+  }
+
+  async position(id: string, account: string, height?: string): Promise<LivePosition> {
+    const expected = marketId(id);
+    assertGnoAddress(account);
+    const result = decodePosition(await this.read(`FrontendPositionJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
+    if (result.marketId !== expected || result.account !== account) throw new Error('Position view returned a different owner or market.');
+    return result;
+  }
+
+  /**
+   * Scan the bounded market page and query each account balance independently.
+   * Vault-only indexes omit ordinary token holders. The explicit nextOffset and
+   * bookTruncated flags keep incomplete discovery visible instead of implying zero.
+   */
+  async portfolio(account: string, start = 0, count = 20, height?: string): Promise<PortfolioPage> {
+    assertGnoAddress(account);
+    const page = await this.markets(start, count, height);
+    const snapshotHeight = height ?? page.markets[0]?.observedHeight.toString();
+    const rows = await mapBounded(page.markets, 4, async market => {
+      const position = await this.position(market.id, account, snapshotHeight);
+      const redeemableShares = market.resolved ? (market.outcome ? position.walletYes : position.walletNo) : 0n;
+      return { market, position, redeemableShares };
+    });
+    return {
+      positions: rows.filter(row => hasPosition(row.position)),
+      scannedMarkets: page.count, totalMarkets: page.total, nextOffset: page.nextOffset,
+      bookTruncated: rows.some(row => row.position.bookTruncated), costBasis: null,
+    };
+  }
+
+  balance(account: string, height?: string): Promise<bigint> {
+    return this.rpc.getBalance(assertGnoAddress(account), height);
+  }
+
+  async quoteBuy(request: BuyQuoteRequest, height?: string): Promise<RouteQuote> {
+    const account = assertGnoAddress(request.account);
+    const recipient = assertGnoAddress(request.recipient ?? account);
+    const allowVaultMint = request.allowVaultMint ?? false;
+    const expectedId = marketId(request.marketId);
+    const expression = `QuoteBuyWithPolicyJSON(${gnoString(expectedId)}, ${nativeBool(request.buyYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${nativeBool(allowVaultMint)}, ${deadline(request.deadline)})`;
+    const quote = decodeRouteQuote(await this.read(expression, height));
+    bindQuote(quote, { action: 'buy', marketId: expectedId, account, recipient, buyYes: request.buyYes, input: request.input, allowVaultMint, deadline: request.deadline, bookLimitBps: request.bookLimitBps });
+    return quote;
+  }
+
+  async quoteMint(request: MintQuoteRequest, height?: string): Promise<RouteQuote> {
+    const account = assertGnoAddress(request.account);
+    const recipient = assertGnoAddress(request.recipient ?? account);
+    const expectedId = marketId(request.marketId);
+    const expression = `QuoteMintAndVaultJSON(${gnoString(expectedId)}, ${int64Amount(request.input)}, ${nativeBool(request.keepYes)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${deadline(request.deadline)})`;
+    const quote = decodeRouteQuote(await this.read(expression, height));
+    bindQuote(quote, { action: 'mint-vault', marketId: expectedId, account, recipient, buyYes: request.keepYes, input: request.input, allowVaultMint: true, deadline: request.deadline, bookLimitBps: 0 });
+    return quote;
+  }
+
+  async quoteSell(request: SellQuoteRequest, height?: string): Promise<RouteQuote> {
+    const account = assertGnoAddress(request.account);
+    const recipient = assertGnoAddress(request.recipient ?? account);
+    const expectedId = marketId(request.marketId);
+    const expression = `QuoteSellWithPolicyJSON(${gnoString(expectedId)}, ${nativeBool(request.sellYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${deadline(request.deadline)})`;
+    const quote = decodeRouteQuote(await this.read(expression, height));
+    bindQuote(quote, { action: 'sell', marketId: expectedId, account, recipient, buyYes: request.sellYes, input: request.input, allowVaultMint: false, deadline: request.deadline, bookLimitBps: request.bookLimitBps });
+    return quote;
+  }
+
+  private read(expression: string, height?: string): Promise<unknown> {
+    if (!this.manifest.capabilities.qevalJson) throw new Error('This deployment does not enable the required structured query capability.');
+    return this.rpc.evaluateJSON(this.manifest.realms.router, expression, height);
+  }
+}
+
+function bindQuote(quote: RouteQuote, expected: {
+  action: RouteQuote['action']; marketId: string; account: string; recipient: string;
+  buyYes: boolean; input: bigint; allowVaultMint: boolean; deadline: bigint; bookLimitBps: number;
+}): void {
+  if (quote.kind !== 'quote' || quote.action !== expected.action || quote.marketId !== expected.marketId || quote.account !== expected.account
+    || quote.recipient !== expected.recipient || quote.buyYes !== expected.buyYes || quote.inputAmount !== expected.input
+    || quote.allowVaultMint !== expected.allowVaultMint || quote.deadline !== expected.deadline || quote.bookLimitBps !== expected.bookLimitBps) {
+    throw new Error('The returned quote does not match the requested account, policy, or trade.');
+  }
+}
+
+function nativeBool(value: boolean): string {
+  if (typeof value !== 'boolean') throw new Error('Outcome and policy must be explicit booleans.');
+  return value ? 'true' : 'false';
+}
+
+function pageBounds(start: number, count: number): void {
+  if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count) || count < 1 || count > 20) {
+    throw new Error('Market queries require a nonnegative offset and a page size of 1–20.');
+  }
+}
+
+async function mapBounded<T, R>(values: T[], concurrency: number, mapper: (value: T) => Promise<R>): Promise<R[]> {
+  const output = new Array<R>(values.length);
+  let index = 0;
+  await Promise.all(Array.from({ length: Math.min(values.length, concurrency) }, async () => {
+    while (index < values.length) {
+      const position = index++;
+      output[position] = await mapper(values[position]!);
+    }
+  }));
+  return output;
+}

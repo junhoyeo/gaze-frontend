@@ -1,0 +1,30 @@
+---
+import { LiveApp } from '../../../live/ui/LiveApp';
+import '@fontsource-variable/geist';
+import '../../../app/app.css';
+import '../../../live/ui/live.css';
+
+export function getStaticPaths() {
+	return ['markets', 'market', 'portfolio', 'activity'].map(view => ({ params: { view }, props: { view } }));
+}
+const { view } = Astro.props;
+const title = view === 'market' ? 'Live market' : `Live ${view}`;
+const manifestURL = import.meta.env.PUBLIC_GAZE_DEPLOYMENT_URL ?? '';
+---
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>{title} | Gaze</title>
+		<meta name="description" content="Trade Gaze prediction markets with Adena. Review the execution route and read your positions directly from Gno." />
+		<meta name="robots" content="noindex,follow" />
+		<meta name="theme-color" content="#050608" />
+		<link rel="icon" type="image/png" href="/landing/gaze-icon.png" />
+		<link rel="preload" href="/fonts/goldman/Goldman-Regular.woff2" as="font" type="font/woff2" crossorigin />
+	</head>
+	<body>
+		<LiveApp client:load view={view} manifestURL={manifestURL} />
+		<noscript>Enable JavaScript to read live market data and connect Adena.</noscript>
+	</body>
+</html>

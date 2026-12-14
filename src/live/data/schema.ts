@@ -1,0 +1,245 @@
+import { INT64_MAX, UINT256_MAX } from '../core/amounts';
+import { assertGnoAddress, assertRealmPath, record } from '../core/encoding';
+import { marketId } from './actions';
+import type {
+  BookLevel, BookPosition, LiveMarket, LivePosition, MarketPage, OutcomeBook,
+  ReceiptBinding, RouteAllocation, RouteQuote, RouteReason, TradeAction, VaultEffect, Venue,
+} from './types';
+
+const VENUES: Venue[] = ['book', 'vault', 'amm', 'mint'];
+
+/** Decode the versioned JSON view, not VM struct internals or rendered Markdown. */
+export function decodeMarket(value: unknown): LiveMarket {
+  const input = versioned(value, 'Market');
+  const id = marketId(text(input, 'id'));
+  const resolved = bool(input, 'resolved');
+  const outcome = bool(input, 'outcome');
+  if (text(input, 'collateral') !== 'ugnot') throw new Error('Unsupported live collateral denomination.');
+  const book = record(input.book, 'Market book');
+  return {
+    id, yesId: id, noId: marketId(text(input, 'noId')), title: text(input, 'description', 16_384),
+    creator: assertGnoAddress(text(input, 'creator')), resolver: assertGnoAddress(text(input, 'resolver')),
+    collateralDenom: 'ugnot', closeTime: integer(input, 'close'),
+    resolved, outcome: resolved ? outcome : null, open: bool(input, 'open'),
+    bootstrapped: bool(input, 'bootstrapped'), feeId: text(input, 'feeId'),
+    spotYesBps: nullableBps(input.spotYesBps), feeBps: nullableBps(input.feeBps), resolverFeeBps: bps(input.resolverFeeBps),
+    reserveYes: amount(input, 'reserveYesRaw'), reserveNo: amount(input, 'reserveNoRaw'),
+    vaultYes: amount(input, 'vaultYesRaw'), vaultNo: amount(input, 'vaultNoRaw'),
+    book: { yes: outcomeBook(book.yes), no: outcomeBook(book.no) },
+    observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt'),
+  };
+}
+
+export function decodeMarketPage(value: unknown): MarketPage {
+  const input = versioned(value, 'Market page');
+  const markets = array(input.markets, 'Markets', 20).map(decodeMarket);
+  const offset = count(input, 'offset');
+  const total = count(input, 'total');
+  const returned = count(input, 'count');
+  if (returned !== markets.length || returned > Math.max(0, total - offset)) throw new Error('Market page count does not match its contents.');
+  if (new Set(markets.map(market => market.id)).size !== markets.length) throw new Error('Duplicate market ID in page.');
+  return { markets, offset, count: returned, total, nextOffset: offset + returned < total ? offset + returned : null };
+}
+
+export function decodePosition(value: unknown): LivePosition {
+  const input = versioned(value, 'Position');
+  const id = marketId(text(input, 'marketId'));
+  const claimable = amount(input, 'claimableRaw');
+  const pendingYes = amount(input, 'pendingYesRaw');
+  const pendingNo = amount(input, 'pendingNoRaw');
+  if (claimable !== pendingYes + pendingNo) throw new Error('Vault claimable amounts do not reconcile.');
+  const book = array(input.book, 'Book positions', 100).map(decodeBookPosition);
+  if (book.some(position => position.marketId !== id)) throw new Error('Book position belongs to a different market.');
+  return {
+    marketId: id, account: assertGnoAddress(text(input, 'account')),
+    walletYes: amount(input, 'walletYesRaw'), walletNo: amount(input, 'walletNoRaw'),
+    vaultYes: amount(input, 'vaultYesRaw'), vaultNo: amount(input, 'vaultNoRaw'),
+    claimable, pendingYes, pendingNo,
+    claimableProceeds: nullableAmount(input.saleProceedsRaw), rewards: nullableAmount(input.rewardsRaw),
+    cooldownRemaining: integer(input, 'cooldownRemaining'), unlockAt: integer(input, 'unlockAt'),
+    hasYesDeposit: bool(input, 'hasYesDeposit'), hasNoDeposit: bool(input, 'hasNoDeposit'),
+    hasUnrealizedReward: bool(input, 'hasUnrealizedReward'), book, bookTruncated: bool(input, 'bookTruncated'),
+    observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt'),
+  };
+}
+
+export function decodeRouteQuote(value: unknown): RouteQuote {
+  const input = versioned(value, 'Trade route');
+  const kind = text(input, 'kind');
+  if (kind !== 'quote' && kind !== 'receipt') throw new Error('Unrecognized route kind.');
+  const action = text(input, 'action') as TradeAction;
+  if (!['buy', 'mint-vault', 'sell'].includes(action)) throw new Error('Unrecognized trade action.');
+  const inputAmount = amount(input, 'inputRaw');
+  if (inputAmount === 0n || inputAmount > INT64_MAX) throw new Error('Trade input does not fit the native call ABI.');
+  const buyYes = bool(input, 'buyYes');
+  const allowVaultMint = bool(input, 'allowVaultMint');
+  const allocations = array(input.routes, 'Routes', 4).map(decodeAllocation);
+  if (new Set(allocations.map(route => route.venue)).size !== allocations.length) throw new Error('Duplicate route venue.');
+  const sold = action === 'sell';
+  const vault = sold ? emptyVault(buyYes) : decodeVault(input.vault);
+  const route: RouteQuote = {
+    schemaVersion: 1, kind, action, mode: action === 'mint-vault' ? 'buy-vault' : 'trade',
+    marketId: marketId(text(input, 'marketId')), account: assertGnoAddress(text(input, 'account')),
+    recipient: assertGnoAddress(text(input, 'recipient')), buyYes, allowVaultMint,
+    inputAmount, inputCollateral: sold ? 0n : inputAmount, inputShares: sold ? inputAmount : 0n,
+    desiredShares: amount(input, 'desiredSharesRaw'), collateralOut: sold ? amount(input, 'collateralOutRaw') : 0n,
+    refund: amount(input, 'refundRaw'), allocations, vault,
+    deadline: integer(input, 'deadline'), observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt'),
+    bookLimitBps: bps(input.bookLimitBps), feeBps: nullableBps(input.feeBps), resolverFeeBps: bps(input.resolverFeeBps),
+    minimumOutput: nullableAmount(input.minimumOutputRaw), fees: nullableAmount(input.feesRaw),
+    unavailableReasons: input.unavailableReasons === undefined ? [] : array(input.unavailableReasons, 'Unavailable routes', 4).map(decodeReason),
+    returnedYes: sold ? amount(input, 'returnedYesRaw') : null,
+    returnedNo: sold ? amount(input, 'returnedNoRaw') : null,
+  };
+  if (amount(input, 'oppositeVaultSharesRaw') !== vault.oppositeShares) throw new Error('Opposite vault shares do not match the position preview.');
+  validateConservation(route);
+  return route;
+}
+
+/** Reconcile allocations at the boundary before displaying any route or payout. */
+export function validateConservation(route: RouteQuote): void {
+  const collateral = route.allocations.reduce((sum, row) => sum + row.collateral, 0n);
+  const shares = route.allocations.reduce((sum, row) => sum + row.shares, 0n);
+  if (route.action === 'sell') {
+    const selectedReturn = route.buyYes ? route.returnedYes : route.returnedNo;
+    if (selectedReturn === null || shares + selectedReturn !== route.inputShares) throw new Error('Consumed and returned sale shares do not reconcile.');
+    if (collateral !== route.collateralOut || route.refund !== 0n || route.desiredShares !== 0n) throw new Error('Sale outputs do not reconcile.');
+    if (route.allowVaultMint || route.allocations.some(row => row.venue === 'mint' || row.venue === 'vault')) throw new Error('Unexpected sell venue.');
+    return;
+  }
+  if (collateral + route.refund !== route.inputCollateral) throw new Error('Input collateral does not reconcile with venues and refund.');
+  if (shares !== route.desiredShares) throw new Error('Desired shares do not reconcile with venue outputs.');
+  const minted = route.allocations.find(row => row.venue === 'mint');
+  if ((minted?.shares ?? 0n) !== route.vault.oppositeShares || (minted?.collateral ?? 0n) !== route.vault.oppositeShares) throw new Error('Mint route does not create a complete outcome pair.');
+  if (!route.allowVaultMint && route.vault.oppositeShares > 0n) throw new Error('Trade policy forbids the quoted vault mint.');
+  if (route.vault.oppositeIsYes === route.buyYes) throw new Error('Vault position must contain the opposite outcome.');
+  if (route.action === 'mint-vault' && (!route.allowVaultMint || route.vault.oppositeShares !== route.inputCollateral || route.desiredShares !== route.inputCollateral || route.refund !== 0n)) throw new Error('Explicit Buy + vault must split the full input.');
+}
+
+/**
+ * Decode only receipts emitted by the configured router inside the verified tx.
+ * Native Gno event attributes are UTF-8 strings, not Tendermint base64 fields.
+ * An account's latest receipt is intentionally never used as execution evidence.
+ */
+export function decodeReceipts(events: unknown[], routerPath = 'gno.land/r/gauge/router'): RouteQuote[] {
+  assertRealmPath(routerPath);
+  if (!Array.isArray(events)) throw new Error('Execution events must be an array.');
+  const output: RouteQuote[] = [];
+  for (const candidate of events) {
+    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) continue;
+    const event = candidate as Record<string, unknown>;
+    if (event.type !== 'TradeReceipt' || event.pkg_path !== routerPath) continue;
+    const attributes = array(event.attrs, 'TradeReceipt attributes', 32).map(value => record(value, 'Event attribute'));
+    const receipts = attributes.filter(attribute => attribute.key === 'receipt');
+    if (receipts.length !== 1) throw new Error('Executed receipt event must contain exactly one receipt attribute.');
+    const json = text(receipts[0]!, 'value', 65_536);
+    let decoded: unknown;
+    try { decoded = JSON.parse(json); } catch { throw new Error('Executed trade receipt is not valid JSON.'); }
+    const receipt = decodeRouteQuote(decoded);
+    if (receipt.kind !== 'receipt') throw new Error('An estimated quote cannot be used as an executed receipt.');
+    output.push(receipt);
+  }
+  return output;
+}
+
+export function receiptFromEvents(events: unknown[], binding: ReceiptBinding): RouteQuote {
+  const candidates = decodeReceipts(events, binding.routerPath);
+  const matches = candidates.filter(receipt => receipt.action === binding.action && receipt.marketId === binding.marketId
+    && receipt.account === binding.account && receipt.recipient === binding.recipient && receipt.buyYes === binding.buyYes
+    && receipt.inputAmount === binding.input && receipt.allowVaultMint === binding.allowVaultMint
+    && (binding.deadline === undefined || receipt.deadline === binding.deadline)
+    && (binding.minimumOutput === undefined || receipt.minimumOutput === binding.minimumOutput));
+  if (matches.length !== 1) throw new Error('No unique executed receipt matches the signed trade. Refresh balances and inspect this transaction; do not resubmit automatically.');
+  return matches[0]!;
+}
+
+function decodeAllocation(value: unknown): RouteAllocation {
+  const input = record(value, 'Route allocation');
+  return { venue: venue(text(input, 'venue')), collateral: amount(input, 'collateralRaw'), shares: amount(input, 'sharesRaw') };
+}
+
+function decodeReason(value: unknown): RouteReason {
+  const input = record(value, 'Route availability');
+  return { venue: venue(text(input, 'venue')), reason: text(input, 'reason', 512) };
+}
+
+function decodeVault(value: unknown): VaultEffect {
+  const input = record(value, 'Vault effect');
+  return {
+    oppositeIsYes: bool(input, 'oppositeIsYes'), oppositeShares: amount(input, 'oppositeSharesRaw'),
+    previousUnlockAt: integer(input, 'previousUnlockAt'), unlockAt: integer(input, 'unlockAt'),
+    cooldownSeconds: integer(input, 'cooldownSeconds'), extendsCooldown: bool(input, 'extendsCooldown'),
+  };
+}
+
+function emptyVault(buyYes: boolean): VaultEffect {
+  return { oppositeIsYes: !buyYes, oppositeShares: 0n, previousUnlockAt: 0n, unlockAt: 0n, cooldownSeconds: 0n, extendsCooldown: false };
+}
+
+function decodeBookPosition(value: unknown): BookPosition {
+  const input = record(value, 'Pooled position');
+  return {
+    marketId: marketId(text(input, 'marketId')), poolId: text(input, 'poolId'), isYes: bool(input, 'isYes'), isBid: bool(input, 'isBid'),
+    priceBps: bps(input.priceBps, false), units: amount(input, 'unitsRaw'), remaining: amount(input, 'remainingRaw'), claimable: amount(input, 'claimableRaw'),
+    cycle: input.cycle === undefined ? null : text(input, 'cycle'),
+  };
+}
+
+function outcomeBook(value: unknown): OutcomeBook {
+  const input = record(value, 'Outcome book');
+  const levels = (value: unknown): BookLevel[] => array(value, 'Book levels', 5).map(value => {
+    const level = record(value, 'Book level');
+    return { priceBps: bps(level.priceBps, false), depth: amount(level, 'depthRaw') };
+  });
+  return { asks: levels(input.asks), bids: levels(input.bids) };
+}
+
+function versioned(value: unknown, label: string): Record<string, unknown> {
+  const input = record(value, label);
+  if (input.schemaVersion !== 1) throw new Error(`${label} requires gauge-live-v1; check the deployment manifest and protocol revision.`);
+  return input;
+}
+
+function text(input: Record<string, unknown>, key: string, max = 1_024): string {
+  const value = input[key];
+  if (typeof value !== 'string' || value.length > max) throw new Error(`Invalid ${key} string in live response.`);
+  return value;
+}
+
+function bool(input: Record<string, unknown>, key: string): boolean {
+  if (typeof input[key] !== 'boolean') throw new Error(`Invalid ${key} boolean in live response.`);
+  return input[key] as boolean;
+}
+
+function raw(value: unknown, label: string, max = UINT256_MAX): bigint {
+  if (typeof value !== 'string' || value.length > 78 || !/^(0|[1-9]\d*)$/.test(value)) throw new Error(`${label} must be a canonical decimal string.`);
+  const parsed = BigInt(value);
+  if (parsed > max) throw new Error(`${label} exceeds the supported integer range.`);
+  return parsed;
+}
+
+function amount(input: Record<string, unknown>, key: string): bigint { return raw(input[key], key); }
+function integer(input: Record<string, unknown>, key: string): bigint { return raw(input[key], key, INT64_MAX); }
+function nullableAmount(value: unknown): bigint | null { return value === null || value === undefined ? null : raw(value, 'Optional amount'); }
+function nullableBps(value: unknown): number | null { return value === null ? null : bps(value); }
+
+function count(input: Record<string, unknown>, key: string): number {
+  const value = input[key];
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) throw new Error(`Invalid ${key} count.`);
+  return value;
+}
+
+function bps(value: unknown, endpoints = true): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < (endpoints ? 0 : 1) || value > (endpoints ? 10_000 : 9_999)) throw new Error('Invalid basis points in live response.');
+  return value;
+}
+
+function array(value: unknown, label: string, max: number): unknown[] {
+  if (!Array.isArray(value) || value.length > max) throw new Error(`${label} must be a bounded array.`);
+  return value;
+}
+
+function venue(value: string): Venue {
+  if (!VENUES.includes(value as Venue)) throw new Error('Unsupported route venue.');
+  return value as Venue;
+}
