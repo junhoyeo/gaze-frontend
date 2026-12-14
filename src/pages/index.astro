@@ -12,9 +12,9 @@ const description = 'Predict the future. Verify the past.';
 const glass = { lightAngle: -70, lightIntensity: 0.8, refraction: 100, depth: 100, dispersion: 40, frost: 2 };
 
 const cards = [
-	{ number: '01', title: ['Trustless Oracle', 'for Cross-chain State'] },
-	{ number: '02', title: ['Economic Primitives', 'for Event Contracts'] },
-	{ number: '03', title: ['Prediction Markets App'] },
+	{ number: '01', href: '/blog/which-block-decides-the-market/', title: ['Trustless Oracle', 'for Cross-chain State'] },
+	{ number: '02', href: '/blog/vault-offers-and-share-time/', title: ['Economic Primitives', 'for Event Contracts'] },
+	{ number: '03', href: '/app/', title: ['Prediction Markets App'] },
 ];
 ---
 
@@ -49,17 +49,20 @@ const cards = [
 			</div>
 			<ol class="cards" role="list">
 				{
-					cards.map(({ number, title }) => (
+					cards.map(({ number, title, href }) => (
 						<Glass as="li" class="card" backdrop="#glass-cubes" {...glass}>
 							<span class="card-number">{number}</span>
-							<p class="card-title">
+							<a class="card-title" href={href}>
 								{title.map((line, i) => (
 									<>
 										{i > 0 && <br />}
 										{line}
 									</>
 								))}
-							</p>
+							</a>
+							<svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+								<path d="M5 19 19 5H6m13 0v13" />
+							</svg>
 						</Glass>
 					))
 				}

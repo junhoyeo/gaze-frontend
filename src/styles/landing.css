@@ -122,7 +122,29 @@ body {
 	letter-spacing: -0.04em;
 }
 
+.card-title::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+}
+
+.card-arrow {
+	position: absolute;
+	top: calc(32 * var(--u));
+	right: calc(32 * var(--u));
+	width: calc(28 * var(--u));
+	pointer-events: none;
+}
+
+.card:focus-within {
+	outline: 2px solid white;
+	outline-offset: 3px;
+}
+
 .card-title {
+	color: inherit;
+	text-decoration: none;
+	outline: none;
 	width: 100%;
 	margin: 0;
 	font-size: calc(24 * var(--u));
