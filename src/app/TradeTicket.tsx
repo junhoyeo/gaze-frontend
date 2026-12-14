@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Minus, Plus, X } from 'lucide-react';
 import { book, quote, availableCash, availableShares, place, type Draft, type Quote } from './trading';
 import type { Contract, Direction, Market, Outcome } from './market';
@@ -19,6 +19,7 @@ interface TicketProps {
 	intent: Intent;
 	select: (intent: Intent) => void;
 	close?: () => void;
+	focusEntry?: boolean;
 }
 
 function numeric(text: string, isBudget: boolean) {
@@ -26,7 +27,7 @@ function numeric(text: string, isBudget: boolean) {
 	return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
 }
 
-export function TradeTicket({ market, contract: c, desk, intent, select, close }: TicketProps) {
+export function TradeTicket({ market, contract: c, desk, intent, select, close, focusEntry = false }: TicketProps) {
 	const { account } = desk;
 	const { outcome, direction } = intent;
 	const buying = direction === 'buy';
@@ -40,6 +41,15 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 	const [receipt, setReceipt] = useState<Quote>();
 	const [warning, setWarning] = useState('');
 	const [showWhy, setShowWhy] = useState(false);
+	const panel = useRef<HTMLElement>(null);
+	const entered = useRef(false);
+	useEffect(() => {
+		if (focusEntry || entered.current) {
+			const target = receipt ? 'h3' : review ? '.review-back' : '#order-size';
+			panel.current?.querySelector<HTMLElement>(target)?.focus();
+		}
+		entered.current = true;
+	}, [review, receipt, focusEntry]);
 	const budget = mode === 'amount';
 	const limitOrder = mode === 'limit';
 	const liquid = availableCash(account);
@@ -90,6 +100,10 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 		}
 		return budget ? total : size;
 	};
+	function changePrice(value: string) {
+		setPrice(value);
+		setWarning('');
+	}
 	function changeAmount(value: string) {
 		setText(value);
 		setWarning('');
@@ -127,13 +141,19 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 	const receiptTitle = q.resting ? (q.filled ? 'Partially filled' : 'Limit order placed') : 'Order filled';
 	const buttonText = buying ? 'Buy' : 'Sell';
 	return (
-		<section className={`ticket ${outcome === 'yes' ? 'positive' : 'negative'}`} aria-label="Order ticket">
+		<section
+			ref={panel}
+			className={`ticket ${outcome === 'yes' ? 'positive' : 'negative'}`}
+			aria-label="Order ticket"
+		>
 			{receipt ? (
 				<div className="receipt">
 					<span className="success-icon">
 						<Check size={29} />
 					</span>
-					<h3 role="status">{receiptTitle}</h3>
+					<h3 role="status" tabIndex={-1}>
+						{receiptTitle}
+					</h3>
 					<div className="eyebrow">Practice trade</div>
 					<p>{market.title}</p>
 					<strong>
@@ -184,7 +204,12 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 				<form onSubmit={submit}>
 					<div className="ticket-top">
 						{review ? (
-							<button type="button" className="review-back" onClick={() => setReview(false)}>
+							<button
+								type="button"
+								className="review-back"
+								aria-label="Review order, back to editing"
+								onClick={() => setReview(false)}
+							>
 								<ArrowLeft size={18} />
 								Review order
 							</button>
@@ -257,8 +282,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 												aria-pressed={o === outcome}
 												onClick={() => {
 													if (o === outcome) return;
-													setWarning('');
-													setPrice(money(rate));
+													changePrice(money(rate));
 													select({ direction, outcome: o, contractId: c.id });
 												}}
 											>
@@ -275,7 +299,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 												type="button"
 												aria-label="Decrease limit price"
 												disabled={!limit || limit <= 1}
-												onClick={() => setPrice(money((limit ?? 2) - 1))}
+												onClick={() => changePrice(money((limit ?? 2) - 1))}
 											>
 												<Minus size={14} />
 											</button>
@@ -285,16 +309,13 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close }
 												inputMode="decimal"
 												maxLength={4}
 												value={price}
-												onChange={(e) => {
-													setWarning('');
-													setPrice(e.target.value);
-												}}
+												onChange={(e) => changePrice(e.target.value)}
 											/>
 											<button
 												type="button"
 												aria-label="Increase limit price"
 												disabled={!!limit && limit >= 99}
-												onClick={() => setPrice(money((limit ?? 0) + 1))}
+												onClick={() => changePrice(money((limit ?? 0) + 1))}
 											>
 												<Plus size={14} />
 											</button>

@@ -251,6 +251,12 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 		if (next.contractId !== openBook) setOpenBook(undefined);
 		if (open && matchMedia(compact).matches) setSheet(true);
 	}
+	// Changes made outside the form must not relabel a review or a receipt.
+	function changeBookSide(outcome: Outcome) {
+		if (outcome === intent.outcome) return;
+		setIntent({ contractId: selected.id, direction: intent.direction, outcome });
+		setTicketKey((key) => key + 1);
+	}
 	function trade(next: Intent) {
 		select(next, true);
 	}
@@ -387,12 +393,7 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 									</div>
 								</div>
 								{openBook === c.id && (
-									<OrderDepth
-										contract={c}
-										outcome={intent.outcome}
-										trade={trade}
-										setSide={(outcome) => select({ contractId: c.id, outcome, direction: intent.direction })}
-									/>
+									<OrderDepth contract={c} outcome={intent.outcome} trade={trade} setSide={changeBookSide} />
 								)}
 							</div>
 						);
@@ -410,7 +411,9 @@ export function EventPage({ market, desk }: { market: Market; desk: Desk }) {
 					<MarketList events={related} />
 				</section>
 			</article>
-			<aside className="desktop-ticket">{!sheet && <TradeTicket key={ticketKey} {...tradeProps} />}</aside>
+			<aside className="desktop-ticket">
+				{!sheet && <TradeTicket key={ticketKey} {...tradeProps} focusEntry={ticketKey > 0} />}
+			</aside>
 			<div className="mobile-tray">
 				<div>
 					<span>Trade · {selected.label}</span>
