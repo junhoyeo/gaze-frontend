@@ -51,9 +51,9 @@ We ran a Gno test with six accounts: the resolver, the provider, the buyer, two 
 - **After 30 minutes**, the buyer paid 26,510 ugnot for 50,000 YES from the vault. The resolver closed the market early, resolved it to YES and finalized it. The treasury received nothing. The provider earned the entire 90,000 ugnot incentive budget.
 - **Five seconds before the six-hour mark**, the router refused both the withdrawal and the claim. It still owed the provider 50,000 YES and 116,510 ugnot.
 - **At six hours**, the provider withdrew the remaining 50,000 YES. Only the first recipient received the shares. The withdrawal accounted for the incentive, so `HasUnrealizedReward` returned false. The provider still had **116,510 ugnot to collect**. A wallet that checked only that flag would have missed the entire payment.
-- **In the same block**, the provider claimed the collateral. Only the second recipient received the 116,510 ugnot. The router removed the record, and a second finalization moved nothing.
+- **In the same block**, the provider claimed the collateral. Only the second recipient received the 116,510 ugnot. The router then removed the record.
 
-The test checked the router and all six accounts after each transfer. It advanced the clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
+As a final check, `TestCollectedPositionFlowWithSeparateAccounts` called `FinalizeMarket` again. It returned zero, and the balances of the router and all six accounts stayed the same. It advanced the clock in five-second blocks and modeled incoming payments by crediting the router. It did not measure debits to a paying wallet or transaction fees. The [separate timed run](/blog/vault-offers-and-share-time/) used signed transactions and a single development account.
 
 ## Eight markets, 72 positions
 

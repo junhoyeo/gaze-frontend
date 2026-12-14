@@ -310,7 +310,7 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 | 1,657 | Claim before the cooldown ended, refused | 11,095,138 | 0 |
 | 1,659 | Withdraw before the cooldown ended, refused | 21,253,350 | 0 |
 
-For the purchase at block 1,647, the router's balance rose from 90,000 to 116,510 ugnot. The signer's balance fell by more than that 26,510 difference. The transaction had a flat fee of 1,000,000 ugnot. It also locked 169,800 ugnot for storage and released 600. The signer's balance therefore fell by `26,510 + 1,000,000 + 169,800 - 600 = 1,195,710` ugnot. A refundable storage deposit is different from a trading loss.
+For the purchase at block 1,647, the router's balance rose from 90,000 to 116,510 ugnot. The signer's balance fell by more than that 26,510 difference. The transaction had a flat fee of 1,000,000 ugnot. The block recorded two storage deposits: 105,000 ugnot for the AMM and 64,800 for the router. The same transaction released 600 ugnot from the shares realm. The signer's balance therefore fell by `26,510 + 1,000,000 + 169,800 - 600 = 1,195,710` ugnot. The 600 ugnot release was separate from the two new deposits. This measurement does not show whether the buyer will recover those deposits.
 
 The two refused calls each consumed gas and charged the flat fee. Neither paid out of the vault. These are costs for this local configuration. The two purchases differed in size and pool state, so the table cannot tell us how much a buyer would save by switching venues.
 
