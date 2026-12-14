@@ -5,6 +5,8 @@ pubDate: 2026-12-12
 order: 3
 ---
 
+> **Update (2026-12-14).** Both Gaze routers now use the same integer search in the development code. It respects the price impact limit the pool actually enforces. The code below is the earlier version for the order router alone. The 19-YES result is unchanged. [Two worked sales](#what-changed-in-both-routers) show why the shared calculation matters.
+
 Gaze can sell outcome shares into its AMM. In the order router, `r/gauge/pmrouter`, `FillOrdersThenSwap` first fills open orders and then sells the rest into the pool. The minimum output applies to the book and AMM proceeds together.
 
 The AMM step has to decide how many shares to swap. We found that the router did not always pick the best size. A seller could get less collateral than the pool would pay, and an order with a reachable minimum reverted. This post explains why, and how a binary search fixes it. The fix is commit `a2eb3b1`, and its tests are commit `9c75b21`.
@@ -146,9 +148,13 @@ A Python check compared the binary search with an exhaustive search over every s
 
 ## Still open
 
+*This was the remaining question on 2026-12-12. The [update below](#what-changed-in-both-routers) answers it.*
+
 A separate realm, the market making router `r/gauge/router`, still uses `CalcSwapAmountForMerge` in its sell path and in `QuoteSell`. It may have the same gap. That question is open.
 
 ## Not verified
+
+These limits apply to the original study.
 
 - The root that `CalcSwapAmountForMerge` returned for the 19-YES sale. We know only that the old code returned 8 pairs.
 - That the Python model of the quote matches `amm.QuoteExactIn` on every input. The Gno tests check only the 19-YES example.
@@ -159,3 +165,49 @@ A separate realm, the market making router `r/gauge/router`, still uses `CalcSwa
 
 - `a2eb3b1`: Find the best AMM sale split by binary search over the swap size
 - `9c75b21`: Test that AMM sales take the best integer swap split
+
+## What changed in both routers
+
+The market maker had the same problem. A sale through the market maker could pay less than the best integer split even when a sale through the order router found the best split. `Sell`, `QuoteSell` and the AMM part of `FillOrdersThenSwap` now use the same planner, `MergeSwap`. We tested the development code locally. We have not deployed it to a public network.
+
+The planner reads the reserves, the current fee and the active price impact ceiling. It calculates the output for each candidate with the pool's integer rule. For input reserve $X$, output reserve $Y$ and fee $b$ in basis points, the input after the fee is
+
+$$
+a=\left\lfloor\frac{s(10{,}000-b)}{10{,}000}\right\rfloor,
+\qquad q(s)=\left\lfloor\frac{aY}{X+a}\right\rfloor.
+$$
+
+The quadratic still suggests a place to start. The planner checks that suggestion against the actual quote. It can search the entire range if the shortcut does not narrow it.
+
+### Two lost units on a sale of 1,000 NO
+
+Take a pool with 1,200,000 YES and 800,000 NO. A seller offers 1,000 NO at a fee of 75 bps. The earlier market maker used a swap of 401. Here is what happens when we apply the two floors above to that swap and its neighbors.
+
+| NO swapped | YES received | NO kept for pairs | Collateral |
+| ---: | ---: | ---: | ---: |
+| 401 | 595 | 599 | 595 |
+| 402 | 596 | 598 | 596 |
+| 403 | 598 | 597 | 597 |
+| 404 | 599 | 596 | 596 |
+
+At 403 the swap returns one more YES than the 597 pairs need. That spare YES goes back to the seller. The split at 401 would return four unsold NO and two fewer units of collateral. The objective here is immediate collateral. The calculation does not assign a market value to the leftover shares.
+
+### When the best unrestricted swap exceeds the limit
+
+Keep the reserves, change the fee to 30 bps and offer 600,000 YES. Suppose the pool allows a change of at most 1,200 bps in its YES probability. For this check it measures the NO reserve as a fraction of the sum of the two reserves and rounds down to basis points, both before and after the swap. The full input enters the pool, even though only the input after the fee determines the output.
+
+| YES swapped | NO received | Pairs | Impact in bps |
+| ---: | ---: | ---: | ---: |
+| 371,724 | 188,771 | 188,771 | 1,200 |
+| 371,725 | 188,772 | 188,772 | 1,200 |
+| 371,727 | 188,772 | 188,772 | 1,200 |
+| 371,728 | 188,773 | 188,773 | 1,201 |
+| 400,327 | 199,672 | 199,672 | 1,273 |
+
+A scan of all 600,001 integer sizes gives 199,672 pairs without the limit. With the limit, 371,727 is the last allowed swap. The same output is available two shares earlier. The planner takes 371,725 and merges 188,772 pairs. That leaves $600{,}000-371{,}725-188{,}772=39{,}503$ YES with the seller. Requiring 188,773 collateral would rule out this sale if no other venue contributed.
+
+The planner can use up to three searches: one to locate the crossing, one to find the impact boundary if needed, and one to find the smallest swap producing the best feasible output. A configured ceiling does not restrict the planner when the pool has turned off its impact check. Buy quotes follow the same rule.
+
+These two tables are calculations with fixed reserves and fees. In separate Gno tests we compared both routers with exact pool quotes. The order router still swaps 10 of the 19 YES in the original example for nine pairs. Another test sells against a pool seeded with 10,000 shares per side. The best unrestricted swap for 6,000 YES exceeds the active ceiling. The sale succeeds at the best allowed output and fails with a minimum one unit higher. The tests also cover a nonzero configured limit with the check turned off.
+
+For a sale that starts in the order book, [the order price and the route minimum](/blog/what-the-next-share-costs/) serve different purposes. The book can stop early. The AMM handles what is left, and the seller sets a minimum on the combined proceeds.
