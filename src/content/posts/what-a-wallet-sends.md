@@ -9,7 +9,7 @@ A wallet on gno.land usually calls a realm with a MsgCall: a package path, a fun
 
 We followed trades, vault withdrawals and storage proofs through the new interface. A wallet also needs to know whose address determines the market id and which operations still take structured arguments. These changes have not been deployed to production.
 
-The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The direct proof calls used `29ab4e4`. All three used gnolang/gno at `a9d308e`.
+The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The direct proof calls used `29ab4e4`. Our local `gnodev` binary reports gnolang/gno revision `a9d308e`.
 
 ## Terms
 
@@ -104,9 +104,9 @@ The first node run checked rollback with a script. It opened a market, paid the 
 
 The wallet code at `f08a8a4` also ran a two-message test on a fresh local node. The account started with no NO shares in a parimutuel market. At block 119 it paid 500 ugnot to buy 500 NO and sold 200 of them in the same transaction. The sale could succeed only because the first message had already credited the shares. The account ended with 300 NO and the pot held 30,230 ugnot.
 
-At block 121 it repeated the purchase but asked to sell 801. The first message would have raised the balance to 800. The second failed, and the chain undid the first. The balance stayed at 300 NO, the supply stayed at 300 and the pot stayed at 30,230. The signer paid only the 1,000,000 ugnot development fee. This was one signer and two calls in one realm. It does not establish the gas budget for a longer transaction.
+At block 121 it repeated the purchase but asked to sell 801. The first message would have raised the balance to 800. The second failed, and the chain undid the first. The balance stayed at 300 NO, the supply stayed at 300 and the pot stayed at 30,230. The signer paid only the 1,000,000 ugnot transaction fee. This was one signer and two calls in one realm. It does not establish the gas budget for a longer transaction.
 
-The earliest version of `Multicall` also took paid buys. A purchase is now a separate paid [buy message](#trades). To place a bid with coins, call `orderbook.CreateBidPool`. To fill an ask, call `orderbook.FillAsk`. Both are paid messages.
+Earlier versions of `Multicall` also accepted paid buys. A purchase is now a separate paid [buy message](#trades). To place a bid with coins, call `orderbook.CreateBidPool`. To fill an ask, call `orderbook.FillAsk`. Both are paid messages.
 
 The final version of the batch accepted only the unpaid operations in this table:
 
@@ -197,7 +197,7 @@ The read-only `VerifySlot` and `VerifyHex` in stateoracle keep their list argume
 | Payout: one YES condition in ConditionalTokens on Polygon | 22,296 |
 | Average: a pair contract on Ethereum at two blocks | 30,420 |
 
-At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. A six-proof average makes a message of about 31,000 bytes, about 3 percent of that limit. On a local node, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, 4.75 percent of the default `gnoland start` block limit. The local development node allows 10 billion gas per block. The byte charge was about 128,000 gas of that, and verification took most of the rest.
+At commit `a9d308e`, the default genesis of `gnoland start` allows 1,000,000 bytes per transaction and 3,000,000,000 gas per block, and it charges 10 gas per transaction byte. A six-proof average makes a message of about 31,000 bytes, about 3 percent of that limit. On a local node, `VerifyAndStoreSlot` with the Polygon proof was a 12,842-byte transaction that used 130,457,589 gas. `ResolveFromStateOracle` with the same proof was 12,782 bytes and used 142,590,267 gas, 4.75 percent of the default `gnoland start` block limit. At 10 gas per byte, the size charge for that transaction was 127,820 gas. The local development node allows 10 billion gas per block.
 
 Splitting each string back into nodes costs the realm about 700 gas per character. That adds about 9 million gas to a storage settlement and about 32 million to a six-proof average. In [two tests of the average](/blog/storage-proof-settlement/#update-2026-12-14-proof-arguments-in-wallet-messages) the increase was 7.74 and 7.83 percent. The average costs more than its 30,420 characters suggest because each account proof is split once for each of the two slots it proves. The split is a single `range` loop over the string. In the Gno VM, `strings.Split` costs about twelve times as much, because it scans the string twice by index.
 
@@ -225,7 +225,7 @@ Each kind of evidence in this post supports a different claim.
 
 **Transaction evidence.** Each node check starts a fresh `gnodev` development chain, deploys the realms, sends transactions and reads the results back. A check compares one result, such as a balance, a position or an event count, with an expected value. The first run passed 258 checks over 57 transactions in blocks and one simulation. Six transactions were expected to fail and did. The second passed 273 checks over 60 transactions in blocks and one simulation. Eight transactions were expected to fail and did. The proof gas figures come from separate measurements.
 
-**Model outcomes.** The node check computes some of its expected values from the rules. In the first run, one market was open for trading for three seconds: 60,000 YES shares were supplied for all three, and 40,000 NO shares for the last two. For that history, the share-time rule from [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) splits a 90,000 ugnot budget into pots of 62,307 and 27,693. The node reported the same pots. In the second run, the deposits lasted four and three seconds, respectively. That changed the weights to 240,000 and 120,000 share-seconds. Both the calculation and the recorded pots came to 60,000 and 30,000 ugnot. The computed pots alone are a model outcome: they show what the rules imply for this input. The node's matching numbers are transaction evidence that the code followed the rules for this one market. Neither covers other inputs.
+**Model outcomes.** The node check computes some of its expected values from the rules. In the first run, one market was open for trading for three seconds: 60,000 YES shares were supplied for all three, and 40,000 NO shares for the last two. For that history, the share-time rule from [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) splits a 90,000 ugnot budget into pots of 62,307 and 27,693. The node reported the same pots. In the second run, the deposits lasted four and three seconds, respectively. The deposits therefore supplied 240,000 and 120,000 share-seconds. Both the calculation and the recorded pots came to 60,000 and 30,000 ugnot. The computed pots alone are a model outcome: they show what the rules imply for this input. The node's matching numbers are transaction evidence that the code followed the rules for this one market. Neither covers other inputs.
 
 ## If you build a wallet or client
 
