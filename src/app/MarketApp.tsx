@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-	ArrowUpRight,
+	BookOpen,
 	Bookmark,
 	BriefcaseBusiness,
 	Check,
@@ -28,7 +28,7 @@ const links = [
 	{ href: '/app/markets/', label: 'Markets', icon: TrendingUp },
 	{ href: '/app/watchlist/', label: 'Watchlist', icon: Bookmark },
 	{ href: '/app/portfolio/', label: 'Portfolio', icon: BriefcaseBusiness },
-	{ href: '/blog/', label: 'Research', icon: ArrowUpRight },
+	{ href: '/blog/', label: 'Research', icon: BookOpen },
 ];
 
 function SearchMarkets({ close }: { close: () => void }) {
@@ -164,7 +164,6 @@ export function MarketApp({ route }: { route: string }) {
 								className={linkActive(l.href) ? 'current' : ''}
 							>
 								{l.label}
-								{l.href === '/blog/' && <ArrowUpRight size={13} />}
 							</a>
 						))}
 					</nav>
@@ -184,7 +183,7 @@ export function MarketApp({ route }: { route: string }) {
 						</span>
 						<span className="sr-only">account settings</span>
 						<span className="balance">
-							{money(availableCash(desk.account))} <span>GNOT</span>
+							{desk.ready ? money(availableCash(desk.account)) : '—'} <span>GNOT</span>
 						</span>
 						<ChevronDown size={15} />
 					</button>
@@ -194,14 +193,23 @@ export function MarketApp({ route }: { route: string }) {
 				</div>
 				<div className="category-line">
 					<nav className="category-nav wrap" aria-label="Market categories">
-						<a href="/app/markets/" className={route === 'markets' && !category ? 'current' : ''}>
+						<a
+							href="/app/markets/"
+							className={route === 'markets' && !category ? 'current' : ''}
+							aria-current={route === 'markets' && !category ? 'page' : undefined}
+						>
 							<TrendingUp />
 							Trending
 						</a>
 						{categories.map((c) => {
 							const Icon = categoryIcons[c];
 							return (
-								<a key={c} className={active === c ? 'current' : ''} href={categoryURL(c)}>
+								<a
+									key={c}
+									aria-current={active === c ? 'location' : undefined}
+									className={active === c ? 'current' : ''}
+									href={categoryURL(c)}
+								>
 									<Icon />
 									{c}
 								</a>
@@ -240,7 +248,7 @@ export function MarketApp({ route }: { route: string }) {
 				<Modal title="Menu" close={close} className="menu-modal">
 					<nav aria-label="Main">
 						{links.map(({ icon: Icon, ...l }) => (
-							<a key={l.href} href={l.href}>
+							<a key={l.href} href={l.href} aria-current={linkActive(l.href) ? 'location' : undefined}>
 								<Icon size={20} />
 								{l.label}
 								<ChevronRight size={16} />
@@ -253,12 +261,14 @@ export function MarketApp({ route }: { route: string }) {
 					</button>
 				</Modal>
 			)}
-			{desk.toast && (
-				<div className="toast" role="status">
-					<Check size={17} />
-					{desk.toast}
-				</div>
-			)}
+			<div role="status">
+				{desk.toast && (
+					<div className="toast">
+						<Check size={17} />
+						{desk.toast}
+					</div>
+				)}
+			</div>
 		</>
 	);
 }

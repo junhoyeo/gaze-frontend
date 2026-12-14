@@ -54,9 +54,8 @@ export function Browse({ watchlist, category, desk }: { watchlist: boolean; cate
 			(!category || m.category === category) &&
 			`${m.title} ${m.category}`.toLowerCase().includes(query.trim().toLowerCase()),
 	);
-	events.sort((a, b) =>
-		sort === 'volume' ? volume(b) - volume(a) : Math.abs(b.contracts[0].change) - Math.abs(a.contracts[0].change),
-	);
+	const movement = (market: Market) => Math.max(...market.contracts.map((c) => Math.abs(c.change)));
+	events.sort((a, b) => (sort === 'volume' ? volume(b) - volume(a) : movement(b) - movement(a)));
 	return (
 		<section className="directory">
 			<header className="title-line">

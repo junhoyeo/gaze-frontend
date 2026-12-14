@@ -48,8 +48,15 @@ export function useDesk() {
 		function onStorage(e: StorageEvent) {
 			if (e.key === key || e.key === null) refresh();
 		}
+		function onShow(event: PageTransitionEvent) {
+			if (event.persisted) refresh();
+		}
 		window.addEventListener('storage', onStorage);
-		return () => window.removeEventListener('storage', onStorage);
+		window.addEventListener('pageshow', onShow);
+		return () => {
+			window.removeEventListener('storage', onStorage);
+			window.removeEventListener('pageshow', onShow);
+		};
 	}, []);
 
 	function update(apply: (latest: Profile) => Profile) {
