@@ -5,6 +5,8 @@ pubDate: 2026-12-12
 order: 1
 ---
 
+> **Update (2026-12-14).** The current development code no longer has `router.Multicall`. A wallet can put the individual messages in one transaction when they must all succeed together. [What a wallet sends](/blog/what-a-wallet-sends/#one-transaction-instead-of-a-batch) lists the replacement for each operation and where the amount and receiver rules differ. The text below records the earlier design and its tests.
+
 Gaze's router has a `Multicall` entry point. It runs a list of typed operations in one transaction: buys, sells, vault deposits and withdrawals, orderbook asks and bids. A review of pull request #1 found that several of these operations did not act for the user who called `Multicall`. They acted for the router itself. A caller who held no shares could deposit, list and sell tokens that the router held for other users. The review rated it P0.
 
 The flaw was older than the pull request. It was already present at `3285cb2`, our first port. The same review found the vault bug in [Why our LP vault paid the last one out](/blog/lp-vault-last-one-out/). The fix is in commits `6ed13ec` and `56d3d8d`.

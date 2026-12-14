@@ -5,11 +5,11 @@ pubDate: 2026-12-14
 order: 5
 ---
 
-A wallet on gno.land usually calls a realm with a MsgCall: a package path, a function name and the function's arguments, each written as a string. The chain converts every string to the type that the function declares. In Gaze's development code, a wallet now sends each trading operation as a message of its own. The router's batch call, `Multicall`, is gone.
+A wallet on gno.land usually calls a realm with a MsgCall: a package path, a function name and the function's arguments, each written as a string. The chain converts every string to the type that the function declares. In Gaze's development code, a wallet can send each trading operation as a message of its own. The router's batch call, `Multicall`, is gone.
 
-This post describes what a wallet sends to trade, to withdraw from a vault and to settle a market from a storage proof. It also covers how a market's id now depends on the account that created it, which functions an ordinary message cannot call, and what three kinds of evidence each support. These changes are in development code and have not been deployed. The deployed protocol has not changed.
+We followed trades, vault withdrawals and storage proofs through the new interface. A wallet also needs to know whose address determines the market id and which operations still take structured arguments. These changes have not been deployed to production.
 
-The examples come from our development notes on wallet messages, market identity and proof arguments, and from one recorded run of our local node check. The function count and the node run describe development snapshot `b595804`, built with gnolang/gno at commit `a9d308e`.
+The examples come from our development notes on wallet messages, market identity and proof arguments, and from transactions on local development chains. The function count and the 258-check run describe development snapshot `b595804`, built with gnolang/gno at commit `a9d308e`.
 
 ## Terms
 
@@ -35,7 +35,7 @@ Here is the vault deposit from our development notes. It deposits 100 YES shares
 
 The function's first parameter, `cur realm`, is absent from the list because the chain fills it in. A MsgCall converts its strings only into primitive types such as `string`, `bool`, `int64` and `uint64`, byte slices and byte arrays. A list of strings or a structured value cannot be a MsgCall argument.
 
-A paid call carries the payment as coins, separate from its arguments. A buy with a budget of 250,000 ugnot sends 250,000 ugnot with the message, even when part of that budget may come back as a refund. The deposit above sends no coins, because an amount of shares never calls for a matching payment. Attach coins only to a paid call; our notes do not promise that an unpaid call refuses or returns coins sent with it.
+A paid call carries the payment as coins, separate from its arguments. A buy with a budget of 250,000 ugnot sends 250,000 ugnot with the message, even when part of that budget may come back as a refund. The deposit above sends no coins, because an amount of shares never calls for a matching payment. Omit the coin send on an unpaid call. In the Gno version we tested, the VM rejects a message carrying coins if the call never reads the payment. In a separate local check we attached one ugnot to an approval. The transaction failed, the allowance and the realm's coin balance stayed at zero, and the signer paid the fee.
 
 ## Amounts, large numbers and other arguments
 
@@ -80,7 +80,7 @@ The run also sent paid MsgCalls to pamm, pm, both order books (orderbook and pmr
 
 Gaze's vault holds outcome shares that liquidity providers deposit, and it sells them to buyers. A deposit is the unpaid `router.DepositToVault` call shown above. It uses shares the caller already holds. Each deposit starts a cooldown, and a further deposit can extend it. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) gives the lengths: six hours, or 24 hours for a deposit that lands within 12 hours of the scheduled close.
 
-A withdrawal is a call to `router.WithdrawFromVault`. Its amount is an upper bound, which must be positive, and the caller receives up to that many shares. Sales shrink every deposit on a side, so the bound caps the withdrawal instead of fixing its size. The collateral a deposit earned from sales stays behind. The provider collects it with `router.ClaimProceeds`, which waits for the same cooldown.
+A withdrawal is a call to `router.WithdrawFromVault`. Its amount is an upper bound, which must be positive, and the named recipient gets up to that many of the caller's shares. An empty recipient here means the caller. Sales shrink every deposit on a side, so the bound caps the withdrawal instead of fixing its size. The collateral a deposit earned from sales stays behind. The provider collects it with `router.ClaimProceeds`, which waits for the same cooldown.
 
 `pamm.Claim` is a separate call. It redeems winning shares after a market resolves and has nothing to do with vault proceeds.
 
@@ -102,15 +102,15 @@ If message 2 fails, the chain also undoes message 1, and the fee is still charge
 
 The node run checked rollback with a script. It opened a market, paid the router and then panicked. Afterwards the router held no coins, its rendered page was unchanged, and the signer had paid only the fee. A plain call that sent 250,000 ugnot and then aborted left the same result.
 
-Our notes map each former operation to a message:
+Here is how each former operation maps to a message:
 
 | `Multicall` operation | Message instead | What differs |
 | --- | --- | --- |
 | `sell` | `router.Sell` | Set `minOut` on the sale. |
 | `deposit` | `router.DepositToVault` | Uses shares the caller holds. A further deposit can extend the cooldown. |
 | `withdraw` | `router.WithdrawFromVault` | Takes a positive upper bound. Collateral comes through `router.ClaimProceeds`. |
-| `merge` | `pamm.Merge` | Merges up to the requested amount and the YES and NO the caller holds. The batch required enough of each for the full amount. |
-| `claim` | `pamm.Claim` or `pamm.ClaimAmount` | Redeems the whole winning balance, or a given positive amount. |
+| `merge` | `pamm.Merge` | Merges up to the requested amount and the YES and NO the caller holds. The batch required enough of each for the full amount. Name a receiver. |
+| `claim` | `pamm.Claim` or `pamm.ClaimAmount` | Redeems the whole winning balance, or a given positive amount. Name a receiver. |
 | `ask` | `orderbook.DepositShares` | Lists shares the caller already owns. |
 | `sellBid` | `orderbook.SellToBid` | The sale must fit the bid level and reach the given minimum. |
 
@@ -139,7 +139,7 @@ A market that a factory opens for a creator is the market that the creator would
 
 **Ids.** The pamm realm computes a YES id with keccak256, the hash function Ethereum uses, over its package path, the tag `YES`, and the creator, description, resolver and collateral. Each field is written as its length in bytes in decimal, a colon and its bytes. The NO id hashes the package path, the tag `NO` and the YES id. The pm realm does the same without the collateral. Four rules follow:
 
-1. Two creators who use the same fields get two markets with different ids, each with its own pool, vault and oracle records. Neither creator can open or block the other's market.
+1. Two creators who use the same fields get distinct market ids. Opening a market does not reserve the same description and resolver for everyone else. Any associated pools, vaults and conditions are separate.
 2. One creator gets one id from the same fields through any entry point. Opening it again fails with `STATE market exists`, even with a different close time or early-close flag, because neither is part of the id.
 3. A client can compute the id before the market opens. `pamm.GetMarketId` and `pm.GetMarketId` take the creator as a new first argument, and the client passes the account it will call from. For gaspm and resolver markets, the resolver field is that realm's address. Router, gaspm and resolver markets use `ugnot` as collateral.
 4. Old ids do not carry over. The scheme needs a fresh deployment, and an id derived without a creator names no market in it.
