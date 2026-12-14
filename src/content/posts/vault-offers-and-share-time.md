@@ -297,6 +297,23 @@ The purchase cost exactly `50,000 × 5,302 / 10,000 = 26,510` ugnot. The provide
 
 Setup passed 37 checks. The fill, close and finalization phase passed 51. The observation at second 1,804 is when the test read the offer, not a change to the 1,800-second rule.
 
+### What the timed transactions cost
+
+**Update (2026-12-14).** We checked the first 11 transaction receipts against the blocks and execution results of that same local chain. Here are six of them. Gas measures work by the virtual machine. The last column shows the storage charge less any refund in `ugnot`. Neither column is the price charged for the shares.
+
+| Local block | Operation | Gas used | Net storage charge (ugnot) |
+| ---: | --- | ---: | ---: |
+| 10 | Buy before the window, filled by the AMM | 63,394,008 | 516,500 |
+| 1,647 | Buy after the window, filled by the vault | 45,909,867 | 169,200 |
+| 1,653 | Finalize with the deposit still recorded | 31,158,098 | 0 |
+| 1,655 | Finalize again | 19,757,224 | 0 |
+| 1,657 | Claim before the cooldown ended, refused | 11,095,138 | 0 |
+| 1,659 | Withdraw before the cooldown ended, refused | 21,253,350 | 0 |
+
+For the purchase at block 1,647, the router's balance rose from 90,000 to 116,510 ugnot. The signer's balance fell by more than that 26,510 difference. The transaction had a flat fee of 1,000,000 ugnot. It also locked 169,800 ugnot for storage and released 600. The signer's balance therefore fell by `26,510 + 1,000,000 + 169,800 - 600 = 1,195,710` ugnot. A refundable storage deposit is different from a trading loss.
+
+The two refused calls each consumed gas and charged the flat fee. Neither paid out of the vault. These are costs for this local configuration. The two purchases differed in size and pool state, so the table cannot tell us how much a buyer would save by switching venues.
+
 ## Trade-offs and limits
 
 - **A conservative offer, not a fair one.** The high favors providers relative to other prices in the same pool. It cannot guarantee a fair price in another market. A brief high keeps the vault's price up for 1,801 to 1,950 seconds after it ends, and fewer buyers use the vault in that time. The window cannot detect a price that was wrong for its whole length, and no quote promises anything about prices outside this pool.
@@ -314,7 +331,7 @@ Setup passed 37 checks. The fill, close and finalization phase passed 51. The ob
 
 ## Not verified
 
-- Behavior on a public network, and the gas cost of window writes and reads under real traffic. The node run reports no gas for the vault steps.
+- Behavior on a public network or the cost of individual window operations under real traffic. The timed run measured entire transactions on a local chain.
 - Whether 1,800 seconds, 150-second intervals and 1:1 depth suit real markets. They are evaluation constants.
 - How often the vault would fill at its high in real markets, and what providers would earn.
 - A formal proof of the arithmetic bounds. The tests and the model are not a proof.
