@@ -114,7 +114,7 @@ body {
 	letter-spacing: -0.04em;
 }
 
-.card-title::after {
+.landing .card-title::after {
 	content: '';
 	position: absolute;
 	inset: 0;
