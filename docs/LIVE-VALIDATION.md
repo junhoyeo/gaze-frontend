@@ -146,7 +146,7 @@ The opt-in [desktop acceptance runner](../tests/acceptance/README.md) loads the 
 
 The official **Adena 1.24.0** release archive was downloaded and its SHA-256 verified. The actual extension release and a full Chrome 159 build are available. Read-only preflight succeeded against a fresh pinned node, including manifest, source, toolchain and release-archive checks. The container then prevented full Chrome startup because AF_UNIX process-singleton sockets are forbidden (`socket() failed: Operation not permitted`). The extension could not be loaded, so no real Adena signature or completed desktop round trip is claimed.
 
-The six acceptance-evidence helper tests are included in the full frontend result. These helper tests and the browser fixture run do not replace the unexecuted human-approved extension flow. Follow the README on a desktop host with normal Chrome IPC support; the runner supplies the concrete remaining acceptance procedure.
+The recorded frontend result includes the six acceptance-evidence helper tests available at the time. The current runner checks the exact address-qualified realm paths in the [local acceptance instructions](../tests/acceptance/README.md#1-start-the-pinned-devnet). These helper tests and the browser fixture run do not replace the unexecuted human-approved extension flow. Follow the README on a desktop host with normal Chrome IPC support; the runner supplies the concrete remaining acceptance procedure.
 
 ## Onyx preflight and remaining gates
 

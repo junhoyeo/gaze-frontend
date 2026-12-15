@@ -9,7 +9,7 @@ We asked the same question about the same contract ten Ethereum blocks apart. Th
 
 The difference was a number in the market terms. When a value changes over time, “at block 26,603,408” and “at or after block 26,603,408” describe different bets. The second wording leaves a choice to the person who submits the proof.
 
-We changed how the Gaze resolver records that number in the development code. This version has not been deployed to production. A market on a storage value now names one nonzero block when it opens. A market on an average names two. A market on a result that can be written only once has a different rule. Here are the measurements and the reasons for the distinction.
+The [Onyx resolver](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/resolver) records one nonzero block when a storage market opens and two when an average market opens. A payout market instead specifies the earliest eligible block. A later header can establish a result that was still missing at the first eligible block. [Reusing a verified average](/blog/one-header-many-markets/) requires both of the original endpoints.
 
 ## Two answers from one slot
 

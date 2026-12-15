@@ -6,7 +6,7 @@ This opt-in desktop workflow prepares the actual Live application, loads the **u
 
 The full browser workflow has **not completed in the authoring environment**. The official extension ZIP was downloaded and its published SHA-256 verified. Full Chrome for Testing 159.0.8154.6 was obtained and its version checked. Chrome then aborted before opening a page because the environment rejects local `AF_UNIX` IPC sockets (`Operation not permitted` in its process-singleton startup). A separate socket probe confirmed the restriction. No browser modification or platform workaround was used.
 
-The new `--preflight` path reproduced that blocker after verifying the real pinned node's chain/ABI/anchor, the extension archive, and the hashes of all three Gno binaries. The read-only evidence collector also read a real market, position, and bank balance on Gno `9956370d367859acac54491ab8b6a57022ed8662`. Six tests validate its transaction-byte hashes, trusted receipt identity, exact returned shares, broadcast fingerprinting, and local-only boundary using actual native-node responses. Those checks do not establish a real extension signature or prove that every desktop UI step works.
+The new `--preflight` path reproduced that blocker after verifying the real pinned node's chain/ABI/anchor, the extension archive, and the hashes of all three Gno binaries. The read-only evidence collector also read a real market, position, and bank balance on Gno `9956370d367859acac54491ab8b6a57022ed8662`. The helper tests check transaction-byte hashes, receipt identity, exact returned shares, broadcast fingerprinting and the local-only boundary. Those checks do not establish a real extension signature or prove that every desktop UI step works.
 
 The compact [environment record](./environment-2026-12-14.json) retains the artifact identities, exact startup blocker and successful non-browser checks.
 
@@ -14,7 +14,7 @@ The compact [environment record](./environment-2026-12-14.json) retains the arti
 
 - A desktop graphical session with full Playwright Chromium or Chrome for Testing, normal local IPC, and browser sandbox support. The headless-shell renderer is not an extension acceptance environment.
 - Bun, Python 3.10+, Git, and the locked frontend dependencies.
-- Clean committed checkouts of the [frontend integration PR](https://github.com/junhoyeo/gazeprotocol-frontend/pull/7) and [companion protocol PR](https://github.com/junhoyeo/gazeprotocol/pull/23).
+- Clean committed checkouts of this frontend revision and the [companion protocol with the local devnet tooling](https://github.com/junhoyeo/gazeprotocol/pull/23).
 - A fresh local node built, seeded, and source-verified by the protocol's `tools/live-devnet` tooling.
 - The official release ZIP below. The runner verifies its digest before extracting it and checks its manifest name/version.
 
@@ -46,7 +46,9 @@ python3 tools/live-devnet/seed.py
 
 Use a fresh node and omit `--round-trip` here; the browser is about to submit the reference trades. The seeder generates `build/live/deployment.json`, including the actual protocol/runtime revisions, an immutable anchor and the fixture market. It funds the documented public gnodev fixture account. Its seed phrase is public development material in `tools/live-devnet/seed.py`; import that account into this isolated Adena profile, never a real wallet seed.
 
-The launcher accepts only the loopback `gaze-local` chain, the reference realm paths and this public fixture account. It does not support Onyx or an arbitrary funded account. Two-account and Onyx scenarios need separately reviewed acceptance workflows.
+The launcher requires a loopback RPC, chain ID `gaze-local`, an immutable block anchor and this public fixture account. The generated `realms` map must contain exactly `router`, `pamm`, `shares` and `orderbook`, each at `gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/<realm>`. Both trades require a `TradeReceipt` from the verified manifest's router. Onyx and arbitrary accounts are not supported.
+
+Run `bun test tests/acceptance/evidence.test.ts` to check these boundaries without a browser. The pinned native captures use `gno.land/r/gauge/router`, which the tests pass explicitly when checking historical receipts. Neither that path nor `gno.land/r/gaze/router` is valid for a new run. Regenerate stale manifests with the current seeder.
 
 ## 2. Prepare the frontend and browser
 

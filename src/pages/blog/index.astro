@@ -1,21 +1,9 @@
 ---
+import Research from '../../components/Research.astro';
 import BlogLayout from '../../layouts/BlogLayout.astro';
-import { formatDate, getPosts, SITE_DESCRIPTION, SITE_TITLE } from '../../lib/posts';
-
-const posts = await getPosts();
+import { SITE_DESCRIPTION } from '../../lib/posts';
 ---
 
-<BlogLayout description={SITE_DESCRIPTION}>
-	<h1>{SITE_TITLE}</h1>
-	<p>{SITE_DESCRIPTION}</p>
-	<ul class="posts">
-		{
-			posts.map((post) => (
-				<li>
-					<time datetime={formatDate(post.data.pubDate)}>{formatDate(post.data.pubDate)}</time>
-					<a href={`/blog/${post.id}/`}>{post.data.title}</a>
-				</li>
-			))
-		}
-	</ul>
+<BlogLayout description={SITE_DESCRIPTION} archive>
+	<Research archive />
 </BlogLayout>

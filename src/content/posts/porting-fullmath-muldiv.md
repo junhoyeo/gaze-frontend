@@ -221,5 +221,5 @@ The first reference case is $n^2 / (n + 1) = n - 1$ with remainder 1, for $n = 2
 
 ## Records
 
-- `d7ef022`: the `p/gaze/math/math.gno` excerpts above.
+- `d7ef022` identifies the source for the excerpts above. The Onyx deployment reuses the [math library](https://onyx.testnets.gno.land/p/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/math) across both versions of the realms. Compare [`MulDiv`](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/p/gaze/math/math.gno#L150) with [`MulDivUp`](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/p/gaze/math/math.gno#L221): the latter adds one when the division leaves a remainder.
 - The algorithm follows [Remco Bloemen's mulDiv](https://xn--2-umb.com/21/muldiv/) and Uniswap v3-core FullMath (MIT).

@@ -104,7 +104,7 @@ An individual order with a ratio of 12 to 20 and another with a ratio of 3 to 5 
 
 For positive amounts below $2^{63}$, two distinct ratios differ by more than $2^{-126}$. Write them as $a/b$ and $c/d$. Their difference in absolute value is $|ad-bc|/(bd)$. The numerator is an integer of at least one and the denominator is less than $2^{126}$. So storing the integer part of the price times $2^{128}$ preserves the order of distinct prices. The placement number breaks ties. The router can read a price-ordered index instead of rebuilding the book from past orders.
 
-The two books also have different stopping rules. These are the current development settings:
+The two books also have different stopping rules. Onyx exposes [individual orders](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/pmrouter) and [pooled levels](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/orderbook) through separate realms. The [policy buy](/blog/when-a-buy-creates-a-second-position/) walks only the pooled book. Here is how to read a limit on each path:
 
 | Rule | Individual orders | Pooled levels |
 | --- | --- | --- |

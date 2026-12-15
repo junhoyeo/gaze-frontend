@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 1
 ---
 
-> **Update (2026-12-14).** This post is a dated account of the pro-rata vault as of 2026-12-11, and the text below is kept as written. The vault no longer counts units: each side uses product-sum accounting, as the [redesign decisions](/blog/vault-redesign-decisions/) describe. Since 2026-12-14, the vault also sells at the pool's 30-minute high and pays incentives by share-time. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes the current design. The only change below is in the records at the end, which no longer link to a private repository.
+> **Update (2026-12-16).** The failure below occurred in the pro rata vault on December 11. The [Onyx router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) uses separate product and sum records for YES and NO. [The redesign](/blog/vault-redesign-decisions/) explains the change. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes how the vault now prices a sale and divides an incentive budget.
 
 Gaze lets liquidity providers (LPs) deposit outcome tokens into a vault. A buyer can fill an order from the vault: the buyer takes YES or NO tokens and pays collateral, and that collateral belongs to the LPs of that side. Our vault started as a Gno port of the vault in the upstream z-fi/pm `PMHookRouter`.
 
@@ -110,6 +110,4 @@ That result sent us in two directions. First, we read how [production prediction
 
 ## Records
 
-The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gaze` repository.
-
-**Update (2026-12-14).** That repository is private, so the links to the two comments were removed.
+The two original review comments belong to the private development repository. The [public source](https://github.com/junhoyeo/gaze) includes the replacement ledger. Its [sale calculation](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/r/gaze/router/vaultside.gno#L152) updates the outstanding product and the sum of gains without issuing a new class of units on a refill.
