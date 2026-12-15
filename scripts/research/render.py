@@ -27,6 +27,12 @@ SCALES = {
     'columns': 8.4,
     'pool': 8.4,
     'orbit': 8.4,
+    'strata': 8.2,
+    'fork': 7.4,
+    'balance': 8.4,
+    'sequence': 7.4,
+    'trace': 8.6,
+    'fan': 7.2,
 }
 
 
@@ -87,6 +93,37 @@ def geometry(name):
     elif name == 'orbit':
         for j in range(12):
             shape((0, 0, 0), (3.35, 3.35, 0.14), (1.57, 0, j * m.pi / 12), kind='torus')
+    elif name == 'strata':
+        for j in range(9):
+            w = 3.3 + 0.5 * m.sin(j * 0.85)
+            shape((0.09 * m.sin(j * 1.7), 0, j * 0.27 - 1.05), (w, 2.35, 0.2), (0, 0, 0.03 * m.sin(j * 2.4)), r=0.07)
+        shape((0, 0, 1.62), (2.6, 2.35, 0.2), (0, 0, 0.05), r=0.07)
+    elif name == 'fork':
+        shape((0, 0, -0.62), (0.46, 0.46, 1.55), kind='cylinder')
+        for i in [-1, 1]:
+            shape((i * 0.5, 0, 0.52), (0.4, 0.4, 1.9), kind='cylinder', rot=(0, i * 0.55, 0))
+            shape((i * 1.28, 0, 1.32), (0.4, 0.4, 0.4), kind='cylinder')
+    elif name == 'balance':
+        shape((0, 0, -0.7), (0.4, 0.4, 1.75), kind='cylinder')
+        shape((0, 0, 0.35), (4.3, 0.42, 0.18))
+        for i in [-1, 1]:
+            shape((i * 1.85, 0, -0.35), (0.09, 0.09, 1.0), kind='cylinder')
+            shape((i * 1.85, 0, -0.95), (1.35, 1.35, 0.14), kind='cylinder')
+    elif name == 'sequence':
+        for j in range(7):
+            h = 0.32 + 0.36 * j
+            shape((j * 0.5 - 1.5, 0, -1 + h / 2), (0.5, 0.5, h), r=0.07)
+    elif name == 'trace':
+        def f(x):
+            return -0.05 + 0.8 * m.exp(-((x + 1.05) / 0.38) ** 2) - 1.15 * m.exp(-((x + 0.05) / 0.46) ** 2)
+        for j in range(11):
+            x = -3.3 + j * 6.6 / 10
+            shape((x, 0, f(x)), (0.55, 0.55, 0.22), (0.87, 0, 0), kind='cylinder')
+    elif name == 'fan':
+        for k in range(9):
+            a = (k / 8 - 0.5) * 1.9
+            shape((m.sin(a) * 1.02, 0, -0.92 + m.cos(a) * 1.02), (0.15, 1.4, 2.1), (0, a, 0), r=0.05)
+        shape((0, 0, -0.98), (0.52, 0.52, 0.34), kind='cylinder')
 
 
 def shape(pos, dim, rot=(0, 0, 0), kind='box', r=0.045):
@@ -144,7 +181,11 @@ scene.render.resolution_x = 960
 scene.render.resolution_y = 580
 scene.render.resolution_percentage = 40 if args.preview else 100
 scene.world = bpy.data.worlds.new('Studio')
-scene.world.color = (0.009,) * 3
+# Blender 5 creates new worlds with a Background node (default 0.05) and ignores
+# the legacy color property, which rendered the backdrop at srgb(58) instead of
+# srgb(17). Keep the documented 4.3 backdrop through the node API.
+scene.world.use_nodes = True
+scene.world.node_tree.nodes.get('Background').inputs[0].default_value = (0.009,) * 3 + (1,)
 scene.view_settings.view_transform = 'AgX'
 bpy.ops.object.camera_add(location=(5, -9, 5))
 scene.camera = camera = bpy.context.object

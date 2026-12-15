@@ -27,6 +27,12 @@ const covers = [
 	{ id: 'production-lp-accounting', art: 'columns', topic: 'Liquidity' },
 	{ id: 'liquity-stability-pool-check', art: 'pool', topic: 'Liquidity' },
 	{ id: 'claiming-early-changed-lp-payouts', art: 'orbit', topic: 'Liquidity' },
+	{ id: 'the-cost-of-publishing-on-onyx', art: 'strata', topic: 'Deployment' },
+	{ id: 'when-a-buy-creates-a-second-position', art: 'fork', topic: 'Routing' },
+	{ id: 'what-a-vault-claim-pays', art: 'balance', topic: 'Vaults' },
+	{ id: 'reconstructing-a-position-from-events', art: 'sequence', topic: 'Accounting' },
+	{ id: 'what-a-trade-simulation-can-tell-you', art: 'trace', topic: 'Wallets' },
+	{ id: 'one-header-many-markets', art: 'fan', topic: 'Oracles' },
 ];
 const unused = covers.filter((cover) => !posts.some((post) => post.id === cover.id));
 const cards = posts.map((post, index) => {
