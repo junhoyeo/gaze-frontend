@@ -345,7 +345,7 @@ The two refused calls in the table each consumed gas and charged the flat fee. N
 
 ## A replay with moving prices
 
-**Update (2026-12-14).** In a [replay of two historical price windows](/blog/vault-prices-in-a-moving-market/), we moved a modeled pool to the outside quote immediately, one minute late or five minutes late. With no delay, the 30-minute window included the current quote by construction. With a five-minute delay, 4.7 to 13.2 percent of modeled vault fills in the more volatile window were below the current outside midpoint. Those were simulated sales against one market's recorded quotes. The quotes do not tell us how much liquidity a Gaze pool would have held, who would have traded, or what real providers would have earned.
+**Update (2026-12-15).** We [replayed the sale rule](/blog/vault-prices-in-a-moving-market/) over two hours of Polymarket YES trades recorded on Polygon. The modeled pool followed each completed minute's volume-weighted average price immediately, one minute late or five minutes late. In the more volatile hour, none of the 109 router fills fell below the latest mark with no delay or a one-minute delay. With a five-minute delay, 11 did. The mark for NO was the complement of the YES price. The trades tell us nothing about how deep a Gaze pool would have been or what its providers would have earned.
 
 ## Not verified
 
