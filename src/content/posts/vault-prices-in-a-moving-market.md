@@ -1,376 +1,257 @@
 ---
 title: "Vault prices in a moving market"
-description: "We replayed Gaze's vault sale rule on two 12-hour windows of measured Kalshi quotes, with a modeled pool, modeled buyers and a modeled lag. What router buyers gave up, when lag let fills fall below the mid, how each side compared with holding, and what a partial offer and a turnover cap change."
+description: "We replayed Gaze's vault sale rule using Polymarket trades recorded on Polygon. Why did a buyer pay 39.52 percent for NO when the latest YES trades put NO at 29.26 percent?"
 pubDate: 2026-12-14
 order: 4
 ---
 
-[Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) described how each side of Gaze's vault prices an offer. A side sells at the highest price the pool showed in the last 1,800 seconds, plus half the router's spread. It sells only while the pool's thinnest reserve over that time covers everything the side offers. Below, this all-or-nothing rule is called the whole-offer check. That post left open how often the vault would fill at that price in real markets, and what providers would earn.
+In the minute ending at 01:00 UTC on November 6, 2024, YES shares in a US election market traded at an average of 70.74 percent of their winning payout. That implied 29.26 percent for NO. Forty-eight seconds later, a buyer in our replay paid 39.52 percent for NO. The pool had kept up with every price change. Why was the vault still asking so much?
 
-This post reports a replay that runs the rule on measured price paths. A modeled Gaze pool follows the mid-quote of one settled Kalshi market, the average of its best bid and best ask, through two 12-hour windows, one quiet and one volatile. Modeled buyers arrive at random and buy through the router, which fills from the vault first and sends the rest to the pool's automated market maker (AMM). The replay runs the current rule and several alternatives on the same orders.
+[Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) described the rule. Each side of Gaze's vault sells at the highest price the pool showed for that side in the last 1,800 seconds, plus half the router's spread, capped at par. A rise in YES makes NO cheaper now. It leaves the earlier, higher NO price in the window.
 
-Only the price path is measured. The pool, its depth, its lag behind the outside price, the vault inventory, the buyers and their orders are all modeled. The results describe this model on two windows of one market. They are not a forecast for Gaze markets, and no number below was measured in a Gaze market. Gaze is an experimental protocol in development. The study changed no production code and no protocol rule. It made no transaction and simulated no attack.
+We took two hours of Polymarket YES trades recorded on Polygon, one quiet and one volatile. We used those prices to run the same set of buy orders through a modeled Gaze market in each hour. The NO price, the pool, the vault and the buyers were all modeled. No one placed an order or moved funds for the study. Gaze is not affiliated with Polymarket.
 
-The main results:
+- **Buyer cost.** In the liquid pool, buyers who went through the router got 2.14 percent fewer shares in the quiet hour and 12.23 percent fewer in the volatile hour than a direct pool purchase would have given them. Buyers who checked both routes always chose the pool there.
+- **Lag.** In the volatile hour, none of the 109 router fills fell below the latest trade mark when the pool kept up or ran one minute late. When it ran five minutes late, 11 did, or 10.1 percent.
+- **Against holding.** In the volatile hour, the vault collected a premium on both sides. The YES side still ended below the value of the shares it would have held. The NO side ended above.
 
-- **Fills.** Router buyers took the vault whenever it had an offer. It filled 79.3 to 82.3 percent of their collateral in the liquid pool and 33.0 to 33.3 percent in the thin pool, where its smaller inventory sold out. Buyers who compared the vault with a direct AMM buy never used it in the liquid pool. In the thin pool they sent it 15.4 to 18.0 percent of their collateral.
-- **Buyer cost.** The vault's fills to router buyers averaged 103.2 to 106.4 basis points (bps) above the measured mid in the quiet window and 147.7 to 168.1 bps above it in the volatile window. On orders with a vault fill in the liquid pool, these buyers got 1.83 percent (quiet) and 3.03 percent (volatile) fewer shares than they would have received from a direct AMM buy.
-- **Lag.** With the pool on time, no fill was below the mid. That follows from how the model is built. With the pool 60 seconds late, 1.6 to 4.0 percent of fills in the volatile window were below the mid. With the pool 300 seconds late, 4.7 to 13.2 percent were, and the lowest was 516 bps below.
-- **Each side against holding.** The price move, not the premium, set each side's result. In the volatile window, with no refills and no lag, the YES side ended 30.74 percent (liquid pool) and 38.96 percent (thin pool) of its starting value below holding its shares. The NO side ended 58.49 and 59.56 percent above.
-- **Depth and turnover.** With hourly or five-minute refills, a partial offer sold from a large vault that the whole-offer check kept out of both windows. It offered up to the depth instead of nothing. A turnover cap, which limits a side's sales over 30 minutes to the depth, refused no order at the baseline order rate. At 20 times that rate with refills every 5 minutes, it refused 30.5 to 33.9 percent of orders. Without it, a side's sales within 30 minutes reached 4.28 to 6.72 times the depth.
+These comparisons use the current sale rule and no refills. The pool tracks each new mark immediately unless we specify a delay.
 
 ## What is measured and what is modeled
 
-Prices below are in basis points (bps) of one unit of collateral. A YES price of 6,150 bps is 0.615 units per share, or a 61.5 percent probability. A unit is one collateral token, and one share pays one unit at resolution if its side wins.
+The [market question](https://polygonscan.com/tx/0xb31a383e6205b0e1a3cb7a009fdf4e0cc657b5ef82514b98556fa883ed925606) was “Will Donald Trump win the 2024 US Presidential Election?” We used `OrdersMatched` events from [Polymarket's negative risk exchange on Polygon](https://polygonscan.com/address/0xc5d563a36ae78145c45a50134d48a1215220f80a). An event records one matched taker order, which can include several maker fills. Counting the individual fills again would double count volume.
 
-| Part of the replay | Source | What it is |
-| --- | --- | --- |
-| Outside price | Measured | One-minute candles of the Kalshi market `PRES-2024-DJT`. The replay keeps the closing best YES bid and ask of each minute and uses their average, the mid |
-| The two windows | Measured | Chosen from hourly candles of the same market by a fixed rule |
-| Pool and its depth | Modeled | A constant-product YES/NO pool with a chosen depth |
-| Pool tracking | Modeled | Arbitrage moves the pool to each measured mid at once, 60 seconds late or 300 seconds late |
-| Buyers | Modeled | Random buy orders, and two ways of choosing between the vault and the AMM |
-| Vault inventory and refills | Modeled | A starting inventory per side, refilled on a schedule or never |
-| Sale rule, AMM buy and fee | Gaze rules | The vault offer, the spread, the invoice, the AMM buy and the default fee follow Gaze's development code |
+For each UTC minute we added up the USDC.e and the YES shares exchanged, counting both purchases and sales of YES. Dividing the collateral by the shares gives the **volume-weighted average price** (VWAP). One basis point (bp) is 0.0001 unit of collateral per share. We round to the nearest basis point, rounding halves up:
+
+$$
+m_{\text{YES}} = \left\lfloor 10{,}000\,\frac{\sum_i C_i}{\sum_i Q_i} + \frac{1}{2} \right\rfloor
+$$
+
+Here $C_i$ and $Q_i$ are collateral and shares in match $i$. For example, in the minute ending at 01:00 UTC, 135,902.863796 USDC.e changed hands for 192,114.080305 YES shares. The result rounds to 7,074 bps.
+
+We call this price the **mark**. A minute's mark becomes available only at the end of that minute. At 01:00:48 we still use the trades from 00:59:00 up to, but not including, 01:00:00. The NO mark is $10{,}000 - m_{\text{YES}}$ bps. We did not use NO trades, bids, asks or the eventual payout. A mark tells us what changed hands on average, not what a new buyer could have paid.
 
 ### The two price windows
 
-Kalshi serves market data from public endpoints that need no account ([market data quick start](https://docs.kalshi.com/getting_started/quick_start_market_data)). `PRES-2024-DJT`, "Will Donald Trump or another Republican win the Presidency?", is a binary market with whole-cent prices. It opened on 2024-10-04 and settled YES on 2025-01-20. Its data came from Kalshi's [historical endpoints](https://docs.kalshi.com/getting_started/historical_data), which serve markets archived from the live data set: [historical market candlesticks](https://docs.kalshi.com/api-reference/historical/get-historical-market-candlesticks) with 60-minute periods from 2024-10-04 12:00 to 2024-11-07 00:00 UTC, and with 1-minute periods for each window. We captured them on 2026-12-13 at 21:44 UTC.
+We sampled two periods after a preliminary look at trading activity, before running the model. The first covers Polygon blocks 63,904,850 through 63,908,449 and the second 63,932,900 through 63,936,499. After dropping incomplete minutes at the edges, we had 17,167 YES matches: 12,377 in the first period and 4,790 in the second. Both periods have 127 consecutive minute marks. We never carried a price across the gap.
 
-A fixed rule chose the windows:
+From the first mark we allowed 36 minutes for the pool to build its price history, ran orders for one hour and kept the next 30 minutes to value fills half an hour after each sale. The chart shows the YES marks from the start to the end of each replay hour.
 
-1. A candidate is a run of 12 consecutive hourly candles, each one hour after the last, whose closing mids all lie between 10 and 90 percent. There were 214 candidates.
-2. Realized volatility is the square root of the sum of the squared hourly changes in the midpoint, in bps. The 12 changes include the one into the first hour, so the calculation uses 13 hourly closes. The candidates' quartiles were 141, 200 and 265 bps.
-3. The volatile window is the candidate with the highest realized volatility. The quiet window is the one with the lowest, among candidates whose volume is at least the median. Ties go to the earlier window.
+<div>
+<svg viewBox="0 0 496 282" width="100%" role="img" aria-labelledby="marks-title marks-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="marks-title">Polymarket YES marks over each replay hour</title>
+  <desc id="marks-desc">Minute by minute, the quiet series moves from 61.11 to 60.44 percent. The volatile series rises from 61.26 to a peak of 70.74 percent at minute 41 and ends at 69.51 percent.</desc>
+  <g fill="currentColor" font-size="16">
+    <g text-anchor="end"><text x="42" y="46">70%</text><text x="42" y="146">65%</text><text x="42" y="246">60%</text></g>
+    <g text-anchor="middle"><text x="50" y="272">0 min</text><text x="230" y="272">30</text><text x="410" y="272">60</text></g>
+    <text x="420" y="56">Volatile</text><text x="420" y="236">Quiet</text>
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path opacity="0.2" stroke-width="1" d="M50 40H410 M50 140H410 M50 240H410" />
+    <path d="M50 214.8h6V211.6h6V213.2h6V217h6V210.6h6V204h6V203.6h6V208.2h6V204h6V192.8h6V203.6h6V204.4h6V211.4h6V206.4h6V204.4h6V190h6V194h6V185.8h6V167.4h6V175h6V160.8h6V142h6V146.6h6V122.6h6V102.6h6V84.6h6V72.6h6V68.4h6V78.2h6V103.8h6V104.2h6V112.8h6V110.2h6V108.8h6V106.8h6V85h6V85.6h6V77.8h6V67.4h6V48.8h6V35h6V25.2h6V30.8h6V38.4h6V38.8h6V33.8h6V35h6V42h6V81.8h6V92.2h6V94.6h6V56.4h6V75.6h6V80.8h6V76.2h6V72h6V69.2h6V40.4h6V39.6h6V47.8h6V49.8" />
+    <path d="M50 217.8h6V217.4h6V217h6V218.8h6V218.2h6V218.4h6V218.8h6V218.4h6V219.8h6V218.8h6V218.4h6V217.2h6V219.2h6V218.8h6V218.4h6V218.2h6V218.6h6V213.8h6V216.8h6V218.8h6V216.8h6V218h6V218.8h6V219h6V218h6V217.8h6V216.2h6V217.2h6V219.8h6V220.8h6V229.4h6V227.6h6V226.8h6V231.4h6V233.6h6V232h6V231.6h6V230.2h6V230.4h6V231.4h6V231.6h6V230.2h6V225.2h6V223h6V222.4h6V222h6V222h6V220h6V219.2h6V219.8h6V220h6V220.6h6V227.8h6V226.6h6V224.6h6V223.2h6V232.2h6V230.6h6V230.2h6V231.8h6V231.2" />
+  </g>
+</svg>
+</div>
 
-| Window | UTC | Realized volatility | Mid in the window |
-| --- | --- | ---: | --- |
-| Quiet | 2024-10-28 18:00 to 2024-10-29 06:00 | 100 bps | 60.5 to 62.5 percent |
-| Volatile | 2024-11-05 15:00 to 2024-11-06 03:00 | 1,836 bps | 54.5 to 82.0 percent |
+| Hour | UTC, 2024 | YES, start to end | YES range |
+| --- | --- | --- | --- |
+| Quiet | Nov 5, 07:40 to 08:40 | 61.11% to 60.44% | 60.32% to 61.31% |
+| Volatile | Nov 6, 00:19 to 01:19 | 61.26% to 69.51% | 61.15% to 70.74% |
 
-At minute closes, the YES bid-ask spread was 1 cent in 708 of the quiet window's 709 minutes with a candle, and 2 cents once. In the volatile window it was 1 cent in 588 of 720 minutes and 2 to 4 cents in the other 132. The volatile window covers US election day and the first hours of the count. The minute data of each window also cover the 2 hours before it, so that windows of up to 2 hours are full when the replay starts.
-
-The price data leave out three things:
-
-- **Quotes inside a minute.** Only the closing quote of each minute is kept. A minute without a candle, 11 in the quiet window and none in the volatile one, keeps the previous quote.
-- **The bid and the ask as prices.** Quotes are whole cents, so the mid moves in steps of 50 bps. Every premium below is computed against the mid. A buyer on Kalshi would have paid the ask, about half a cent above the mid.
-- **Size.** No trade sizes, order book depth or fills enter the replay, and volumes only choose the windows. The modeled pool's depth is a parameter. It is not inferred from Kalshi's order book.
-
-Kalshi is a central limit order book in US dollars. The replay uses its quotes only as the outside price that arbitrage brings the modeled pool to.
+To compare the hours, we squared the 60 one-minute changes in the YES mark, added them and took the square root. That gave 95.0 bps for the first hour and 499.4 bps for the second. “Quiet” and “volatile” describe this pair only. Neither hour was drawn at random.
 
 ## The modeled market
 
 ### Pool, arbitrage and lag
 
-The pool holds reserves $r_{\text{yes}}$ and $r_{\text{no}}$ whose product is fixed at $L^2$. The depth parameter $L$ is a modeled choice. As in Gaze's pool, the YES probability is the NO reserve's share of both reserves:
+The automated market maker (AMM) holds YES and NO reserves. At each arbitrage update we set their product to approximately $L^2$, where $L$ sets the pool's depth. As in Gaze's pool, the YES price is the NO reserve's share of both reserves:
 
 $$
 p = \frac{r_{\text{no}}}{r_{\text{yes}} + r_{\text{no}}}
 $$
 
-At each measured candle, arbitrage moves the pool along its product to the measured mid, without a fee. In the base case this happens at the candle time. In the lag cases it happens 60 or 300 seconds later. Between candles only the modeled buys move the pool, and their price impact stays in the vault's window until it ages out.
+In the base case, arbitrage moves the pool to each completed minute's YES mark without a fee. In the lag cases it does so 60 or 300 seconds later. Between updates, only modeled buys move the pool. We always value a sale at the latest completed minute's mark, even when the pool is late.
 
-Each vault fill is valued at its **mark**, the measured mid at the time of the fill. For NO, the mark is 10,000 bps minus the YES mid. A lagged pool can therefore put the vault's offer on the wrong side of the mark.
-
-A direct AMM buy splits the collateral into YES and NO and swaps the unwanted side into the pool. The buyer receives the collateral amount in the wanted side plus the swap output. The fee is Gaze's default fee after its 48-hour bootstrap window: 10 bps, plus a skew fee of up to 80 bps that grows with the square of the distance from even odds, plus an asymmetric fee of up to 20 bps. The router does not send a swap with more than 1,200 bps of price impact to the AMM. That limit never stopped an order in this replay.
-
-The vault's window copies the pool's ring of 13 slots: 12 intervals of 150 seconds, which make up the 1,800 seconds, and the current interval. It records the state before and after every pool change. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) explains the ring. Besides the high and the low, the ring gives the **window depth**: the smallest reserve on either side of the pool over the window, which the depth check compares with the offer.
+The vault records the pool state before and after each change. It keeps 12 intervals of 150 seconds and the current interval. A high can therefore stay a little longer than 30 minutes. For YES the vault uses the highest YES price. For NO it subtracts the lowest YES price from par. The smallest reserve on either side during those intervals is the **window depth**.
 
 ### Pools and inventory
 
-| Pool | Depth $L$ | Inventory per side | Inventory over the smaller reserve at the window start |
-| --- | ---: | ---: | --- |
-| Liquid | 20,000 | 4,000 | 0.26 (quiet), 0.23 (volatile) |
-| Thin | 2,500 | 1,500 | 0.77 (quiet), 0.70 (volatile) |
-| Large vault | 2,500 | 2,500 | 1.29 (quiet), 1.16 (volatile) |
+| Pool | Depth $L$ | Starting shares per side |
+| --- | ---: | ---: |
+| Liquid | 20,000 | 4,000 |
+| Thin | 2,500 | 1,500 |
+| Thin with a large vault | 2,500 | 2,500 |
 
-Amounts are in units, and all of them are modeled. The large vault sits in the thin pool. At the window start, the smaller reserve of the liquid pool was 15,492 units in the quiet window and 17,195 in the volatile one. For the thin pool it was 1,936 and 2,149. The smaller reserve moves with the price and with buys, so the ratios hold only at the window start. Expected demand per side, about 2,300 units of collateral per window at the baseline order rate, is close to the value of the liquid vault's inventory. A vault can sell out without refills.
+The vault offers all but one base unit of a side's inventory. If the window depth cannot cover that offer, the side offers nothing. We call this the **whole-offer check**. At the opening marks the thin pool's smaller reserve was about 1,994 shares in the quiet hour and 1,988 in the volatile one. The large vault started above both.
 
-Each side holds an integer number of base units of shares and offers all but one base unit, as the vault does. Without refills a side only shrinks. With refills, providers top each side up to its starting inventory every 6 hours, every hour or every 5 minutes. They pay exactly the measured mid at that moment, with no fee, split or cooldown. Providers never withdraw.
+In the refill cases, providers top each side up to its starting inventory every 30, 15 or 5 minutes, depending on the test. The model charges them the mark at that time, without a fee or cooldown. No one withdraws.
 
 ### Buyers and orders
 
-Orders are buys only. In the baseline flow they arrive at random, with a mean gap of 10 minutes, about 72 per window. Each buys YES or NO with equal probability, for an amount between 10 and 200 units drawn log-uniformly. Arrival times, sides and amounts come from SHA-256 of a seed, so every rule sees the same orders. Twenty seeds give 1,439 orders per case. A stress flow with a mean gap of 30 seconds, 28,996 orders per case, exists only to test the turnover cap.
+We generated buy orders with a mean gap of 10 minutes. Each order has an equal chance of buying YES or NO. Sizes range from 10 to 200 units of collateral, drawn uniformly on a logarithmic scale. Twenty seeds gave 109 orders in all, repeated in each baseline case. The stress cases use a 30-second mean gap and 2,423 orders.
 
-The replay models two kinds of buyers:
+- **Router buyers** take the vault offer first. The router sends any remaining collateral to the AMM.
+- **Comparing buyers** also check a direct AMM buy of the whole amount. They use the router only if it gives at least as many shares.
 
-- **Router buyers** call the router's `Buy`. It fills from the vault first, at the vault's offer, and sends the rest to the AMM.
-- **Comparing buyers** compare that result with a direct AMM buy of the whole amount and take whichever gives more shares.
-
-Neither kind splits orders, sets a minimum output or knows anything about future prices.
+A direct AMM buy splits each unit of collateral into one YES and one NO, then swaps the unwanted shares in the pool. The swap pays Gaze's default fee outside the bootstrap and closing periods: 10 bps plus a skew fee of up to 80 bps and an asymmetric fee of up to 20 bps. The larger the buy relative to the reserves, the further it moves the price.
 
 ### How to read the numbers
 
-A case fixes the window, pool, buyer type, pricing rule, refill schedule, order flow and lag. Each value pools the 20 seeds of a case: numerators and denominators are summed over the seeds before the ratio is taken.
-
-| Metric | Numerator | Denominator |
-| --- | --- | --- |
-| Vault share | Collateral paid to the vault | All order collateral |
-| Orders filled | Orders that bought from the vault | All orders, 1,439 per baseline case |
-| Premium over the mid | Gross receipts minus the sold shares' value at their marks | Shares sold; in bps |
-| Receipts over mark value | Gross receipts | The sold shares' value at their marks; shown minus 1 |
-| Fills below the mid | Vault fills priced below their mark | All vault fills |
-| Buyer shares against a direct AMM buy | Shares received, on orders with a vault fill | Shares a direct AMM buy of the same amounts would have given; shown minus 1 |
-| No offer, by reason | Orders whose side offered nothing because of the depth check, the turnover cap or a sold-out side | All orders |
-| Peak 30-minute sales over depth | A side's sales over the last 1,800 seconds, at a fill | The window depth at that fill; the tables show the highest ratio in any seed |
-| Against holding, percent | The side's result against holding, defined [below](#each-side-against-holding) | The side's starting inventory at the mid at the window start |
-
-The premium and the receipts are gross amounts at the time of sale. They are not returns to providers.
+A premium of 100 bps means a buyer paid 0.01 collateral unit per share above the mark. It does not mean the vault earned a 1 percent return. To see why, we compare the vault price with the mark at sale, the buyer's alternative at the AMM and the value of the shares if the provider had kept them.
 
 ## A worked order
 
-This example applies the replay's formulas to one state we chose. It is arithmetic, not a replay result and not a measurement.
+Take the NO purchase at 01:00:48, the third order from seed 1 in the volatile hour. The NO mark was 2,926 bps. At 00:31 the YES mark had been 6,143 bps, so the pool had shown NO at 3,857 bps. That was still the high for NO.
 
-Suppose the mid is 61.5 percent, inside the quiet window's range, and the pool sits there with no lag. Twenty minutes earlier the mid was 62.0 percent, and it was never higher in the window, so the YES window high is 6,200 bps. The router's spread for a price $b$ in bps is $s(b) = 100 + \lfloor 400 \, \lvert b - 5000 \rvert / 5000 \rfloor$, and the vault adds half of it to the high:
+For a price $b$ in bps, the router's spread is
 
 $$
-s(6{,}200) = 100 + \left\lfloor \frac{400 \cdot 1{,}200}{5{,}000} \right\rfloor = 196,
-\qquad
-6{,}200 + \left\lfloor \frac{196}{2} \right\rfloor = 6{,}298 \text{ bps}
+s(b) = 100 + \left\lfloor \frac{400\,\lvert b - 5{,}000\rvert}{5{,}000} \right\rfloor.
 $$
 
-The YES offer is 148 bps over the mid: 50 bps from the earlier high and 98 bps of half spread.
+At 3,857 bps the spread was 191 bps. The vault added half, rounded down, and offered NO at 3,952 bps. Of the 1,026 bps above the mark, **931 came from the old high and 95 from the spread**.
 
-A buyer brings 100 units for YES. One unit is $10^6$ base units, and the vault sells whole base units of shares.
+The buyer brought 70.512238 units. Each unit contains a million base units. The vault rounded the number of shares down to whole base units:
 
-- **Through the router**, the vault sells $\lfloor 10^{8} \cdot 10{,}000 / 6{,}298 \rfloor = 158{,}780{,}565$ base units, or 158.78 shares. The invoice rounds up to exactly 100 units, so nothing is left for the AMM.
-- **Directly from the liquid pool**, at $L = 20{,}000$, the pool holds 15,824.24 YES and 25,277.68 NO, and the fee is 20 bps. The buy splits 100 units into 100 YES and 100 NO and swaps the 100 NO, less the fee, for 62.23 YES. The buyer gets 162.23 YES, and the pool reports a YES probability of 61.68 percent, rounded down to basis points.
+$$
+\left\lfloor \frac{70{,}512{,}238 \cdot 10{,}000}{3{,}952} \right\rfloor = 178{,}421{,}654.
+$$
 
-At the mid, 100 units would buy 162.60 shares. Each route falls short of that by a different amount:
+Rounding the invoice up used all 70.512238 units. At the mark those shares were worth 52.21 units. The vault collected a gross premium of 18.31 units. What did the buyer give up?
 
-| Route for 100 units | YES shares | Shortfall against 162.60 | Value of the shortfall at the mid |
-| --- | ---: | ---: | --- |
-| Direct AMM buy, liquid pool | 162.23 | 0.37 | 0.23 units: fee and price impact |
-| Vault, through the router | 158.78 | 3.82 | 2.35 units: the vault's premium |
+| Route for the same collateral | NO shares |
+| --- | ---: |
+| Vault, through the router | 178.42 |
+| Direct AMM buy, liquid pool | 239.40 |
+| Direct AMM buy, thin pool | 233.21 |
 
-The router buyer gets 3.45 fewer shares than the direct AMM buy, 2.13 percent fewer. At the mid those shares are worth 2.12 units. That is the buyer's opportunity cost for this order: what the fill costs against the better route the buyer did not take. The vault side receives 100 units for shares worth 97.65 at the mid, a gross premium of 2.35 units at the time of sale. The premium is the buyer's opportunity cost plus the 0.23 units the AMM would have charged.
-
-In the thin pool, at $L = 2{,}500$, the same state has 1,978.03 YES and 3,159.71 NO. The AMM's price impact is larger, so the gap closes:
-
-| Order | Vault, through the router | Direct AMM buy, thin pool | Router against direct AMM |
-| --- | ---: | ---: | ---: |
-| 100 units | 158.78 | 160.56 | -1.11% |
-| 200 units | 317.56 | 317.53 | +0.01% |
-
-For the 100-unit and 200-unit direct purchases, the pool reports YES probabilities of 62.96 and 64.35 percent, rounded down to basis points. At 200 units the vault gives 0.03 more shares, so a comparing buyer would take it.
-
-We repeated the calculation in steps of 0.01 unit over the modeled order range of 10 to 200 units. In the thin pool the first order size at which the vault gave at least as many shares as a direct AMM buy depended on the high:
-
-| Window high | Gap above the mid | Offer | First matching size |
-| ---: | ---: | ---: | ---: |
-| 6,150 bps | 0 | 6,246 bps | 125.06 units |
-| 6,200 bps | 50 bps, half a cent | 6,298 bps | 199.07 units |
-| 6,250 bps | 100 bps, one cent | 6,350 bps | None up to 200 |
-
-In the liquid pool the direct purchase gave more shares at all three highs and at every size we checked. This matches the pattern in the replay: comparing buyers used the vault only in the thin pool, mostly on large orders.
+In the liquid pool the direct buy would have given the buyer 70.51 NO from the split and another 168.89 NO from swapping the YES after a 39 bps fee. The buyer gave up 60.98 shares by taking the vault offer. Even in the thin pool, where the swap moved the price further, the buyer would have done better buying directly.
 
 ## Fills, premiums and buyer cost
 
-These are results for the current rule with no lag and no refills. The window names a measured price path. The pool, the buyers and everything else in a row are modeled.
+**Vault share** is the fraction of order collateral paid to the vault. **Premium** is gross receipts less the value of the shares at their marks, divided by shares sold. The last column compares the shares buyers received on orders with a vault fill with the shares a direct AMM buy would have given for the same collateral. We add up amounts across the 20 seeds before taking each ratio.
 
-| Window, pool, buyers | Vault share | Premium over the mid | Buyer shares against a direct AMM buy |
+| Hour, pool, buyers | Vault share | Premium | Shares vs. direct AMM |
 | --- | ---: | ---: | ---: |
-| Quiet, liquid, router | 79.3% | 106.4 bps | -1.83% |
-| Quiet, thin, router | 33.0% | 103.2 bps | +0.18% |
-| Quiet, thin, comparing | 18.0% | 117.0 bps | +1.28% |
-| Volatile, liquid, router | 82.3% | 168.1 bps | -3.03% |
-| Volatile, thin, router | 33.3% | 147.7 bps | -0.76% |
-| Volatile, thin, comparing | 15.4% | 112.8 bps | +1.10% |
+| Quiet, liquid, router | 100% | 120.6 bps | -2.14% |
+| Quiet, thin, router | 100% | 120.6 bps | -0.05% |
+| Quiet, thin, comparing | 26.0% | 113.6 bps | +1.35% |
+| Volatile, liquid, router | 100% | 512.8 bps | -12.23% |
+| Volatile, thin, router | 100% | 512.8 bps | -10.01% |
+| Volatile, thin, comparing | 3.7% | 97.2 bps | +0.12% |
 
-Two kinds of case are left out of the table. Comparing buyers in the liquid pool sent the vault nothing in either window. The large vault never had an offer for either kind of buyer. In the six cases shown, gross receipts were 2.06 to 3.37 percent above the sold shares' value at their marks.
+The vault filled every router order in both pools. No part of those orders reached the AMM, so both pools followed the same marks and gave the same vault prices. The direct purchase differed because the pools had different depths.
 
-- **Inventory set the router buyers' fills.** Router buyers took every offer, so their vault share followed the inventory. They bought from the vault on 80.0 percent (quiet) and 83.2 percent (volatile) of orders in the liquid pool, and on 34.3 and 34.2 percent in the thin pool. The liquid vault sold 92.1 percent (quiet) and 92.5 percent (volatile) of the starting inventory of both sides. The thin vault sold all of it and had no offer for 65.7 and 65.8 percent of orders. By seed, the liquid vault's share of router collateral ranged from 55.0 to 100 percent in the quiet window and from 58.9 to 100 percent in the volatile one.
-- **No fill below the mid, by construction.** When the pool takes every measured mid at once, the 30-minute window always contains the mark, so the offer is at least the mark plus half the spread. This is a consequence of the model. It says nothing about protection against outside price moves, the spread or lag. The lowest premium of any single fill was 96 bps in the quiet window and 68 to 72 bps in the volatile one.
-- **The high added little while prices were quiet.** Compared with a rule that adds half the spread to the current pool price, on the same orders, the 30-minute high added 5.0 to 7.3 bps to router buyers' average premium in the quiet window and 66.6 to 81.6 bps in the volatile one.
-- **In the liquid pool, the vault cost router buyers shares.** There a direct AMM buy costs only the fee and a small price impact. Routing through the vault gave router buyers 1.83 percent fewer shares in the quiet window and 3.03 percent fewer in the volatile one. In the thin pool, the same comparison came to +0.18 and -0.76 percent.
-- **Comparing buyers took the vault for large orders.** In the thin pool they bought from the vault on 8.4 percent (quiet) and 7.2 percent (volatile) of orders and paid the vault 18.0 and 15.4 percent of their collateral, respectively. On those orders they got 1.28 and 1.10 percent more shares than a direct AMM buy would have given. They declined an available offer on 71.6 and 79.7 percent of all orders.
+Comparing buyers never took the vault in the liquid pool. In the thin pool they took it on 14 of 109 orders in the quiet hour and just 2 of 109 in the volatile hour. Both volatile-hour fills were YES. The vault received 97.2 bps per share above the marks at sale but 499.0 bps below the marks 30 minutes after those sales. Two orders tell us very little about how often that would happen.
 
 ## Why the window high, not an average
 
-The replay also priced the vault with a TWAP rule and a spot rule, both with the same depth check. The TWAP rule adds half the spread to the time-weighted average YES probability of the last 30 minutes. The spot rule adds it to the current probability. The spot rule is a reference point: a trade just before a purchase can lower its price, which the current rule prevents.
+We kept the whole-offer check and changed the price to which the vault adds half the spread. The **spot** rule uses the current pool price. The **TWAP** rule uses the pool's time-weighted average price over exactly 30 minutes. That average weights the time the pool spent at each price, unlike the trade volume used to compute each minute's mark.
 
-Volatile window, with no lag and no refills:
+In the volatile hour, for router buyers in either pool:
 
-| Pool, buyers, rule | Vault share | Premium over the mid | Fills below the mid |
+| Price before half the spread | YES premium | NO premium | Fills below mark |
 | --- | ---: | ---: | ---: |
-| Liquid, router, current | 82.3% | 168.1 bps | 0.0% |
-| Liquid, router, TWAP | 81.4% | 73.2 bps | 13.2% |
-| Liquid, router, spot | 81.5% | 86.5 bps | 0.0% |
-| Thin, comparing, current | 15.4% | 112.8 bps | 0.0% |
-| Thin, comparing, TWAP | 31.4% | 52.4 bps | 22.2% |
-| Thin, comparing, spot | 31.5% | 82.5 bps | 0.9% |
+| Current pool price | 115.3 bps | 115.7 bps | 0.0% |
+| 30-minute TWAP | -130.9 bps | 389.0 bps | 38.5% |
+| 30-minute high | 199.0 bps | 685.8 bps | 0.0% |
 
-- In the quiet window, the three rules priced within 7.3 bps of each other for router buyers.
-- In the rising volatile window, the TWAP trailed the mid. A TWAP vault priced YES below the mid plus half the spread, and NO above it. Even with no lag, 10.0 percent (thin) and 13.2 percent (liquid) of its fills to router buyers were below the mid. Comparing buyers picked out the stale offers: 22.2 percent (thin) and 78.7 percent (liquid) of their TWAP fills were below the mid. The lowest single TWAP fill was 649 bps below the mid. Under the current rule, the lowest fills in these cases were 68 to 70 bps above it.
-- In the volatile window's liquid pool, the TWAP vault's receipts from comparing buyers were 1.54 percent below the sold shares' value at their marks. Against the 30-minute TWAP of the measured mid, the same receipts look 1.80 percent above. A TWAP benchmark hides this loss in a trending market. That is why every premium in this post is computed against the mid at the fill.
-- The spot rule sold single fills far below the mid in the thin pool, at worst 365 bps (volatile) and 376 bps (quiet) below. Each came after a large AMM buy had moved the pool and before arbitrage moved it back.
-- The cost of the current rule was fewer fills to comparing buyers. In the thin pool they sent it 15.4 to 18.0 percent of their collateral, against 26.8 to 31.5 percent under the TWAP and spot rules.
+The TWAP trailed the rise in YES. Comparing buyers in the liquid pool took 43 TWAP offers, all YES, and 42 were below the mark. The vault received 2.80 percent less than those shares were worth at sale. Had we valued the shares at the trailing 30-minute average of the outside marks instead, the same receipts would have looked 1.61 percent **above** their value.
 
-A longer window holds older highs, so the premium grows with the window's length, fastest in the volatile window. For router buyers in the volatile window's liquid pool, the premium rose from 108.2 bps with a 5-minute window to 168.1 bps at 30 minutes and 238.9 bps at 2 hours. Comparing buyers' vault share in the thin pool fell from 28.3 to 15.4 to 3.7 percent in the volatile window, and from 23.7 to 18.0 to 4.9 percent in the quiet one. Router buyers' vault share changed by at most 1.4 points across window lengths.
+The high kept the vault from selling below a price the pool had shown in the last 30 minutes. It also kept NO expensive as YES rose. Shortening the window from 30 minutes to 15 and then 5 reduced the average premium across both sides from 512.8 to 364.1 to 230.6 bps for router buyers. In the quiet hour the corresponding premiums were 120.6, 115.0 and 105.1 bps.
 
 ## When the pool lags the outside price
 
-A real pool reaches a new outside price only when someone trades it there. The lag cases move the modeled pool to each measured mid 60 or 300 seconds after the candle. Marks stay at the measured mid of the fill time.
+At 00:44:46 in the volatile hour, a router buyer from seed 7 bought YES. The latest mark was 6,777 bps. The same order went through at three different prices:
 
-A step shows the mechanism. This is arithmetic on a made-up price path, not replay output. Suppose the mid has been 50 percent for half an hour and then jumps to 60 percent.
-
-- **Pool on time.** The pool moves to 60 percent at once. The YES window high is 6,000 bps, where the spread is 180 bps, so the YES offer is 6,090 bps, 90 bps above the new mark.
-- **Pool 300 seconds late.** For 300 seconds the pool stays at 50 percent. The YES high is still 5,000 bps, and the YES offer is 5,050 bps, 950 bps below the new mark of 6,000 bps.
-- **The other side.** The NO side prices from the window's lowest YES probability, 5,000 bps, so it offers NO at 5,050 bps against a NO mark of 4,000 bps. That price stays until the low ages out of the window, 1,801 to 1,950 seconds after the pool leaves 50 percent. In the model, a router buyer of NO takes that offer, because the router fills from the vault first. A comparing buyer goes to the AMM.
-
-So a lag puts fills below the mid only on the side whose price rose, and only until the pool catches up. The replay's validation suite checks this pattern on such a step.
-
-On the measured paths, with the current rule in the volatile window:
-
-| Pool, buyers, lag | Premium over the mid | Fills below the mid | Lowest single fill |
+| Pool delay | YES high | Vault offer | Offer minus mark |
 | --- | ---: | ---: | ---: |
-| Liquid, router, 0&nbsp;s | 168.1 bps | 0.0% | +70 bps |
-| Liquid, router, 60&nbsp;s | 166.4 bps | 1.6% | -106 bps |
-| Liquid, router, 300&nbsp;s | 161.7 bps | 5.6% | -516 bps |
-| Thin, router, 0&nbsp;s | 147.7 bps | 0.0% | +72 bps |
-| Thin, router, 60&nbsp;s | 146.3 bps | 1.6% | -24 bps |
-| Thin, router, 300&nbsp;s | 145.2 bps | 4.7% | -24 bps |
-| Thin, comparing, 0&nbsp;s | 112.8 bps | 0.0% | +68 bps |
-| Thin, comparing, 60&nbsp;s | 112.2 bps | 4.0% | -106 bps |
-| Thin, comparing, 300&nbsp;s | 97.8 bps | 13.2% | -516 bps |
+| None | 6,777 bps | 6,898 bps | +121 bps |
+| 1 minute | 6,687 bps | 6,804 bps | +27 bps |
+| 5 minutes | 6,396 bps | 6,501 bps | -276 bps |
 
-- Fills below the mid appeared at both lags and on both sides, whenever the mid moved faster than the pool.
-- Comparing buyers in the thin pool were the most exposed, because they took the vault when it was cheap. Their YES premium fell from 97.2 to 51.5 bps at 300 seconds.
-- Router buyers' average premium moved by at most 6.4 bps. A lag adds a few cheap fills to many ordinary ones. The YES side, whose price rose during the window, moved most: for router buyers in the liquid pool, its premium fell from 165.9 to 149.9 bps at 300 seconds.
-- In the quiet window, the mid moved too little for the lag to matter, and no fill was below the mid at either lag. In five of the six lagged quiet cases with fills, the lowest single fill fell from 96 bps above the mid to the mid itself.
-- At every lag in the volatile window, the TWAP rule had a larger share of fills below the mid than the current rule: 10.0 to 78.7 percent.
+At five minutes late, the newest mark the pool had seen was the one from 00:39. Even after adding half the spread, the vault sold 276 bps below the 00:44 mark. That was the lowest premium on any router fill under the current rule.
 
-The 30-minute high keeps a trade inside the pool from lowering the vault's price. It cannot raise the price to an outside level that the pool has not reached yet.
+Across the volatile hour, in either pool:
+
+| Pool delay | Fills below mark | YES premium | NO premium |
+| --- | ---: | ---: | ---: |
+| None | 0 of 109 | 199.0 bps | 685.8 bps |
+| 1 minute | 0 of 109 | 177.3 bps | 712.1 bps |
+| 5 minutes | 11 of 109 | 111.2 bps | 762.7 bps |
+
+All 11 were YES purchases. The NO premium rose enough that the average premium across both sides actually grew, from 512.8 to 526.3 bps. An average alone would miss the sales below the mark.
+
+Comparing buyers in the thin pool took only two vault offers with a five-minute delay. One fell below the mark. In the quiet hour no fill under the current rule fell below the mark at either delay.
 
 ## Each side against holding
 
-YES and NO deposits are separate in the vault, so the replay judges each side on its own. It compares the side's position at the window end with holding its starting inventory to the window end, everything valued at the measured mid:
+A sale above the mark can still leave a provider worse off than holding the shares. YES and NO deposits are separate, so we compare them separately. For each side we take its gross receipts $R$, add the value of its remaining shares and subtract both the cost of refills $C$ and the value of simply holding its starting shares:
 
 $$
-\text{against holding} = R + (I_{\text{end}} - I_0) \, m_{\text{end}} - C
+\text{against holding} = R + (I_{\text{end}} - I_0)\,m_{\text{end}} - C
 $$
 
-Here $R$ is the side's gross receipts, $I_0$ and $I_{\text{end}}$ are its inventory at the start and the end, $m_{\text{end}}$ is the side's mid at the window end, and $C$ is what refills cost at the mid at their times. The result splits into three parts:
+Here $I$ is inventory in shares and $m_{\text{end}}$ is the side's final mark in collateral units per share. The table shows the liquid pool in the volatile hour, with router buyers, no lag and no refills. Amounts are units of collateral per hour, averaged over the 20 seeds.
 
-- **premium at sale:** receipts minus the sold shares' value at their marks;
-- **sold shares' mark change:** the sold shares' value at their marks minus their value at the window end;
-- **refills' mark change:** the refilled shares' value at the window end minus their cost.
-
-The two tables below show the liquid pool in the volatile window, with router buyers, the current rule and no lag. Amounts are units per window, averaged over the 20 seeds. Because of rounding, the parts can differ from the total by 0.1.
-
-| Volatile window, no refills | YES side | NO side |
+| Volatile hour | YES side | NO side |
 | --- | ---: | ---: |
-| Premium at sale | 57.1 | 67.4 |
-| Sold shares' mark change | -764.1 | 927.0 |
-| Against holding | -707.0 | 994.3 |
-| Percent of starting value | -30.74% | 58.49% |
+| Premium at sale | 5.2 | 32.5 |
+| Value at sale minus final value of shares sold | -8.0 | 14.8 |
+| Against holding | -2.8 | 47.3 |
+| As a share of starting value | -0.12% | +3.05% |
 
-The YES side started with 4,000 YES, worth 2,300 units at the window's opening mid. Router buyers bought 86.0 percent of them for 2,112.4 units. At their marks those shares were worth 2,055.3 units, so the premium at sale was 57.1. The mid then rose, and at the window end the shares the side had sold were worth 764.1 units more than at their sales. The side ended 707.0 units below holding, 30.74 percent of its starting value. The NO side sold shares whose price then fell, and ended 994.3 units, 58.49 percent of its starting value, above holding. On both sides the premium was a few percent of the starting value. The price move set the result.
+The YES side collected 5.2 units above the marks at sale. By 01:19 the shares it sold were worth 8.0 units more than at those marks. The premium did not cover the rise. On the NO side, the shares sold lost another 14.8 units of value, adding to the benefit of selling early.
 
-| Volatile window, hourly refills | YES side | NO side |
-| --- | ---: | ---: |
-| Premium at sale | 59.5 | 146.7 |
-| Sold shares' mark change | -773.3 | 1,258.5 |
-| Refills' mark change | 735.2 | -1,171.7 |
-| Against holding | 21.5 | 233.6 |
-| Percent of starting value | 0.93% | 13.74% |
+In the thin pool the same trades gave the same differences in collateral. Measured against the smaller starting inventory, they came to -0.31 percent for YES and +8.13 percent for NO. In the quiet hour both sides of the liquid pool finished slightly ahead of holding, by 0.21 percent for YES and 0.19 percent for NO.
 
-Hourly refills, bought at the mid, kept each side's inventory near its start. The price move on sold shares was then mostly offset by the same move on refilled shares. Beyond the premium, what remains is the mark change between each sale and the next refill.
-
-In the quiet window, where the mid ended one cent below where it started, every part was small. Without refills, the YES side had a premium at sale of 35.6 and a sold shares' mark change of 22.9, and ended 58.4 units, 2.34 percent of its starting value, above holding. The NO side had 42.8 and -35.9 and ended 6.9 units, 0.46 percent, above holding. With hourly refills, the two sides ended 1.41 and 4.66 percent above holding.
-
-The thin pool showed the same pattern. In the volatile window without refills, its YES side ended 38.96 percent below holding and its NO side 59.56 percent above. With hourly refills, both ended above holding, by 2.60 and 35.21 percent. In the quiet window without refills, its YES and NO sides ended 3.20 and 0.12 percent above holding.
-
-A 300-second lag changed these results by at most 0.27 percentage points of the starting value, because the premium is a small part of them. In this comparison, refills cost exactly the mid, with no fee, split, sale of the other side or cooldown, and no settlement value is used.
+What if providers replaced the shares? With refills every 15 minutes in the volatile hour, the liquid pool's YES side ended 2.3 units above holding and its NO side 36.8 units above. Buying back YES captured some of the subsequent rise. Buying back NO exposed providers to more of the fall. This calculation assumes providers could buy at the mark. It does not include the cost of finding those shares.
 
 ## Whole or partial depth, and a turnover cap
 
-The current rule checks depth all or nothing. A side offers its whole sellable inventory only if the window depth is at least that large, and otherwise it offers nothing. With refills, the check limits each offer but not the total sold, because providers can top a side up after every sale. The replay ran two alternatives that are not part of the current rule:
+The whole-offer check tests what the vault can offer now. It does not add up what the vault has already sold. We tested two alternatives:
 
-- a **partial offer**: offer the smaller of the window depth and the sellable inventory, instead of nothing;
-- a **turnover cap**: the side's sales over the last 1,800 seconds plus the new offer must stay within the window depth.
-
-The cap can be combined with either depth check. In the tables, "whole offer" is the current rule, and an offer is **capped** when it is smaller than the side's sellable inventory.
+- A **partial offer** lets a side offer up to the window depth even when its inventory is larger.
+- A **turnover cap** subtracts the shares that side sold in the preceding 1,800 seconds from the window depth. The side may offer no more than the remaining allowance. A refill restores inventory but does not reset the allowance.
 
 ### At the baseline order rate
 
-Router buyers, 1,439 orders per case:
+With 2,500 shares per side in the thin pool, the whole-offer check kept the large vault out of both hours. A partial offer filled every router order with refills every 30 minutes or every 5 minutes. In both hours the vault could cover the orders even though it could not offer all its starting inventory at once.
 
-| Window, pool, refills, rule | Vault share | Offer capped | No offer, depth |
-| --- | ---: | ---: | ---: |
-| Volatile, thin, every 5 minutes, whole offer | 95.9% | 0.0% | 4.9% |
-| Volatile, thin, every 5 minutes, partial | 100.0% | 4.7% | 0.0% |
-| Volatile, thin, every 5 minutes, whole offer and cap | 95.9% | 10.0% | 4.9% |
-| Volatile, thin, every 5 minutes, partial and cap | 100.0% | 14.9% | 0.0% |
-| Quiet, large vault, hourly, whole offer | 0.0% | 0.0% | 100.0% |
-| Quiet, large vault, hourly, partial | 100.0% | 91.1% | 0.0% |
-| Quiet, large vault, hourly, partial and cap | 100.0% | 99.2% | 0.0% |
-| Volatile, large vault, hourly, whole offer | 0.0% | 0.0% | 100.0% |
-| Volatile, large vault, hourly, partial | 100.0% | 86.2% | 0.0% |
-| Volatile, large vault, hourly, partial and cap | 100.0% | 98.3% | 0.0% |
-
-- The thin vault started below the pool's smaller reserve. The two depth checks differed only in the volatile window. There the whole-offer check refused 4.9 percent of orders with 5-minute refills and 1.0 percent with hourly refills. The partial offer sold to those orders instead, with a capped offer on 4.7 and 0.8 percent of orders.
-- The large vault started above the smaller reserve. The whole-offer check refused every order in both windows, with hourly and with 5-minute refills. The partial offer took all of the router buyers' collateral, and depth capped its offer on 86.2 to 100 percent of orders.
-- The cap refused no order at this rate. It capped the offer on 2.7 to 14.9 percent of orders in the thin pool without changing the vault share or the premium. In every case that sold, peak 30-minute sales were 0.86 or 0.87 of the depth, with or without the cap.
-
-Other depth checks ran without refills. A 2:1 check, which needs a window depth of twice the offer, kept the thin vault off the market for both whole windows. A 0.5:1 check, or none, sold the large vault, which then took 54.4 and 55.2 percent of router collateral. A 1:1 check on the current reserves alone, instead of the window depth, blocked the large vault as the window check did.
+The turnover cap turned away no order at this rate. With partial offers and five-minute refills, the large vault's peak sales on one side over 30 minutes reached 0.53 times the window depth in the quiet hour and 0.58 times in the volatile one.
 
 ### At 20 times the order rate
 
-Router buyers, 28,996 orders per case, refills every 5 minutes:
+Now give the same vault a refill every five minutes and a mean gap of 30 seconds between orders. The table shows the partial offer. The last column is the largest ratio across all seeds of one side's trailing 30-minute sales to the window depth at a fill.
 
-| Window, pool, rule | Vault share | No offer, cap | Peak 30-minute sales over depth |
+| Hour and rule | Vault share | Orders with no offer due to cap | Peak sales over depth |
 | --- | ---: | ---: | ---: |
-| Quiet, thin, whole offer | 98.5% | 0.0% | 4.28 |
-| Quiet, thin, whole offer and cap | 48.4% | 33.9% | 1.00 |
-| Volatile, thin, whole offer | 94.8% | 0.0% | 5.17 |
-| Volatile, thin, partial | 98.8% | 0.0% | 6.57 |
-| Volatile, thin, whole offer and cap | 48.0% | 30.5% | 1.00 |
-| Volatile, thin, partial and cap | 49.8% | 33.1% | 1.00 |
-| Quiet, large vault, partial | 100.0% | 0.0% | 4.65 |
-| Quiet, large vault, partial and cap | 48.4% | 33.9% | 1.00 |
-| Volatile, large vault, partial | 100.0% | 0.0% | 6.72 |
-| Volatile, large vault, partial and cap | 49.8% | 33.1% | 1.00 |
+| Quiet, no cap | 100% | 0.0% | 4.34 |
+| Quiet, cap | 52.7% | 40.6% | 1.00 |
+| Volatile, no cap | 100% | 0.0% | 5.30 |
+| Volatile, cap | 49.4% | 44.6% | 1.00 |
 
-- Without a cap, a side's sales within 30 minutes reached 4.28 to 6.72 times the depth. The cap held every case at 1.00 and refused 30.5 to 33.9 percent of orders.
-- The refused orders went to the thin AMM. Their price impact entered the window high and raised the vault's price for every buyer. In these cases, the premium over the mid was 505.4 to 521.2 bps with the cap and 107.8 to 245.6 bps without it. Buyers who took the vault got 6.10 to 6.42 percent fewer shares than a direct AMM buy with the cap, and between 3.50 percent fewer and 0.14 percent more without it. This interaction depends on the model's arbitrage, which runs once a minute. It is a property of the model as much as of the rule.
-- With hourly refills at this order rate, the thin vault and the large vault's partial offer were sold out for 62.8 to 77.2 percent of orders when uncapped. Where the vault sold, it took 21.5 to 35.9 percent of the collateral. Its premium was 499.0 to 560.6 bps, again because most of the flow went to the thin AMM. The cap held the large vault's partial offer, whose peak 30-minute sales reached 1.50 to 1.71 times the depth, at 1.00 with almost the same vault share.
+The smaller vault showed the same effect even with the whole-offer check. Without a cap its sales reached 3.75 times the depth in the quiet hour and 4.73 times in the volatile one. Repeated refills let it sell several times what it could offer in one order.
+
+The cap also changed prices. Orders the vault could not fill went to the thin AMM. Those swaps moved the pool price, and the window remembered the moves. In the quiet hour the large vault's average premium rose from 121.1 to 302.2 bps with the cap. That result depends in part on how often the model moves the pool back to the mark.
 
 ### What these runs do not show
 
-The replay holds the pool's liquidity fixed: no pool provider withdraws. These comparisons cover fills and turnover. They do not show what either depth check protects when a provider removes liquidity from the pool. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) gives that as a reason for the whole-offer check: removing pool liquidity takes the offer away at once.
+We kept pool liquidity fixed. If a provider removes liquidity, the smaller reserve can fall below the size of the vault offer. The whole-offer check then stops the sale. A partial offer could still sell. These runs do not measure what that difference costs providers.
 
 ## How the replay checks itself
 
-The replay has a validation suite of 19 tests that need no network. They check:
+The replay checks the YES token identifier and the file's SHA-256 digest. It recomputes each minute's VWAP from the two amounts and checks that both periods cover the warm-up, the order hour and the following half hour. We also checked the first, middle and last retained match of each period against transaction receipts and independently sourced block headers. Those six checks do not verify every receipt.
 
-- the offer, spread and invoice arithmetic, on hand-computed values and on 20,000 random prices and amounts;
-- the window ring against an exact scan of every pool state;
-- the time order of the captured candles, the record of each data request and the window selection;
-- for every order of one seed under every rule and setting, that offers, fills, invoices, depth checks and caps follow their definitions and that collateral is conserved;
-- that the per-side values equal sums over the logged fills;
-- the lag pattern on the synthetic step and the stress case above;
-- that the baseline replays to the stored results byte for byte.
-
-These tests check that the replay follows its own rules and the Gaze rules it mirrors. They do not show that the model describes a future Gaze market.
+The offline tests cover the price window, spread, invoices, order flow, depth checks, turnover cap and the timing of marks. Running `python3 tools/vault_economics.py run --check` in the Gaze protocol repository reproduced the stored results for all 214 cases byte for byte.
 
 ## Limitations
 
-- **One market, two windows.** An election is an unusual market: one news flow drives a large, steady move. Other markets can behave differently.
-- **The mid at minute closes.** Prices are compared with the mid of whole-cent quotes at minute closes, not with the bid or the ask. Moves inside a minute are not seen.
-- **Idealized tracking.** The pool has no fee band, a fixed lag of 0, 60 or 300 seconds, and arbitrage once per candle. Fills below the mid appear as soon as the pool trails the outside price, and a real pool can trail by more, or overshoot.
-- **Uninformed buyers.** The order flow is random. Informed buyers and arbitrage against the vault are not modeled. They would aim at stale prices, so the fills below the mid under lag, and under the TWAP and spot rules, are likely understated.
-- **Assumed sizes.** Pool depth, vault inventory, order sizes, order rates and refill times are assumptions. The stress flow exists only to test the turnover cap.
-- **Valuation.** The comparison with holding values inventory at the window-end mid and buys refills at the mid. Real refills pay fees, may need a split and a sale of the other side, and wait for cooldowns. Settlement value is not used.
-- **Out of scope.** The mint path, sales by users (the router's sell path never uses the vault), the incentive budget, provider withdrawals, and the fee during the bootstrap window or near the close are not modeled.
-- **The TWAP rule.** It averages exactly the last 30 minutes. The router's informational TWAP uses recorded checkpoints and a window of 30 to 60 minutes.
+Two hours of one election market tell us little about how often these price moves occur. Polygon records when a match appeared on chain. They do not tell us when a trader saw the price, what else was available in the book or how much a new order would have moved it. The model assumes a new mark is known as soon as its minute ends.
+
+Gaze's pool depth, order sizes, buyer choices and refill schedules are assumptions. No pool provider withdrew, no buyer knew the next price and no one sold into the router. We valued inventory at the end of the hour, not at settlement. These are simulated sales, not measured returns to Gaze providers.
 
 ## What to test next
 
-- **Informed buyers.** Buyers who trade when the pool or the window is stale, and arbitrage against the vault itself. They would target the fills below the mid that the lag cases show.
-- **Realistic tracking.** A fee band, lags that vary, arbitrage more or less often than once a minute, and a pool that overshoots.
-- **Pool withdrawals.** Pool providers who remove liquidity, to test what the whole-offer check and a partial offer each protect.
-- **Other markets.** Markets without one dominant news flow, prices near 0 or 100 percent, and long quiet periods before resolution.
-- **Bid and ask.** Comparisons with the measured bid and ask instead of the mid, and price data inside the minute.
-- **Refill costs.** Fees, the split and sale of the other side, cooldowns, and valuation at settlement.
-- **The stress interaction.** How much of the premium of about 500 bps under stress comes from arbitrage that runs only once a minute in the model, rather than from the cap itself.
+The 11 sales below the mark came from random buyers. We would like to see how often buyers who wait for stale offers could find them, with delays that vary from trade to trade. We would also test pool withdrawals and the cost of replacing inventory. The large vault's ability to sell in this replay depended on the liquidity that stayed in the pool and, under heavy demand, on the shares providers put back.
