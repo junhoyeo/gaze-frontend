@@ -184,7 +184,7 @@ The model holds up under our usage. Decision D1 in the [redesign decisions](/blo
 - **Caveat 2.** Since 2026-12-12, gains read the snapshot scale and up to 8 later scales, the same range in which a deposit can still hold shares, so a deposit that still holds shares earns its part of later sales.
 - **Caveat 3.** Products that can exceed 256 bits use a 512-bit `MulDiv`. The vault's offer is also capped at par, so a sale pays at most one unit of collateral per share.
 
-Since 2026-12-14, the snapshots have a second use: next to $S$, each side keeps a time index of $P$ times the seconds it held, which measures each deposit's share-time for incentives. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it.
+The [Gaze implementation](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/r/gaze/router/vaultside.gno#L181) uses the product twice. A sale increments the sum $S$ by the proceeds per unit of initial stake. Between sales, a separate index accumulates the product times elapsed seconds. A deposit can therefore earn [share-time](/blog/vault-offers-and-share-time/) while the price is constant and no trade takes place. The simulations above concern Liquity. The second index belongs to Gaze.
 
 ## Not verified
 

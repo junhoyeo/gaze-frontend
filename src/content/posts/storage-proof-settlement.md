@@ -5,7 +5,7 @@ pubDate: 2026-12-12
 order: 4
 ---
 
-> **Update (2026-12-14).** We revised the sections on trust, cached slots, payouts and expiry to describe the current development code. It is not deployed to production. Storage markets now fix one block at creation. The updated live run is below; the December 11 measurements remain for comparison. See [Which block decides the market?](/blog/which-block-decides-the-market/)
+> **Update (2026-12-16).** The [Onyx resolver](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/resolver) checks proofs against roots in the [header registry](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/stateoracle). A storage market fixes the block at creation. The runs below used public source-chain data and local Gno nodes. [One header, many markets](/blog/one-header-many-markets/) measures how much work a second market can reuse.
 
 The Solidity resolver that Gaze ports reads foreign state with `staticcall`, which a Gno realm cannot do. Our first port replaced the read with a signed report and a dispute window. That puts the risk on the relayers, and every market pays for its own report.
 
@@ -157,7 +157,7 @@ The pair’s elapsed time exceeded the header interval by 1,176 seconds. The fir
 
 ## Update (2026-12-14): proof arguments in wallet messages
 
-The node runs above used Gno scripts. The development code now accepts a proof in a direct wallet message. Scripts that settle a market must also use the new string arguments instead of lists. A message cannot carry a list of strings, so the wallet joins the hex nodes of each proof with commas. It keeps the order returned by `eth_getProof`. The [wallet examples](/blog/what-a-wallet-sends/#each-proof-travels-as-one-string) show the arguments and a local storage settlement.
+The node runs above used Gno scripts. The Onyx interface accepts each proof as a string in a direct wallet message. Scripts that settle a market must also use the new string arguments instead of lists. A message cannot carry a list of strings, so the wallet joins the hex nodes of each proof with commas. It keeps the order returned by `eth_getProof`. The [wallet examples](/blog/what-a-wallet-sends/#each-proof-travels-as-one-string) show the arguments and a local storage settlement.
 
 To measure the extra work, we repeated three average settlements with the same Gno test setup on either side of the change. Each measurement excludes the common setup. The last column is the difference between string and list inputs. The first two calls submit all six proofs. The last reads a recorded average.
 

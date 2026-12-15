@@ -19,7 +19,7 @@ Render a single final cover into public/research, replacing the existing WebP.
 blender -b -t 8 --python-exit-code 1 -P scripts/research/render.py -- wave
 ```
 
-Omit the names to render all 16. Use a separate directory to check the results
+Omit the names to render all 22. Use a separate directory to check the results
 before replacing tracked images.
 
 ```sh
@@ -34,8 +34,11 @@ the command without the output argument.
 ## How it works
 
 One background Blender process reuses the orthographic camera, five rectangular
-area lights and one coated obsidian material. Each composition uses simple
-beveled solids or smooth tori. Cycles renders a 960 × 580 frame with a maximum
+area lights, the world backdrop and one coated obsidian material. The studio
+world must be set through its Background node: Blender 5 creates new worlds
+with that node (default 0.05) and ignores the legacy `world.color` property,
+which renders the backdrop at srgb(58) instead of the original srgb(17).
+Each composition uses simple beveled solids or smooth tori. Cycles renders a 960 × 580 frame with a maximum
 of 128 samples, four bounces and no denoiser. ImageMagick converts the temporary
 PNG to grayscale WebP at quality 89. The original eight-thread renders took
 roughly 5–13 seconds per frame, excluding Blender startup and WebP conversion.

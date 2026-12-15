@@ -138,16 +138,16 @@ The [next post](/blog/liquity-stability-pool-check/) checks that model before we
 
 ### Update (2026-12-14): where the recommendations stand
 
-The recommendations above, compared with the vault in Gaze's development code since 2026-12-14, which is not deployed to production:
+We compared the December 11 recommendations with the [vault on Onyx](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router). Two separate questions matter for liquidity providers: how much inventory survives a sale, and when the owner can collect its value.
 
 - **Deposit, snapshots and a running product and sum.** Adopted. Deposits are recorded in units of 10^-36 share, so settling never cuts them to whole shares.
 - **Rescaling `P` by 1e9.** Adopted, with the check that `P > 0` after the rescale.
-- **A minimum inventory floor.** Adopted as a floor of one share that limits sales only. A provider can always withdraw its own shares.
+- **A minimum inventory floor.** The vault reserves one raw share unit against sales. The floor does not reduce what an owner may withdraw once the deposit cooldown expires.
 - **Payouts independent of exit order.** A withdrawal changes neither `P` nor `S`, and a claim changes nothing but the collateral already earned.
 - **Deposits credit only the caller.** Adopted in part. A deposit for another account is allowed only while the receiver holds nothing in the vault: no deposit, no unclaimed collateral and no share-time that can still earn a reward.
-- **No basket closing.** Gone.
+- **Closing the market.** Settlement leaves the two inventories separate. A provider who still owns shares can withdraw them after the cooldown, even after finalization.
 
-The survey's reward programs also bear on the current vault. Polymarket samples its book once per minute and pays liquidity rewards off-chain, as described above. The vault instead measures each deposit's share-time exactly between state changes, on-chain, and pays a funded budget once, at the close. Azuro gives a market's profit only to liquidity that was present when the market was created. Similarly, a deposit in the vault earns nothing for the time before it arrived.
+The survey's reward programs also bear on the current vault. Polymarket samples its book once per minute and pays liquidity rewards off-chain, as described above. The vault instead measures each deposit's share-time exactly between state changes, on-chain, and fixes each side's allocation at the close. A provider collects the [funded reward](/blog/what-a-vault-claim-pays/) through a claim. Azuro gives a market's profit only to liquidity that was present when the market was created. Similarly, a deposit in the vault earns nothing for the time before it arrived.
 
 ## Not verified
 

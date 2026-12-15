@@ -5,7 +5,7 @@ pubDate: 2026-12-12
 order: 1
 ---
 
-> **Update (2026-12-14).** The current development code no longer has `router.Multicall`. A wallet can put the individual messages in one transaction when they must all succeed together. [What a wallet sends](/blog/what-a-wallet-sends/#one-transaction-instead-of-a-batch) lists the replacement for each operation and where the amount and receiver rules differ. The text below records the earlier design and its tests.
+> **Update (2026-12-16).** The [Onyx router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) has no `Multicall` entry point. A wallet can put several native messages in a single transaction when they must all succeed together. [What a wallet sends](/blog/what-a-wallet-sends/#one-transaction-instead-of-a-batch) lists the calls and their receiver rules. The listings and tests below document the retired interface.
 
 Gaze's router has a `Multicall` entry point. It runs a list of typed operations in one transaction: buys, sells, vault deposits and withdrawals, orderbook asks and bids. A review of pull request #1 found that several of these operations did not act for the user who called `Multicall`. They acted for the router itself. A caller who held no shares could deposit, list and sell tokens that the router held for other users. The review rated it P0.
 

@@ -5,13 +5,15 @@ pubDate: 2026-12-14
 order: 1
 ---
 
-Gaze's vault holds outcome shares that liquidity providers deposit, and sells them to buyers. Our last vault post, [Claiming early changed LP payouts](/blog/claiming-early-changed-lp-payouts/) on 2026-12-13, ended with claims that no longer move value between providers. On 2026-12-14, the vault in Gaze's development code changed in three ways:
+Gaze's vault holds outcome shares that liquidity providers deposit and sells them to buyers. [Claiming early changed LP payouts](/blog/claiming-early-changed-lp-payouts/) showed how to keep a claim from transferring value between providers. On December 14 we changed three other parts of the vault:
 
 1. **Offers.** A side sells at the highest price the pool showed in the last 1,800 seconds, plus half the spread. It sells only while the pool's thinnest reserve over that time covers everything the side offers.
-2. **Incentives.** The incentive budget is paid by share-time: the shares a provider supplied, multiplied by the seconds it supplied them.
+2. **Incentives.** The vault divides the budget by side, then allocates each side’s pot in proportion to share-time. A provider earns one share-second for each share held for one second.
 3. **Finalization.** A resolved market can be finalized while providers still hold deposits. Their shares and rewards stay theirs.
 
-This is development code. It has not been deployed to production. We used an independent Python model, Gno tests with a simulated clock and transactions on local development chains. On one local chain the vault sold 50,000 YES after the 30-minute price window. After the full six-hour cooldown, the provider withdrew the remaining 50,000 YES and collected 116,510 ugnot in a separate claim.
+We tested these rules with an independent Python model, a simulated Gno clock and transactions on local chains. On one local chain the vault sold 50,000 YES after the 30-minute price window. After the full six-hour cooldown, the provider withdrew the remaining 50,000 YES and collected 116,510 ugnot in a separate claim.
+
+> **Update (2026-12-16).** The [Onyx v2 router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) exposes an [accounting view](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/r/gaze/router/vault_accounting.gno#L149) for each side. It separates proceeds from sales of deposited shares and rewards from the funded budget. [What a vault claim pays](/blog/what-a-vault-claim-pays/) follows both amounts through a later local test. The six-hour experiment below used the earlier interface.
 
 ## What stays and what changes
 
@@ -349,7 +351,7 @@ The two refused calls in the table each consumed gas and charged the flat fee. N
 
 ## Not verified
 
-- Behavior on a public network or the cost of individual window operations under real traffic. The timed run measured entire transactions on a local chain.
+- How the window performs under sustained public trading or what each window operation costs. The timed run measured whole transactions on a local chain.
 - Whether 1,800 seconds, 150-second intervals and 1:1 depth suit real markets. They are evaluation constants.
 - How often the vault would fill at its high in real markets, and what providers would earn.
 - A formal proof of the arithmetic bounds. The tests and the model are not a proof.
