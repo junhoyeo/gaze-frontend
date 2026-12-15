@@ -1,11 +1,11 @@
 # Gaze Live: implementation and release plan
 
-**Date:** December 14, 2026  
-**Status:** Implemented integration under review; real Adena and Onyx acceptance remain release gates.  
-**Frontend baseline:** `2bcd9d0c18ccc8eb30dadecac0a14dbbae3eea18`  
-**Protocol baseline:** `7997f36ca29748120c5982c28d16e46778bbb4a0`  
-**Companion protocol:** [gauge PR #23](https://github.com/junhoyeo/gauge/pull/23); native-test revisions and production source digests are retained in the validation evidence.  
-**Related product specification:** [gauge issue #19](https://github.com/junhoyeo/gauge/issues/19)
+**Date:** December 14, 2026
+**Status:** Implemented integration under review; real Adena and Onyx acceptance remain release gates.
+**Frontend baseline:** `2bcd9d0c18ccc8eb30dadecac0a14dbbae3eea18`
+**Protocol baseline:** `7997f36ca29748120c5982c28d16e46778bbb4a0`
+**Companion protocol:** [protocol PR #23](https://github.com/junhoyeo/gazeprotocol/pull/23); native-test revisions and production source digests are retained in the validation evidence.
+**Related product specification:** [issue #19](https://github.com/junhoyeo/gazeprotocol/issues/19)
 
 ## 1. Objective and completion criterion
 
@@ -215,7 +215,7 @@ Use the companion protocol’s launcher, deterministic fixture seeder, manifest 
 
 Required manifest fields are `schemaVersion`, `deploymentId`, `chainId`, `rpcUrl`, `protocolRevision`, `gnoRevision`, `realms`, `coinDenom`, `shareDecimals`, `gas`, `capabilities` and an immutable `anchor` for signing. Gas fees and storage caps are exact decimal strings. Optional `gas.actions` keys such as `router.BuyWithPolicy` narrow the global ceilings; the local seeder supplies an action profile. `historyUrl` identifies a read-only service and never supplies spendable balances. Remote RPC/history URLs require HTTPS; local loopback development may use HTTP.
 
-The selected runtime is Gno `9956370d367859acac54491ab8b6a57022ed8662`. All three binaries were built from that clean source with Go 1.25.9. The clean-cache suite and real native buy/partial-sale/reload scenario now pass together under that pin; the earlier mixed-runtime v1.8.1 result remains a separate historical record. A two-account native lifecycle run also passed 32 assertions across 31 included transactions, including one expected cooldown rejection. See the protocol’s [pinned evidence](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) and [lifecycle acceptance](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md).
+The selected runtime is Gno `9956370d367859acac54491ab8b6a57022ed8662`. All three binaries were built from that clean source with Go 1.25.9. The clean-cache suite and real native buy/partial-sale/reload scenario now pass together under that pin; the earlier mixed-runtime v1.8.1 result remains a separate historical record. A two-account native lifecycle run also passed 32 assertions across 31 included transactions, including one expected cooldown rejection. See the protocol’s [pinned evidence](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) and [lifecycle acceptance](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md).
 
 Frontend commands:
 
@@ -256,7 +256,7 @@ The draft is intended for code review and local integration testing. Before a pu
 3. Complete mature-vault and elapsed-time lifecycle acceptance with the protocol's resumable `tools/live-devnet/mature_vault.py` runner. A pending checkpoint is not a successful result. The tool preserves real depth and cooldown durations; unit time manipulation does not replace that evidence.
 4. Calibrate the implemented per-action simulation ceilings against the public deployment's runtime and costs. The encoder, two-pass simulation, new-account public-key path, automatic fee/storage proposal and pre-sign recheck are implemented; local policy ceilings are not universal production defaults.
 5. Operate the implemented history service with the intended retention/backfill boundary and browser-reachable HTTPS/CORS. Preserve the database outside disposable build storage. Missing historical blocks must remain visible rather than being replaced with opening zero balances.
-6. Complete Onyx deployment acceptance. Read-only preflight confirmed `onyx-1`, advertised build `v1.8.1-rc.1`, structured query handling and permissive CORS headers at the [documented RPC](https://docs.gno.land/resources/gnoland-networks/), `https://rpc.onyx.testnets.gno.land:443`. The Gaze router was absent at its trusted path. Simulation, known-transaction lookup and wallet execution still need the deployed package set. Fixed protocol imports require coordinated changes if the namespace changes. See the [Onyx readiness record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
+6. Complete Onyx deployment acceptance. Read-only preflight confirmed `onyx-1`, advertised build `v1.8.1-rc.1`, structured query handling and permissive CORS headers at the [documented RPC](https://docs.gno.land/resources/gnoland-networks/), `https://rpc.onyx.testnets.gno.land:443`. The Gaze router was absent at its trusted path. Simulation, known-transaction lookup and wallet execution still need the deployed package set. Fixed protocol imports require coordinated changes if the namespace changes. See the [Onyx readiness record](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
 7. Complete hosted CI. Local check, build, browser and native passes remain separate evidence when an Actions job fails before a runner starts.
 
 The [official wallet documentation](https://docs.gno.land/users/wallets/), [Adena documentation](https://docs.adena.app/) and inspected source revisions above are the implementation references. They describe capabilities; actual deployment and browser acceptance evidence determines when the feature is ready to release.

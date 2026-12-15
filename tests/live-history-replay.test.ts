@@ -46,7 +46,7 @@ import type { DeploymentManifest } from '../src/live/core/manifest';
 import type { LiveMarket } from '../src/live/data/types';
 import type { HistoryAction, HistoryTransaction } from '../src/live/history/types';
 const OWNER = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5', ID = 'a'.repeat(64), NO = 'b'.repeat(64);
-const realms = { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' };
+const realms = { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' };
 const manifest = { realms } as DeploymentManifest;
 function market(): LiveMarket { return { id: ID, yesId: ID, noId: NO, closeTime: 1000n, resolved: false, outcome: null, bootstrapped: false, spotYesBps: null, observedHeight: 0n, observedAt: 0n, reserveYes: 0n, reserveNo: 0n, feeId: '' } as LiveMarket; }
 function event(type: string, attributes: Record<string, string>, packagePath = realms.orderbook): HistoryAction { return { type, packagePath, attributes: { version: '1', marketId: ID, ...attributes } }; }
@@ -82,7 +82,7 @@ function vaultCheckpoint(poolId = 'pool') {
   return event('VaultAccountingSnapshot', { poolId, budget: JSON.stringify({ amount: '0', start: '0', last: '0', priced: false, baseline: '0', frozen: true, priceBps: '5000', allocated: '0' }), yes: side, no: side }, realms.router);
 }
 function poolCheckpoint(poolId = 'pool') {
-  return event('PoolSnapshot', { poolId, id0: ID, id1: NO, yesIsToken0: 'true', liquid: 'true', active: 'true', reserve0: '60', reserve1: '40', supply: '10', spotYesBps: '4000', yesProbability: '400000000000000000', probabilityScale: F.toString(), yesCumulative: '0', lastTime: '10', cumulativeAtClose: '0', close: '1000', resolved: 'false' }, 'gno.land/r/gauge/amm');
+  return event('PoolSnapshot', { poolId, id0: ID, id1: NO, yesIsToken0: 'true', liquid: 'true', active: 'true', reserve0: '60', reserve1: '40', supply: '10', spotYesBps: '4000', yesProbability: '400000000000000000', probabilityScale: F.toString(), yesCumulative: '0', lastTime: '10', cumulativeAtClose: '0', close: '1000', resolved: 'false' }, 'gno.land/r/gaze/amm');
 }
 test('price requires explicit router pool selection and accepts omitted fee metadata', () => {
   const { state, market: m } = replay([poolCheckpoint('arbitrary')]);

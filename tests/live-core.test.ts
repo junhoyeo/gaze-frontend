@@ -18,7 +18,7 @@ const HASH_BASE64 = bytesToBase64(new Uint8Array(32).fill(170));
 function manifest(): DeploymentManifest {
   return validateManifest({ schemaVersion: 1, deploymentId: 'local-unique-deployment', chainId: 'dev', rpcUrl: 'http://127.0.0.1:26657',
     protocolRevision: 'a'.repeat(40), gnoRevision: 'b'.repeat(40), coinDenom: 'ugnot', shareDecimals: 6,
-    realms: { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+    realms: { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
     gas: { feeRaw: '100', wanted: '3000000', maxDepositRaw: '200' }, capabilities: { qevalJson: true, simulation: false },
     anchor: { height: '2', blockHash: HASH },
   });
@@ -158,7 +158,7 @@ describe('wire decoding', () => {
     expect(() => decodeTransactionResult({ ...tx, tx_result: { ResponseBase: {} } })).toThrow();
   });
   test('preserves actual native realm events for receipt decoding', () => {
-    const events = [{ '@type': '/tm.Event', type: 'TradeReceipt', pkg_path: 'gno.land/r/gauge/router', attrs: [{ key: 'receipt', value: '{"schemaVersion":1}' }] }];
+    const events = [{ '@type': '/tm.Event', type: 'TradeReceipt', pkg_path: 'gno.land/r/gaze/router', attrs: [{ key: 'receipt', value: '{"schemaVersion":1}' }] }];
     expect(decodeTransactionResult({ hash: HASH_BASE64, height: '1', tx_result: { ResponseBase: { Error: null, Events: events }, GasUsed: '1000' } }).events).toEqual(events);
   });
 });
@@ -240,7 +240,7 @@ describe('deployment and RPC', () => {
       expect(request.method).toBe('abci_query');
       expect(request.params.path).toBe('vm/qeval_json');
       expect(request.params.height).toBe('5');
-      expect(decodeText(String(request.params.data))).toBe('gno.land/r/gauge/router.FrontendVersionJSON()');
+      expect(decodeText(String(request.params.data))).toBe('gno.land/r/gaze/router.FrontendVersionJSON()');
       return { response: { ResponseBase: { Error: null, Data: encodeText(JSON.stringify({ results: [stringTV('{"schemaVersion":1}')] })) }, Height: '5' } };
     }));
     expect(await rpc.evaluateJSON(manifest().realms.router, 'FrontendVersionJSON()', '5')).toEqual({ schemaVersion: 1 });

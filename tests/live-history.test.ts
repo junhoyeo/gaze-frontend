@@ -13,7 +13,7 @@ import { normalizeTxHash } from '../src/live/core/encoding';
 const A = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5', B = 'g1wfjhxmmvwejhyh6lta047h6lta047h6ly7qcew';
 const ID = 'a'.repeat(64), NO = 'b'.repeat(64), HASH = 'CC'.repeat(32), TIME = '2026-12-14T00:00:00Z';
 const manifest: DeploymentManifest = { schemaVersion: 1, deploymentId: 'history-test', chainId: 'dev', rpcUrl: 'http://127.0.0.1:26657', protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40), coinDenom: 'ugnot', shareDecimals: 6,
-  realms: { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' }, gas: { wanted: '1000000', feeRaw: '1', maxDepositRaw: '1' }, capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: HASH } };
+  realms: { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' }, gas: { wanted: '1000000', feeRaw: '1', maxDepositRaw: '1' }, capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: HASH } };
 const market: LiveMarket = { id: ID, yesId: ID, noId: NO, title: 'Real market', creator: A, resolver: A, collateralDenom: 'ugnot', closeTime: 2_000_000_000n, resolved: false, outcome: null, open: true, bootstrapped: true, feeId: '', spotYesBps: 4000, feeBps: 30, resolverFeeBps: 0, reserveYes: 100n, reserveNo: 100n, vaultYes: 0n, vaultNo: 0n, book: { yes: { asks: [], bids: [] }, no: { asks: [], bids: [] } }, observedHeight: 1n, observedAt: 0n };
 function effects(): BlockEffects { return { acquisitions: [], disposals: [], transfers: [], flux: new Map(), uncertain: new Map(), trades: [] }; }
 function tx(height = '1'): HistoryTransaction { return { hash: HASH, height, index: 0, timestamp: TIME, success: true, error: null, callers: [A], accounts: [A], marketIds: [ID], calls: [{ type: '/vm.m_call', caller: A, packagePath: manifest.realms.router, functionName: 'BuyWithPolicy', args: [ID], sendRaw: '100' }], actions: [], memo: '', gasFeeRaw: '1', storageDepositRaw: '2', storageRefundRaw: '0', txBytes: '' }; }
@@ -22,8 +22,8 @@ function fakeFetch(handler: (request: Request) => Response): typeof fetch { retu
 
 describe('history native data', () => {
   test('derives protocol realm addresses by the pinned Gno algorithm', async () => {
-    expect(await realmAddress(manifest.realms.pamm)).toBe('g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr');
-    expect(await realmAddress(manifest.realms.router)).toBe('g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53');
+    expect(await realmAddress(manifest.realms.pamm)).toBe('g1z2drj2m0vf9p0jtvxuveaqw5dfgyh4fzm4j0d2');
+    expect(await realmAddress(manifest.realms.router)).toBe('g1drquunl5pyf2cw4xnadswsne9rc8y6al300tyu');
   });
   test('decodes independently retained real native MsgCall bytes', async () => {
     const fixtureTransaction = JSON.parse(readFileSync(new URL('./fixtures/live/native/buy-tx.json', import.meta.url), 'utf8'));

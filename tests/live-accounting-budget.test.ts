@@ -11,13 +11,13 @@ const ID = 'a'.repeat(64);
 function manifest(): DeploymentManifest {
   return validateManifest({ schemaVersion: 1, deploymentId: 'budgets-1', chainId: 'gaze-local', rpcUrl: 'http://127.0.0.1:26657',
     protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40), coinDenom: 'ugnot', shareDecimals: 6,
-    realms: { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+    realms: { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
     gas: { wanted: '1000000000', feeRaw: '1000000', maxDepositRaw: '100000000', actions: {
       'router.BuyWithPolicy': { wanted: '500000000', feeRaw: '500000', maxDepositRaw: '10000000' },
       'router.ClaimProceeds': { wanted: '125000000', feeRaw: '125000', maxDepositRaw: '500000' },
     } }, capabilities: { qevalJson: true, simulation: true } });
 }
-const call = (functionName = 'BuyWithPolicy', cap = 100_000_000n) => makeCall({ caller: ACCOUNT, packagePath: 'gno.land/r/gauge/router', functionName, args: [], maxDepositRaw: cap });
+const call = (functionName = 'BuyWithPolicy', cap = 100_000_000n) => makeCall({ caller: ACCOUNT, packagePath: 'gno.land/r/gaze/router', functionName, args: [], maxDepositRaw: cap });
 const side = (proceeds: string, rewards: string) => ({ accountingComplete: true, claimableRaw: String(BigInt(proceeds) + BigInt(rewards)), saleProceedsRaw: proceeds, rewardsRaw: rewards });
 function accounting() {
   return { schemaVersion: 1, marketId: ID, account: ACCOUNT, ...side('70', '30'), accountingReason: null,

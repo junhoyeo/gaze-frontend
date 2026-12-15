@@ -9,15 +9,17 @@ const sellHash = '22DF2DC751DB3E113CECA49B908794A5A74546BF431DB1672227F03AB9FA3D
 function manifest() {
   return { schemaVersion: 1, deploymentId: 'local-acceptance-test', chainId: 'gaze-local', rpcUrl: 'http://127.0.0.1:26657',
     protocolRevision: '88619ac0a2e5b87b8b2f36b5a8d4c3e027a7f9bc', gnoRevision: '9956370d367859acac54491ab8b6a57022ed8662',
-    realms: { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+    realms: { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
     coinDenom: 'ugnot', shareDecimals: 6, gas: { feeRaw: '1000000', wanted: '1000000000', maxDepositRaw: '100000000' },
     capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: 'A'.repeat(64) } };
 }
 
 describe('real-extension evidence boundary', () => {
   test('accepts actual native transaction bytes and receipts, including the returned sale share', () => {
-    const buy = transactionReceipt(fixture('buy-tx'), buyHash, 'buy', marketId);
-    const sell = transactionReceipt(fixture('sell-tx'), sellHash, 'sell', marketId);
+    // The pinned captures predate the gauge→gaze realm rename.
+    const legacy = 'gno.land/r/gauge/router';
+    const buy = transactionReceipt(fixture('buy-tx'), buyHash, 'buy', marketId, legacy);
+    const sell = transactionReceipt(fixture('sell-tx'), sellHash, 'sell', marketId, legacy);
     expect(buy.account).toBe(FIXTURE_ACCOUNT);
     expect(buy.desiredSharesRaw).toBe('19827462');
     expect(halfOfAcquired(buy)).toBe(9913731n);

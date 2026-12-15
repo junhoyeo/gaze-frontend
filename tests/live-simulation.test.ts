@@ -17,7 +17,7 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/live/native-simulati
 const key = readNativePublicKey(fixture.publicKey);
 const account = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
 const manifest = validateManifest({ schemaVersion: 1, deploymentId: 'native-simulation-test', chainId: 'gaze-local', rpcUrl: 'http://127.0.0.1:26657',
-  protocolRevision: 'a'.repeat(40), gnoRevision: 'b'.repeat(40), realms: { router: 'gno.land/r/gauge/router', pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+  protocolRevision: 'a'.repeat(40), gnoRevision: 'b'.repeat(40), realms: { router: 'gno.land/r/gaze/router', pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
   coinDenom: 'ugnot', shareDecimals: 6, gas: { feeRaw: '1000000', wanted: '1000000000', maxDepositRaw: '100000000' },
   capabilities: { qevalJson: true, simulation: true }, anchor: { height: '2', blockHash: 'AB'.repeat(32) },
 });

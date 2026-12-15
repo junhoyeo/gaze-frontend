@@ -169,7 +169,7 @@ export function validateConservation(route: RouteQuote): void {
  * Native Gno event attributes are UTF-8 strings, not Tendermint base64 fields.
  * An account's latest receipt is intentionally never used as execution evidence.
  */
-export function decodeReceipts(events: unknown[], routerPath = 'gno.land/r/gauge/router'): RouteQuote[] {
+export function decodeReceipts(events: unknown[], routerPath = 'gno.land/r/gaze/router'): RouteQuote[] {
   assertRealmPath(routerPath);
   if (!Array.isArray(events)) throw new Error('Execution events must be an array.');
   const output: RouteQuote[] = [];

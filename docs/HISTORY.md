@@ -9,13 +9,13 @@ Use the same anchored deployment manifest as the frontend and the pinned protoco
 ```sh
 # Catch up to a fixed head captured at process start, then exit.
 bun tools/indexer/index.ts \
-  --manifest ../gauge/build/live/deployment.json \
+  --manifest ../gazeprotocol/build/live/deployment.json \
   --db ./build/history.sqlite \
   --once
 
 # Persistently follow the node and expose the read-only API.
 bun tools/indexer/index.ts \
-  --manifest ../gauge/build/live/deployment.json \
+  --manifest ../gazeprotocol/build/live/deployment.json \
   --db ./build/history.sqlite \
   --listen 127.0.0.1:8788 \
   --cors http://localhost:4321,http://127.0.0.1:4321
@@ -135,7 +135,7 @@ bun test tests/live-history.test.ts tests/live-history-replay.test.ts
 
 # Independent native comparison, after an indexed local fixture run:
 bun tools/indexer/verify.ts \
-  ../gauge/build/live/deployment.json \
+  ../gazeprotocol/build/live/deployment.json \
   ./build/history.sqlite ./build/history-evidence \
   <disposable-buyer-address> <disposable-maker-address>
 ```

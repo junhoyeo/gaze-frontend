@@ -12,7 +12,7 @@ export const LIVE_ACCOUNT = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
 export const LIVE_MARKET = 'a'.repeat(64);
 export const LIVE_NO_ID = 'b'.repeat(64);
 export const LIVE_CHAIN_ID = 'gaze-browser-test';
-const ROUTER = 'gno.land/r/gauge/router';
+const ROUTER = 'gno.land/r/gaze/router';
 const ANCHOR = 'E'.repeat(64);
 
 interface Assets { balance: bigint; yes: bigint; no: bigint; vaultYes: bigint; vaultNo: bigint; unlockAt: bigint }
@@ -43,7 +43,7 @@ export class LiveNodeFixture {
       schemaVersion: 1, deploymentId: 'browser-test-generation-1', chainId: LIVE_CHAIN_ID, rpcUrl: this.rpcUrl,
       label: 'Browser integration fixture', protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40),
       coinDenom: 'ugnot', shareDecimals: 6,
-      realms: { router: ROUTER, pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+      realms: { router: ROUTER, pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
       gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000' },
       capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: ANCHOR },
       historyUrl: origin + '/__test/history',

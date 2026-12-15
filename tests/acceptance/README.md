@@ -14,7 +14,7 @@ The compact [environment record](./environment-2026-12-14.json) retains the arti
 
 - A desktop graphical session with full Playwright Chromium or Chrome for Testing, normal local IPC, and browser sandbox support. The headless-shell renderer is not an extension acceptance environment.
 - Bun, Python 3.10+, Git, and the locked frontend dependencies.
-- Clean committed checkouts of the [frontend integration PR](https://github.com/junhoyeo/gazeprotocol-frontend/pull/7) and [companion protocol PR](https://github.com/junhoyeo/gauge/pull/23).
+- Clean committed checkouts of the [frontend integration PR](https://github.com/junhoyeo/gazeprotocol-frontend/pull/7) and [companion protocol PR](https://github.com/junhoyeo/gazeprotocol/pull/23).
 - A fresh local node built, seeded, and source-verified by the protocol's `tools/live-devnet` tooling.
 - The official release ZIP below. The runner verifies its digest before extracting it and checks its manifest name/version.
 
@@ -71,9 +71,9 @@ Replace the paths below with the clean protocol checkout and the actual printed 
 
 ```sh
 bun tests/acceptance/adena-local.ts \
-  --manifest /absolute/path/to/gauge/build/live/deployment.json \
-  --protocol /absolute/path/to/gauge \
-  --toolchain /absolute/path/to/gauge/build/live/toolchain.json \
+  --manifest /absolute/path/to/gazeprotocol/build/live/deployment.json \
+  --protocol /absolute/path/to/gazeprotocol \
+  --toolchain /absolute/path/to/gazeprotocol/build/live/toolchain.json \
   --extension-zip /absolute/path/to/frontend/test-results/adena-extension-v1.24.0.zip \
   --chrome /absolute/path/to/chromium/chrome \
   --buy 10

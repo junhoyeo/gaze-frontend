@@ -17,7 +17,7 @@ import { ADENA, CaptureRPC, FIXTURE_ACCOUNT, broadcastFingerprint, halfOfAcquire
 
 const usage = `Usage: bun tests/acceptance/adena-local.ts
   --manifest /absolute/path/to/deployment.json
-  --protocol /absolute/path/to/gauge
+  --protocol /absolute/path/to/gazeprotocol
   --toolchain /absolute/path/to/build/live/toolchain.json
   --extension-zip /absolute/path/to/adena-extension-v1.24.0.zip
   --chrome /absolute/path/to/chrome-for-testing

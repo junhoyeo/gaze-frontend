@@ -21,12 +21,12 @@ const ACCOUNT = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
 const RECIPIENT = 'g1wfjhxmmvwejhyh6lta047h6lta047h6ly7qcew';
 const ID = 'a'.repeat(64);
 const NO_ID = 'b'.repeat(64);
-const ROUTER = 'gno.land/r/gauge/router';
+const ROUTER = 'gno.land/r/gaze/router';
 const EXPIRY = 2_000_000_300n;
 const manifest: DeploymentManifest = {
   schemaVersion: 1, deploymentId: 'test-reset-1', chainId: 'dev', rpcUrl: 'http://127.0.0.1:26657',
   protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40), coinDenom: 'ugnot', shareDecimals: 6,
-  realms: { router: ROUTER, pamm: 'gno.land/r/gauge/pamm', shares: 'gno.land/r/gauge/shares', orderbook: 'gno.land/r/gauge/orderbook' },
+  realms: { router: ROUTER, pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
   gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000' },
   capabilities: { qevalJson: true, simulation: true },
 };
@@ -251,7 +251,8 @@ describe('chain-bound quote and receipt reads', () => {
     expect(sell.returnedYes).toBe(1n);
     const transactions = ['buy-tx', 'sell-tx'].map(name => decodeTransactionResult(read(name).result));
     expect(transactions.every(tx => tx.success)).toBe(true);
-    const receipts = transactions.map(tx => decodeReceipts(tx.events)[0]!);
+    // Captured local-node receipts predate the gauge→gaze realm rename.
+    const receipts = transactions.map(tx => decodeReceipts(tx.events, 'gno.land/r/gauge/router')[0]!);
     expect(receipts.map(receipt => receipt.action)).toEqual(['buy', 'sell']);
     expect(receipts[0]!.desiredShares - receipts[1]!.inputShares + receipts[1]!.returnedYes!).toBe(position.walletYes);
     expect(receipts[1]!.collateralOut).toBe(4_975_106n);

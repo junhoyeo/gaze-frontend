@@ -22,7 +22,7 @@ export function localManifest(value: unknown): DeploymentManifest {
   assert.equal(manifest.chainId, 'gaze-local', 'Use the disposable gaze-local devnet.');
   assert(manifest.anchor, 'A generated immutable deployment anchor is required.');
   for (const realm of ['router', 'pamm', 'shares', 'orderbook']) {
-    assert.equal(manifest.realms[realm], `gno.land/r/gauge/${realm}`, 'The independent verifier requires the reference realms.');
+    assert.equal(manifest.realms[realm], `gno.land/r/gaze/${realm}`, 'The independent verifier requires the reference realms.');
   }
   return manifest;
 }
@@ -67,7 +67,8 @@ export function positionView(body: unknown): Position {
   return position as Position;
 }
 
-export function transactionReceipt(body: unknown, hash: string, action: 'buy' | 'sell', marketId: string) {
+export function transactionReceipt(body: unknown, hash: string, action: 'buy' | 'sell', marketId: string,
+  routerPath = 'gno.land/r/gaze/router') {
   const outer = record(body);
   assert(!outer.error, 'Transaction RPC lookup failed.');
   const tx = record(outer.result, 'Transaction');
@@ -78,7 +79,7 @@ export function transactionReceipt(body: unknown, hash: string, action: 'buy' | 
   const result = record(record(tx.tx_result).ResponseBase);
   assert.equal(result.Error, null, 'Included transaction execution failed.');
   assert(Array.isArray(result.Events));
-  const events = result.Events.map(value => record(value)).filter(event => event.type === 'TradeReceipt' && event.pkg_path === 'gno.land/r/gauge/router');
+  const events = result.Events.map(value => record(value)).filter(event => event.type === 'TradeReceipt' && event.pkg_path === routerPath);
   assert.equal(events.length, 1, 'Expected one receipt from the trusted router.');
   assert(Array.isArray(events[0]!.attrs));
   const attrs = events[0]!.attrs.map(value => record(value)).filter(attribute => attribute.key === 'receipt');

@@ -1,8 +1,8 @@
 # Gaze Live validation record
 
-**Recorded:** December 14, 2026  
-**Frontend baseline:** `2bcd9d0c18ccc8eb30dadecac0a14dbbae3eea18` plus this PR  
-**Protocol companion:** [gauge #23](https://github.com/junhoyeo/gauge/pull/23). Individual evidence records retain their tested revision and source digest; the earlier `88619ac…` scenarios below are explicitly historical.
+**Recorded:** December 14, 2026
+**Frontend baseline:** `2bcd9d0c18ccc8eb30dadecac0a14dbbae3eea18` plus this PR
+**Protocol companion:** [protocol #23](https://github.com/junhoyeo/gazeprotocol/pull/23). Individual evidence records retain their tested revision and source digest; the earlier `88619ac…` scenarios below are explicitly historical.
 
 This record distinguishes the evidence collected for each integration layer. The actual Adena extension buy → partial sale → reload milestone remains open.
 
@@ -54,7 +54,7 @@ These amounts are browser fixtures. They are not results of real wallet signing 
 
 The final production Gno source has **55 files**, with source digest `d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7`. The disposable native run used the clean local snapshot `3307164730092e21e51a612468b9977621542c6b`, before publication of the review commit. This local snapshot identifier is not a claim that the commit is available on GitHub. The digest binds the tested production content to the companion PR. The runtime remains clean Gno `9956370d367859acac54491ab8b6a57022ed8662` for all three binaries.
 
-The complete final-source protocol gate passed **17 protocol packages and four pinned dependency packages**; one additional protocol package has no tests. Fresh processes release VM caches between modules. The earlier source's full-suite result is retained separately in the [protocol accounting evidence](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-vault-accounting.json).
+The complete final-source protocol gate passed **17 protocol packages and four pinned dependency packages**; one additional protocol package has no tests. Fresh processes release VM caches between modules. The earlier source's full-suite result is retained separately in the [protocol accounting evidence](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-vault-accounting.json).
 
 ### Actual native execution
 
@@ -128,17 +128,17 @@ Sale transaction: `094A9C72E4E27505202BEACEDC672AE6613F028B12A1330976A6BAB28EF83
 
 The independent verifier fetched the hashes and position again from the running node. It reconciled route input/output, both outcome balances, actual signed gas fees, storage deposits and the returned share. The frontend's production Amino, market/position, quote, transaction, bank and receipt decoders accepted unmodified responses.
 
-The [same-runtime evidence](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) supersedes the earlier mixed-runtime result as the local runtime acceptance basis. The earlier v1.8.1 response fixtures remain in `tests/fixtures/live/native/` and the earlier read-only screenshots above retain their original runtime label.
+The [same-runtime evidence](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/evidence/2026-12-14-pinned-live-native.json) supersedes the earlier mixed-runtime result as the local runtime acceptance basis. The earlier v1.8.1 response fixtures remain in `tests/fixtures/live/native/` and the earlier read-only screenshots above retain their original runtime label.
 
 ## Earlier two-account native lifecycle
 
-The companion [native lifecycle runner](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/tools/live-devnet/lifecycle.py) passed **32 checks across 31 included transactions** on the uniform pinned build. Thirty succeeded; one immediate vault withdrawal deliberately failed on chain because its cooldown had not elapsed, preserving both wallet and vault inventories.
+The companion [native lifecycle runner](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/tools/live-devnet/lifecycle.py) passed **32 checks across 31 included transactions** on the uniform pinned build. Thirty succeeded; one immediate vault withdrawal deliberately failed on chain because its cooldown had not elapsed, preserving both wallet and vault inventories.
 
 Coverage includes split/merge; pooled ask and bid fills, claims, migration, withdrawal and depleted exit; a distinct recipient; explicit mint-and-vault; existing-share deposits; incentive funding; close, budget settlement, resolution, finalization and redemption. Both accounts' final YES and NO positions agreed with independent RPC and `gnokey` reads. Five bank-delta checks distinguish proceeds from gas, storage deposits and eligible storage unlock refunds. Seven offline verifier tests cover actual signed fees and malformed accounting data.
 
 One observed depleted ask exit returned 900,000 ugnot of sale proceeds and 974,400 ugnot of released storage. After its 1,000,000 ugnot signed fee, the bank balance increased by 874,400 ugnot. A storage refund must not be labeled as trading proceeds or vault yield.
 
-See the [lifecycle record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md) and its linked raw evidence. This run exercises actual native execution, but does not establish elapsed-time vault acceptance or real wallet approvals.
+See the [lifecycle record](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-NATIVE-LIFECYCLE.md) and its linked raw evidence. This run exercises actual native execution, but does not establish elapsed-time vault acceptance or real wallet approvals.
 
 ## Real Adena desktop acceptance
 
@@ -150,7 +150,7 @@ The six acceptance-evidence helper tests are included in the full frontend resul
 
 ## Onyx preflight and remaining gates
 
-A read-only preflight confirmed `onyx-1`, HTTPS status/application responses and an advertised `v1.8.1-rc.1` runtime. CORS headers allowed the preview origin's request shape. `vm/qeval_json` reached the VM, but the configured `gno.land/r/gauge/router` package was absent. Exact-hash lookup accepted a nonexistent hash; a known included lookup and native simulation are still unverified. No package or transaction was submitted. See the [Onyx readiness record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
+A read-only preflight confirmed `onyx-1`, HTTPS status/application responses and an advertised `v1.8.1-rc.1` runtime. CORS headers allowed the preview origin's request shape. `vm/qeval_json` reached the VM, but the configured `gno.land/r/gaze/router` package was absent. Exact-hash lookup accepted a nonexistent hash; a known included lookup and native simulation are still unverified. No package or transaction was submitted. See the [Onyx readiness record](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md).
 
 Release acceptance still requires:
 

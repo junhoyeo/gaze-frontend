@@ -100,8 +100,8 @@ That run used Gno `9956370d367859acac54491ab8b6a57022ed8662` and clean local pro
 
 ## Onyx
 
-Start with the protocol's [Onyx readiness and deployment record](https://github.com/junhoyeo/gauge/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md) and its linked raw evidence. That record distinguishes endpoint health from an executable Gaze deployment. Run this tool after the reviewed package set is published and a deployment manifest is generated.
+Start with the protocol's [Onyx readiness and deployment record](https://github.com/junhoyeo/gazeprotocol/blob/feat/live-wallet-policy-2026-12-14/docs/LIVE-ONYX-READINESS.md) and its linked raw evidence. That record distinguishes endpoint health from an executable Gaze deployment. Run this tool after the reviewed package set is published and a deployment manifest is generated.
 
-The current protocol uses fixed `gno.land/p/gauge` and `gno.land/r/gauge` imports and trusted realm paths. A namespace relocation requires coordinated protocol changes. Frontend manifest edits alone cannot move the deployment.
+The protocol realms live at `gno.land/p/gaze` and `gno.land/r/gaze` after the coordinated rename. A further namespace relocation still requires coordinated protocol changes; frontend manifest edits alone cannot move the deployment.
 
 Gno's native simulation implementation is documented in the [pinned BaseApp query handler](https://github.com/gnolang/gno/blob/9956370d367859acac54491ab8b6a57022ed8662/tm2/pkg/sdk/baseapp.go#L494-L516) and [native client simulation API](https://github.com/gnolang/gno/blob/9956370d367859acac54491ab8b6a57022ed8662/gno.land/pkg/gnoclient/client_txs.go#L478-L550). Compatibility must still be demonstrated against the actual deployed public runtime.
