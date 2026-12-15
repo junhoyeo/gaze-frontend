@@ -393,6 +393,43 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).count(), 0);
   report.checks.push('A popup-close rejection after accepted submission remains unresolved across reload and recovers by its exact hash without another signature');
 
+  // Issue #19: the routed mint fallback is an explicit Trade policy. Enabled,
+  // the same routed buy mints only the unfilled remainder into the opposite
+  // vault; disabled, the exact previous route applies and nothing is minted.
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await ticket().getByLabel('Trade amount', { exact: true }).fill('40');
+  await ticket().locator('.live-ticket-settings > summary').click();
+  const fallbackToggle = ticket().getByRole('checkbox', { name: 'Allow mint-and-vault fallback for the remainder', exact: true });
+  await fallbackToggle.check();
+  await quote('40');
+  const estimated = page.getByRole('region', { name: 'Estimated route', exact: true });
+  await estimated.locator('.live-route-fork-vault').waitFor();
+  assert.match(await estimated.locator('.live-route-fork-vault').innerText(), /NO/);
+  assert.match(await estimated.locator('.live-route-fork-wallet').innerText(), /YES/);
+  assert(await estimated.locator('.live-route-badge').isVisible(), 'The fork labels the vault position state');
+  await screenshot('16-live-desktop-fallback-quote.png');
+  await review();
+  const fallbackDialog = page.getByRole('dialog');
+  await fallbackDialog.getByText('Enabled for the unfilled remainder', { exact: true }).waitFor();
+  const nativeDetails = JSON.parse(await fallbackDialog.locator('details pre').first().textContent() ?? '{}');
+  assert.equal(nativeDetails.messages[0]!.value.func, 'BuyWithPolicy');
+  assert.equal(nativeDetails.messages[0]!.value.args[6], 'true');
+  const fallbackConfirm = fallbackDialog.getByRole('button', { name: 'Confirm in Adena', exact: true });
+  assert(await fallbackConfirm.isDisabled(), 'Mint exposure requires the opposite-side consent');
+  await fallbackDialog.getByRole('checkbox', { name: /will also own NO shares in the vault/ }).check();
+  assert(await fallbackConfirm.isEnabled());
+  await screenshot('17-live-desktop-fallback-review.png');
+  await audit('Desktop fallback review');
+  await fallbackDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(fixture.walletCalls.length, 7, 'Reviewing the fallback policy must never sign');
+  await fallbackToggle.uncheck();
+  await quote('40');
+  await estimated.locator('.live-route-fork-vault').waitFor({ state: 'hidden' });
+  assert.equal(await estimated.getByText('Complete-set mint', { exact: true }).count(), 0, 'A disabled fallback quotes no mint venue');
+  report.checks.push('The routed mint fallback is an explicit toggle: disabled by default, re-quoted when enabled, consent-gated in review, and the signed request carries the exact policy without dispatching');
+
   await page.goto(`${origin}/app/live/portfolio/`); await ready();
   await positionMetric('YES in wallet').filter({ hasText: '72.500003' }).waitFor();
   await noOverflow('Mobile portfolio');

@@ -38,7 +38,7 @@ export function TransactionReview({ desk }: { desk: LiveDesk }) {
 			{preview && <><div><dt>Simulated storage charge</dt><dd>{amount(BigInt(preview.result.storageDepositRaw), 'GNOT')}</dd></div><div><dt>Simulated storage refund</dt><dd>{amount(BigInt(preview.result.storageRefundRaw), 'GNOT')}</dd></div></>}
 			{review.deadline && <div><dt>Execution deadline</dt><dd>{timestamp(review.deadline)}</dd></div>}
 		</dl>
-		{review.route && <><RouteGraph route={review.route} />{review.market && <Payout route={review.route} market={review.market} gasFee={fee ?? BigInt(desk.manifest?.gas.feeRaw ?? '0')} gasFeeIsSimulated={fee !== null} />}</>}
+		{review.route && <><RouteGraph route={review.route} market={review.market} />{review.market && <Payout route={review.route} market={review.market} gasFee={fee ?? BigInt(desk.manifest?.gas.feeRaw ?? '0')} gasFeeIsSimulated={fee !== null} />}</>}
 		<section className="live-simulation live-stack" aria-label="Transaction simulation" aria-live="polite">
 			<h3>{simulation?.phase === 'ready' && !simulationExpired ? 'Simulation passed' : simulation?.phase === 'running' ? 'Simulating transaction…' : simulation?.phase === 'checking_key' ? 'Verifying account public key…' : simulation?.phase === 'key_required' ? 'Verify your account for simulation' : simulationExpired ? 'Simulation expired' : 'Simulation needs attention'}</h3>
 			{simulation?.phase === 'running' && <p className="live-help">The node is executing these calls in temporary state and estimating gas. Your funds and positions stay unchanged.</p>}
@@ -49,6 +49,7 @@ export function TransactionReview({ desk }: { desk: LiveDesk }) {
 			{!expired && (simulation?.phase === 'failed' || simulationExpired) && <button className="live-btn" onClick={desk.refreshSimulation}>Run simulation again</button>}
 		</section>
 		{review.notice && <Notice>{review.notice}</Notice>}
+		{vault && review.route!.action === 'buy' && <p className="live-help">This routed order mints only when the earlier venues cannot serve the whole input. The minted remainder creates the vault position described above; otherwise nothing is minted.</p>}
 		{vault && <><label className="live-check"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /><span>I understand that the recipient <span className="live-code">{review.route!.recipient}</span> will also own {review.route!.vault.oppositeIsYes ? 'YES' : 'NO'} shares in the vault. The estimated withdrawal and claim unlock is {timestamp(review.route!.vault.unlockAt)}.</span></label><p className="live-help">The lock starts at execution: six hours normally, or 24 hours if the deposit lands within the final 12 hours before market close. An existing longer lock is preserved. The executed receipt shows the final unlock time.</p></>}
 		<p className="live-help">The app simulates this exact request again before opening Adena. Chain state can change before inclusion, so execution is verified after submission. Adena can recalculate the fee and gas limit; review its final values before approving. Keep the transaction calls and reference memo unchanged so the included transaction can be matched to this review. Storage charges are separate.</p>
 		<details className="live-help"><summary>Native transaction details</summary><pre className="live-code" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>{JSON.stringify(preview?.request ?? { chainId: desk.manifest?.chainId, memo: review.memo, messages: review.messages }, null, 2)}</pre></details>
@@ -80,7 +81,7 @@ export function TransactionStatus({ desk }: { desk: LiveDesk }) {
 		{state.phase === 'unknown' && <p>The request remains saved. Check Adena’s activity and resolve it from Activity; an unknown result does not mean the transaction failed.</p>}
 		{state.phase === 'confirmed' && <p>Successful execution was read from the node. Affected wallet and position data have been refreshed.</p>}
 		<div className="live-actions">{(state.hash || state.signingAttempt) && <button className="live-btn small" onClick={download}><Download size={14} />Export transaction evidence</button>}{state.hash && desk.manifest?.explorerTxUrl && <External href={desk.manifest.explorerTxUrl.replace('{hash}', state.hash)}>View transaction</External>}</div>
-	</div>{desk.receipt && <><RouteGraph route={desk.receipt} />{desk.receiptMarket && <div className="live-pad"><Payout route={desk.receipt} market={desk.receiptMarket} gasFee={BigInt(state.execution?.feeRaw ?? desk.manifest?.gas.feeRaw ?? '0')} gasFeeIsActual={state.execution?.feeRaw !== undefined} /></div>}</>}</Panel>;
+	</div>{desk.receipt && <><RouteGraph route={desk.receipt} market={desk.receiptMarket ?? undefined} />{desk.receiptMarket && <div className="live-pad"><Payout route={desk.receipt} market={desk.receiptMarket} gasFee={BigInt(state.execution?.feeRaw ?? desk.manifest?.gas.feeRaw ?? '0')} gasFeeIsActual={state.execution?.feeRaw !== undefined} /></div>}</>}</Panel>;
 }
 
 export function Activity({ desk }: { desk: LiveDesk }) {

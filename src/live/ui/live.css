@@ -81,6 +81,21 @@
 .live-route-output { padding: 12px; margin-top: 12px; background: #56e8c308; border: 1px solid #56e8c330; border-radius: 4px; display: grid; gap: 7px; font-size: 11px; line-height: 1.5; }
 .live-route-output span { color: var(--muted); }
 .live-route-footnote { color: var(--subtle); font-size: 11px; line-height: 1.65; margin-top: 20px; }
+.live-route-fork { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 2px; padding-top: 12px; }
+.live-route-fork:before { content: ''; position: absolute; top: 0; left: 25%; right: 25%; height: 1px; background: #33363d; }
+.live-route-fork-branch { position: relative; display: grid; gap: 4px; align-content: start; border: 1px solid var(--line); border-radius: 6px; padding: 10px 11px; font-size: 11px; }
+.live-route-fork-branch:before { content: ''; position: absolute; width: 1px; height: 12px; background: #33363d; top: -12px; left: 50%; }
+.live-route-fork-head { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; }
+.live-route-fork-branch strong { font-size: 12px; color: var(--ink); }
+.live-route-fork-branch span { color: var(--muted); line-height: 1.5; }
+.live-route-fork-wallet { border-color: #56e8c344; background: #56e8c306; }
+.live-route-fork-vault { border-color: #bfa9ff44; background: #bfa9ff08; }
+.live-route-badge { display: inline-flex; width: fit-content; padding: 2px 7px; border-radius: 999px; border: 1px solid #bfa9ff44; color: #cbb6ff; font-size: 10px; cursor: help; }
+.live-route-extends { margin-top: 10px; }
+@media (max-width: 480px) {
+	.live-route-fork { grid-template-columns: 1fr; padding-top: 0; }
+	.live-route-fork:before, .live-route-fork-branch:before { display: none; }
+}
 .live-definition { display: grid; gap: 14px; }
 .live-definition > div { display: grid; grid-template-columns: minmax(110px,.8fr) minmax(0,1.3fr); gap: 20px; font-size: 12px; }
 .live-definition dt { color: var(--muted); }

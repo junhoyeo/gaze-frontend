@@ -241,14 +241,19 @@ export class LiveNodeFixture {
 
   private buy(input: bigint, buyYes: boolean, account: string, recipient: string, bookLimit: number, allowVaultMint: boolean, deadline: string): Wire {
     const book = bookLimit ? input * 2n / 5n : 0n;
-    const amm = input - book;
+    const remainder = input - book;
+    // With the fallback enabled the fixture leaves part of the routed remainder
+    // unserved, so the response exercises the mint venue and its vault effect.
+    const mint = allowVaultMint ? remainder / 2n : 0n;
+    const amm = remainder - mint;
     const bookShares = book * 5n / 2n, ammShares = amm * 5n / 2n;
     return {
       ...this.base('buy', input, buyYes, account, recipient, bookLimit, deadline), allowVaultMint,
-      desiredSharesRaw: (bookShares + ammShares).toString(),
-      routes: [route('book', book, bookShares), route('vault', 0n, 0n), route('amm', amm, ammShares), route('mint', 0n, 0n)],
-      unavailableReasons: [{ venue: 'vault', reason: 'history-not-ready' }, { venue: 'mint', reason: 'disabled-by-policy' }],
-      vault: this.vaultPreview(0n, buyYes, recipient),
+      desiredSharesRaw: (bookShares + ammShares + mint).toString(),
+      oppositeVaultSharesRaw: mint.toString(),
+      routes: [route('book', book, bookShares), route('vault', 0n, 0n), route('amm', amm, ammShares), route('mint', mint, mint)],
+      unavailableReasons: [{ venue: 'vault', reason: 'history-not-ready' }, ...(allowVaultMint ? [] : [{ venue: 'mint', reason: 'disabled-by-policy' }])],
+      vault: this.vaultPreview(mint, buyYes, recipient),
     };
   }
 

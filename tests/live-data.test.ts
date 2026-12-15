@@ -4,7 +4,7 @@ import { decodeText } from '../src/live/core/encoding';
 import { decodeEvalResponse, decodeTransactionResult } from '../src/live/core/rpc';
 import type { DeploymentManifest } from '../src/live/core/manifest';
 import {
-  buyTrade, claimBook, depositVault, limitAsk, limitBid, mintAndVault, redeem,
+  buyTrade, buyWithPolicy, claimBook, depositVault, limitAsk, limitBid, mintAndVault, redeem,
   sellTrade, withdrawBook, withdrawVault,
 } from '../src/live/data/actions';
 import { LiveApi, type LiveRpc } from '../src/live/data/api';
@@ -122,6 +122,23 @@ describe('exact live views and route accounting', () => {
     expect(quote.fees).toBeNull();
   });
 
+  test('accepts a fallback quote whose mint venue creates the opposite vault position', () => {
+    const wire = buyWire();
+    wire.allowVaultMint = true;
+    wire.routes[2] = { venue: 'amm', collateralRaw: '30000000', sharesRaw: '75000000' };
+    wire.routes[3] = { venue: 'mint', collateralRaw: '30000000', sharesRaw: '30000000' };
+    wire.desiredSharesRaw = '205000000';
+    wire.oppositeVaultSharesRaw = '30000000';
+    wire.vault = { oppositeIsYes: false, oppositeSharesRaw: '30000000', previousUnlockAt: '0', unlockAt: '2000021600', cooldownSeconds: '21600', extendsCooldown: false };
+    const quote = decodeRouteQuote(wire);
+    expect(quote.allowVaultMint).toBeTrue();
+    expect(quote.vault.oppositeShares).toBe(30_000_000n);
+    expect(quote.vault.oppositeIsYes).toBeFalse();
+    expect(routePercentages(quote).map(row => [row.venue, row.bps])).toEqual([['book', 4000], ['vault', 0], ['amm', 3000], ['mint', 3000], ['refund', 0]]);
+    expect(() => decodeRouteQuote({ ...wire, allowVaultMint: false })).toThrow('forbids');
+    expect(() => decodeRouteQuote({ ...wire, vault: { ...wire.vault, oppositeIsYes: true } })).toThrow('opposite outcome');
+  });
+
   test('rejects missing collateral, inconsistent output shares, or a forbidden mint', () => {
     expect(() => decodeRouteQuote({ ...buyWire(), refundRaw: '1' })).toThrow('reconcile');
     expect(() => decodeRouteQuote({ ...buyWire(), desiredSharesRaw: '1' })).toThrow('reconcile');
@@ -179,6 +196,16 @@ describe('native wallet message boundaries', () => {
     expect(message.value).toEqual({ caller: ACCOUNT, send: '9007199254740993ugnot', max_deposit: '250000ugnot', pkg_path: ROUTER, func: 'BuyWithPolicy', args: [ID, 'true', '9007199254740993', '1', '9999', RECIPIENT, 'false', EXPIRY.toString()] });
     expect(() => buyTrade(context, { marketId: ID, buyYes: true, input: 1n, minOutput: 0n, bookLimitBps: 9999, deadline: EXPIRY })).toThrow();
     expect(() => buyTrade(context, { marketId: ID, buyYes: true, input: 1n, minOutput: 1n, bookLimitBps: 10000, deadline: EXPIRY })).toThrow();
+  });
+
+  test('the explicit fallback policy flips only the mint argument of the same routed call', () => {
+    const base = { marketId: ID, buyYes: true, input: 40n, minOutput: 1n, bookLimitBps: 9999, deadline: EXPIRY };
+    const plain = buyTrade(context, base), enabled = buyTrade(context, { ...base, allowVaultMint: true });
+    expect(plain.value.args[6]).toBe('false');
+    expect(enabled.value.args[6]).toBe('true');
+    expect(enabled.value.args.slice(0, 6)).toEqual(plain.value.args.slice(0, 6));
+    expect(enabled.value.func).toBe('BuyWithPolicy');
+    expect(buyWithPolicy(context, { ...base, allowVaultMint: false }).value.args[6]).toBe('false');
   });
 
   test('sells and vault operations attach no collateral and omit implicit realm', () => {

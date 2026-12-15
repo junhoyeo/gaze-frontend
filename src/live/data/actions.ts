@@ -23,9 +23,9 @@ export interface LimitParams extends MarketAction { isYes: boolean; input: bigin
 export interface BookParams extends MarketAction { isYes: boolean; isBid: boolean; priceBps: number }
 export interface VaultParams extends MarketAction { isYes: boolean; amount: bigint; deadline: bigint }
 
-/** Ordinary Trade always disables the on-chain mint-and-vault fallback. */
-export function buyTrade(context: ActionContext, params: BuyParams): MsgCall {
-  return buyWithPolicy(context, { ...params, allowVaultMint: false });
+/** Ordinary Trade mints nothing unless the UI explicitly enables the fallback. */
+export function buyTrade(context: ActionContext, params: BuyParams & { allowVaultMint?: boolean }): MsgCall {
+  return buyWithPolicy(context, { ...params, allowVaultMint: params.allowVaultMint ?? false });
 }
 
 /** Advanced route policy, requiring a separate explicit confirmation in the UI. */
