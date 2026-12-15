@@ -1,7 +1,15 @@
 ---
 import { formatDate, getPosts } from '../lib/posts';
 
-const posts = (await getPosts()).slice(0, 6);
+interface Props {
+	archive?: boolean;
+}
+
+const { archive = false } = Astro.props;
+const all = await getPosts();
+const posts = archive ? all : all.slice(0, 6);
+const Heading = archive ? 'h1' : 'h2';
+const CardTitle = archive ? 'h2' : 'h3';
 const covers = [
 	{ id: 'vault-offers-and-share-time', art: 'discs', topic: 'Vaults' },
 	{ id: 'which-block-decides-the-market', art: 'blocks', topic: 'Oracles' },
@@ -9,11 +17,21 @@ const covers = [
 	{ id: 'vault-prices-in-a-moving-market', art: 'wave', topic: 'Pricing' },
 	{ id: 'what-a-wallet-sends', art: 'messages', topic: 'Wallets' },
 	{ id: 'when-a-vault-position-can-disappear', art: 'rings', topic: 'Vaults' },
+	{ id: 'lp-vault-last-one-out', art: 'coins', topic: 'Vaults' },
+	{ id: 'best-amm-sale-split', art: 'split', topic: 'Pricing' },
+	{ id: 'porting-fullmath-muldiv', art: 'lattice', topic: 'Math' },
+	{ id: 'multicall-ran-as-the-router', art: 'relay', topic: 'Routing' },
+	{ id: 'vault-redesign-decisions', art: 'twist', topic: 'Vaults' },
+	{ id: 'storage-proof-settlement', art: 'proof', topic: 'Oracles' },
+	{ id: 'polymarket-payouts-conditional-tokens', art: 'twins', topic: 'Settlement' },
+	{ id: 'production-lp-accounting', art: 'columns', topic: 'Liquidity' },
+	{ id: 'liquity-stability-pool-check', art: 'pool', topic: 'Liquidity' },
+	{ id: 'claiming-early-changed-lp-payouts', art: 'orbit', topic: 'Liquidity' },
 ];
 const unused = covers.filter((cover) => !posts.some((post) => post.id === cover.id));
-const cards = posts.map((post) => {
+const cards = posts.map((post, index) => {
 	const match = covers.find((cover) => cover.id === post.id);
-	const art = match?.art ?? unused.shift()?.art ?? 'discs';
+	const art = match?.art ?? unused.shift()?.art ?? covers[index % covers.length].art;
 	return { post, art, topic: match?.topic ?? 'Research' };
 });
 const date = new Intl.DateTimeFormat('en-US', {
@@ -23,9 +41,9 @@ const date = new Intl.DateTimeFormat('en-US', {
 
 {cards.length > 0 && (
 	<section aria-labelledby="research-heading">
-		<header>
-			<h2 id="research-heading">Research</h2>
-			<a href="/blog/">View all posts &nbsp;<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19 19 5H6m13 0v13" /></svg></a>
+		<header class:list={{ archive }}>
+			<Heading id="research-heading">Research</Heading>
+			{!archive && <a href="/blog/">View all posts &nbsp;<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19 19 5H6m13 0v13" /></svg></a>}
 		</header>
 		<div class="grid">
 			{cards.map(({ post, art, topic }) => (
@@ -34,7 +52,7 @@ const date = new Intl.DateTimeFormat('en-US', {
 						<img src={`/research/${art}.webp`} alt="" width="960" height="580" loading="lazy" />
 					</div>
 					<small>{topic} · <time datetime={formatDate(post.data.pubDate)}>{date.format(post.data.pubDate)}</time></small>
-					<h3>{post.data.title}</h3>
+					<CardTitle class="card-title">{post.data.title}</CardTitle>
 					<p>{post.data.description}</p>
 				</a>
 			))}
@@ -48,7 +66,7 @@ const date = new Intl.DateTimeFormat('en-US', {
 		margin: auto;
 		padding-bottom: 110px;
 		color: white;
-		font: 16px Arial, sans-serif;
+		font: 16px 'Google Sans', sans-serif;
 	}
 
 	header {
@@ -59,7 +77,12 @@ const date = new Intl.DateTimeFormat('en-US', {
 		padding: 36px 0 30px;
 	}
 
-	h2 {
+	header.archive {
+		border: 0;
+		padding: clamp(40px, 5vw, 72px) 0 36px;
+	}
+
+	#research-heading {
 		font: 400 clamp(26px, 3vw, 44px) Goldman, sans-serif;
 		letter-spacing: -0.055em;
 		margin: 0;
@@ -103,12 +126,14 @@ const date = new Intl.DateTimeFormat('en-US', {
 
 	small {
 		color: #aaa;
-		font: 13px/1.4 monospace;
+		font-size: 14px;
+		line-height: 1.4;
 	}
 
-	h3 {
+	.card-title {
 		font-size: clamp(19px, 1.52vw, 24px);
-		letter-spacing: -0.04em;
+		letter-spacing: -0.025em;
+		font-weight: 600;
 		margin: 11px 0;
 		line-height: 1.2;
 	}
@@ -122,6 +147,10 @@ const date = new Intl.DateTimeFormat('en-US', {
 		color: #aaa;
 		line-height: 1.55;
 		letter-spacing: -0.01em;
+	}
+
+	@media (768px <= width < 1024px) {
+		.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 
 	@media (width < 768px) {

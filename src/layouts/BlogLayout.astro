@@ -1,13 +1,15 @@
 ---
+import ResearchFonts from '../components/ResearchFonts.astro';
 import '../styles/blog.css';
 import { SITE_TITLE } from '../lib/posts';
 
 interface Props {
 	title?: string;
+	archive?: boolean;
 	description: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, archive = false } = Astro.props;
 const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 ---
 
@@ -17,7 +19,8 @@ const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content={description} />
-		<link rel="icon" href="data:," />
+		<ResearchFonts />
+		<link rel="icon" href="/landing/gaze-icon.png" />
 		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
 		<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href="/blog/rss.xml" />
 		<title>{pageTitle}</title>
@@ -25,12 +28,13 @@ const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 	<body>
 		<header>
 			<nav>
-				<a href="/blog/">{SITE_TITLE}</a>
+				<a href="/" aria-label="Gaze home"><img src="/landing/gaze-wordmark.svg" alt="Gaze" width="92" height="26" /></a>
+				{!archive && <a href="/blog/">Research</a>}
 				<a href="/blog/about/">About</a>
 				<a href="/blog/rss.xml">RSS</a>
 			</nav>
 		</header>
-		<main>
+		<main class:list={{ reading: !archive }}>
 			<slot />
 		</main>
 	</body>

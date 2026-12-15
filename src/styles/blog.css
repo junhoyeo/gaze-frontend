@@ -1,59 +1,70 @@
-/*
- * Placeholder styles: black on white, system fonts, one column.
- * The brand pass will replace this file.
- */
-
 :root {
-	color-scheme: light dark;
-	color: #000;
-	background: #fff;
-	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	color-scheme: dark;
+	color: white;
+	background: black;
+	font-family: 'Google Sans', sans-serif;
 	line-height: 1.6;
 }
 
 body {
-	max-width: 42rem;
-	margin: 0 auto;
-	padding: 1.5rem 1.25rem 4rem;
+	margin: 0;
 	overflow-wrap: break-word;
 }
 
-a {
-	color: inherit;
-	text-decoration: underline;
+body > header {
+	width: min(95.628%, 1400px);
+	margin: auto;
+	border-bottom: 1px solid #282828;
 }
 
-:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: 2px;
-}
-
-header nav {
+nav {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0 1.25rem;
-	margin-bottom: 3rem;
+	align-items: center;
+	gap: clamp(12px, 2vw, 28px);
+	padding: 27px 0;
+	font-size: 15px;
 }
 
-h1,
-h2,
-h3 {
-	line-height: 1.25;
+nav img { display: block; }
+nav a:first-child { margin-right: auto; }
+nav a { text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+
+@media (width < 768px) {
+	body > header { width: calc(100% - 48px); }
+	nav { font-size: 14px; }
+	nav img { width: 72px; height: auto; }
 }
 
-h1 {
-	font-size: 1.75rem;
+.reading {
+	max-width: 42rem;
+	margin: auto;
+	padding: 4rem 24px;
+	color: #ddd;
+	font-size: 1.0625rem;
+	line-height: 1.75;
+}
+
+.reading h1 {
+	font: 400 clamp(28px, 4vw, 42px)/1.15 Goldman, sans-serif;
+	letter-spacing: -0.04em;
+	color: white;
 	margin: 0 0 0.5rem;
 }
 
-h2 {
-	font-size: 1.3rem;
+.reading :is(h2, h3) {
 	margin-top: 2.5rem;
+	line-height: 1.25;
+	color: white;
 }
 
-h3 {
-	font-size: 1.1rem;
-	margin-top: 2rem;
+.reading time { color: #aaa; }
+
+a { color: inherit; }
+
+:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
 }
 
 code,
@@ -64,12 +75,12 @@ pre {
 }
 
 code {
-	background: #f4f4f4;
+	background: #181818;
 	padding: 0.1em 0.3em;
 }
 
 pre {
-	background: #f4f4f4;
+	background: #181818;
 	padding: 1rem;
 	overflow-x: auto;
 	line-height: 1.45;
@@ -82,7 +93,7 @@ pre code {
 }
 
 .highlights span {
-	color: var(--hls-light);
+	color: var(--hls-dark);
 }
 
 blockquote {
@@ -103,7 +114,7 @@ table {
 th,
 td {
 	min-width: 8rem;
-	border: 1px solid;
+	border: 1px solid #454545;
 	padding: 0.4rem 0.6rem;
 	text-align: left;
 	vertical-align: top;
@@ -112,39 +123,4 @@ td {
 .katex-display {
 	overflow-x: auto;
 	overflow-y: hidden;
-}
-
-.posts {
-	list-style: none;
-	padding: 0;
-}
-
-.posts li {
-	margin: 0.75rem 0;
-}
-
-.posts time {
-	display: block;
-	font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		color: #fff;
-		background: #000;
-	}
-
-	code {
-		background: none;
-		padding: 0;
-	}
-
-	pre {
-		background: none;
-		border: 1px solid;
-	}
-
-	.highlights span {
-		color: var(--hls-dark);
-	}
 }

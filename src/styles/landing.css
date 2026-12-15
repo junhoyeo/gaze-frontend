@@ -10,14 +10,6 @@
 	initial-value: 1px;
 }
 
-@font-face {
-	font-family: Goldman;
-	font-style: normal;
-	font-weight: 400;
-	font-display: block;
-	src: url('/fonts/goldman/Goldman-Regular.woff2') format('woff2');
-}
-
 :root {
 	color-scheme: dark;
 }
