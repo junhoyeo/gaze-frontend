@@ -1,5 +1,7 @@
 # Gnome Tavern: hackathon notes
 
+> Historical research before deployment. For the verified 17-package Onyx release and current status, see the [submission checklist](checklist.md).
+
 Read on 2026-12-15 from 16:15 to 16:30 UTC (2026-12-16, 01:15 to 01:30 KST), read-only and without logging in. KST is UTC+9. Quotes are copied from the sources. Everything else is a summary or is marked as an inference.
 
 ## Sources
@@ -116,7 +118,7 @@ Each question takes one value, so Gaze must name one primary realm for questions
 
 - Onyx (Test17): chain ID `onyx-1`, RPC https://rpc.onyx.testnets.gno.land:443, indexer https://indexer.onyx.testnets.gno.land/graphql, gnoweb https://onyx.testnets.gno.land. It runs mainnet's code and package set, has a faucet and open transfers, and keeps state across upgrades (S6, S9).
 - Mainnet: chain ID `gnoland-1`, RPC https://rpc.gno.land:443, gnoweb https://gno.land. No faucet. Transfers have been unlocked by GovDAO, so the deployer needs unlocked GNOT from a transfer or the genesis allocation (S6, S7).
-- The faucet at https://faucet.gno.land uses reCAPTCHA and is rate-limited per address (page source; S7).
+- The faucet at https://faucet.gno.land uses a CAPTCHA and is rate-limited per address (page source; S7).
 - Both chains report a limit of 1,000,000 bytes per transaction (`MaxTxBytes`) and 3,000,000,000 gas per block (`MaxGas`), read at Onyx height 1,881,384 and mainnet height 2,307,310 (S10).
 - An account that has never received coins does not exist on chain, and `addpkg` from it fails (gnolang/gno a9d308e, `gno.land/pkg/sdk/vm/keeper.go`).
 - Every byte of code and state a package adds locks 100 ugnot of storage deposit. The gas fee divided by gas wanted must reach 1 ugnot per 1,000 gas. `-max-deposit` caps the deposit a transaction may lock (S7).
@@ -150,7 +152,7 @@ A name search of the public BUIDL list finds at least two other prediction marke
 
 1. Screening reads submitted builds, so the Gaze BUIDL must be on DoraHacks before Dec 16, 01:00 UTC (10:00 KST) to receive the second GNOT batch.
 2. The form refuses a submission without a GitHub link and a video link, and judges cannot open a private repository. The public repository and a first demo video are therefore needed before 10:00 KST on Dec 16, not only by Dec 18.
-3. The GNOT batch amount is not published. Gaze deploys 18 packages. Their production files (`.gno` and `gnomod.toml`) total 681,201 bytes, and with tests 1,797,971 bytes (commit 01acd82). At 100 ugnot per byte that is about 68 to 180 GNOT of deposit before gas. In gnolang/gno a9d308e, `addpkg` uploads the test files and the chain stores them with the package, so the larger figure is closer, and stored size can exceed source size. The Onyx deployment receipts will give the real figure. Deploying without `_test.gno` files would lower the deposit; the tests would stay on GitHub.
+3. The GNOT batch amount is not published. The initial estimate counted 18 modules, including test data. Their production files (`.gno` and `gnomod.toml`) total 681,201 bytes, and with tests 1,797,971 bytes (commit 01acd82). At 100 ugnot per byte that is about 68 to 180 GNOT of deposit before gas. In gnolang/gno a9d308e, `addpkg` uploads the test files and the chain stores them with the package, so the larger figure is closer, and stored size can exceed source size. The Onyx deployment receipts will give the real figure. Deploying without `_test.gno` files would lower the deposit; the tests would stay on GitHub.
 
 ## Not verified
 
