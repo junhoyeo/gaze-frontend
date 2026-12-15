@@ -15,15 +15,18 @@ export const ADENA = {
   download: 'https://github.com/onbloc/adena-wallet/releases/download/adena-wallet/extension-v1.24.0/adena-extension-v1.24.0.zip',
 } as const;
 
+const REFERENCE_NAMESPACE = 'gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze';
+
 export function localManifest(value: unknown): DeploymentManifest {
   const manifest = validateManifest(value);
   const url = new URL(manifest.rpcUrl);
   assert(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname), 'Acceptance is restricted to a loopback RPC.');
   assert.equal(manifest.chainId, 'gaze-local', 'Use the disposable gaze-local devnet.');
   assert(manifest.anchor, 'A generated immutable deployment anchor is required.');
-  for (const realm of ['router', 'pamm', 'shares', 'orderbook']) {
-    assert.equal(manifest.realms[realm], `gno.land/r/gaze/${realm}`, 'The independent verifier requires the reference realms.');
-  }
+  assert.deepEqual(manifest.realms, {
+    router: `${REFERENCE_NAMESPACE}/router`, pamm: `${REFERENCE_NAMESPACE}/pamm`,
+    shares: `${REFERENCE_NAMESPACE}/shares`, orderbook: `${REFERENCE_NAMESPACE}/orderbook`,
+  }, 'The independent verifier requires the reference realms.');
   return manifest;
 }
 
@@ -68,12 +71,12 @@ export function positionView(body: unknown): Position {
 }
 
 export function transactionReceipt(body: unknown, hash: string, action: 'buy' | 'sell', marketId: string,
-  routerPath = 'gno.land/r/gaze/router') {
+  routerPath: string) {
   const outer = record(body);
   assert(!outer.error, 'Transaction RPC lookup failed.');
   const tx = record(outer.result, 'Transaction');
   assert.equal(typeof tx.hash, 'string');
-  assert.equal(normalizeTxHash(tx.hash as string), hash);
+  assert.equal(normalizeTxHash(tx.hash as string), hash, 'Transaction does not match the requested lookup hash.');
   assert.equal(typeof tx.tx, 'string');
   assert.equal(createHash('sha256').update(base64ToBytes(tx.tx as string)).digest('hex').toUpperCase(), hash, 'Transaction bytes do not match its hash.');
   const result = record(record(tx.tx_result).ResponseBase);
@@ -88,8 +91,8 @@ export function transactionReceipt(body: unknown, hash: string, action: 'buy' | 
   const receipt = record(JSON.parse(attrs[0]!.value as string));
   assert.equal(receipt.kind, 'receipt');
   assert.equal(receipt.schemaVersion, 1);
-  assert.equal(receipt.action, action);
-  assert.equal(receipt.marketId, marketId);
+  assert.equal(receipt.action, action, 'Trade receipt action differs from the requested action.');
+  assert.equal(receipt.marketId, marketId, 'Trade receipt market differs from the requested market.');
   assert.equal(receipt.account, FIXTURE_ACCOUNT);
   assert.equal(receipt.recipient, FIXTURE_ACCOUNT);
   assert.equal(receipt.buyYes, true);
