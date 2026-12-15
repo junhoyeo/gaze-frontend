@@ -1,4 +1,5 @@
 ---
+import Research from '../components/Research.astro';
 import Glass from '../components/Glass.astro';
 import '../styles/landing.css';
 
@@ -38,35 +39,38 @@ const cards = [
 		<link rel="preload" href="/fonts/goldman/Goldman-Regular.woff2" as="font" type="font/woff2" crossorigin />
 	</head>
 	<body>
-		<main class="landing">
-			<picture class="cubes">
-				<source srcset="/landing/glass-cubes.avif" type="image/avif" />
-				<img id="glass-cubes" src="/landing/glass-cubes.png" width="843" height="674" alt="" fetchpriority="high" />
-			</picture>
-			<div class="intro">
-				<h1 aria-label="Gaze"><img src="/landing/gaze-wordmark.svg" width="287" height="81" alt="" /></h1>
-				<p class="tagline">Predict the future.<br />Verify the past.</p>
+		<main>
+			<div class="landing">
+				<picture class="cubes">
+					<source srcset="/landing/glass-cubes.avif" type="image/avif" />
+					<img id="glass-cubes" src="/landing/glass-cubes.png" width="843" height="674" alt="" fetchpriority="high" />
+				</picture>
+				<div class="intro">
+					<h1 aria-label="Gaze"><img src="/landing/gaze-wordmark.svg" width="287" height="81" alt="" /></h1>
+					<p class="tagline">Predict the future.<br />Verify the past.</p>
+				</div>
+				<ol class="cards" role="list">
+					{
+						cards.map(({ number, title, href }) => (
+							<Glass as="li" class="card" backdrop="#glass-cubes" {...glass}>
+								<span class="card-number">{number}</span>
+								<a class="card-title" href={href}>
+									{title.map((line, i) => (
+										<>
+											{i > 0 && <br />}
+											{line}
+										</>
+									))}
+								</a>
+								<svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+									<path d="M5 19 19 5H6m13 0v13" />
+								</svg>
+							</Glass>
+						))
+					}
+				</ol>
 			</div>
-			<ol class="cards" role="list">
-				{
-					cards.map(({ number, title, href }) => (
-						<Glass as="li" class="card" backdrop="#glass-cubes" {...glass}>
-							<span class="card-number">{number}</span>
-							<a class="card-title" href={href}>
-								{title.map((line, i) => (
-									<>
-										{i > 0 && <br />}
-										{line}
-									</>
-								))}
-							</a>
-							<svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-								<path d="M5 19 19 5H6m13 0v13" />
-							</svg>
-						</Glass>
-					))
-				}
-			</ol>
+			<Research />
 		</main>
 	</body>
 </html>

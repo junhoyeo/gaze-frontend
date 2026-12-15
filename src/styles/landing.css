@@ -32,7 +32,7 @@ body {
 	/* Full size down to 1464 px, the 1400 px row of cards plus 32 px on each side; smaller below. */
 	--u: min(1px, 100cqi / 1464);
 	position: relative;
-	height: calc(1429 * var(--u));
+	height: calc(1020 * var(--u));
 	color: #fff;
 	font-family: Goldman, sans-serif;
 	font-weight: 400;
