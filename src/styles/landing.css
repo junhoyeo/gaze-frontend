@@ -120,16 +120,6 @@ body {
 	inset: 0;
 }
 
-.card-practice {
-	position: absolute;
-	right: calc(32 * var(--u));
-	bottom: calc(32 * var(--u));
-	color: inherit;
-	font-size: calc(18 * var(--u));
-	line-height: 1.4;
-	text-underline-offset: 0.2em;
-}
-
 .card-arrow {
 	position: absolute;
 	top: calc(32 * var(--u));

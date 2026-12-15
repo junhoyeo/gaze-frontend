@@ -1,0 +1,160 @@
+---
+const blocks = [
+	{ height: '26,603,408', outcome: 'NO', layer: 2 },
+	{ height: '26,603,418', outcome: 'YES', layer: 6 },
+];
+const layers = Array.from({ length: 9 }, (_, i) => ({
+	texture: i === 8 ? 'cap' : i === blocks[0].layer ? 'beacon' : 'plate',
+	level: 4 - i,
+	side: Math.sign(blocks[0].layer - i),
+}));
+
+const mechanisms = [
+	{
+		name: 'Vault Offers', art: 'vault',
+		text: 'The vault prices shares using the highest pool price over the last 30 minutes, plus half the spread.',
+		href: '/blog/vault-offers-and-share-time/',
+	},
+	{
+		name: 'Share-time Incentives', art: 'time',
+		text: 'Rewards reflect how many shares you supply and for how long. Ten shares for an hour earn the same weight as twenty for half an hour.',
+		href: '/blog/vault-offers-and-share-time/',
+	},
+	{
+		name: 'Smart Routing', art: 'route',
+		text: 'A single sale can fill against bids on the order book and send the remaining shares to the automated market maker.',
+		href: '/blog/what-the-next-share-costs/',
+	},
+];
+---
+
+<section class="feature oracle" id="oracle" aria-labelledby="oracle-title">
+	<div class="story">
+		<div class="eyebrow"><span>01</span> Trustless Oracle</div>
+		<h2 id="oracle-title">Verify the past.</h2>
+		<p>Gaze checks a storage proof against the Ethereum block specified by the market. Ten blocks apart, two valid proofs can give opposite answers.</p>
+		<div class="proofs" role="group" aria-label="Compare recorded proofs for the USDC/WETH contract">
+			{blocks.map(({ height, outcome, layer }, index) => (
+				<button type="button" data-height={height} data-layer={layer} aria-pressed={index === 0 ? 'true' : 'false'}>
+					<span class="radio" aria-hidden="true"></span>
+					<span>Block {height}</span>
+					<strong>{outcome}</strong>
+				</button>
+			))}
+		</div>
+		<a class="read" href="/blog/which-block-decides-the-market/">Explore the oracle <svg aria-hidden="true"><use href="#out" /></svg></a>
+	</div>
+	<div class="instrument" aria-hidden="true">
+		<div class="stack" data-lit="/landing/features/beacon.webp" data-base="/landing/features/plate.webp">
+			{layers.map(({ texture, level, side }) => (
+				<img
+					src={`/landing/features/${texture}.webp`}
+					loading="lazy"
+					alt=""
+					width="1152"
+					height="648"
+					class:list={{ lit: texture === 'beacon' }}
+					style={`--level: ${level}; --side: ${side}`}
+				/>
+			))}
+		</div>
+		<div class="gauge"><span></span></div>
+		<div class="reading-label">ETH&nbsp; / &nbsp;<span>{blocks[0].height}</span></div>
+	</div>
+</section>
+
+<section class="feature economics" id="economics" aria-labelledby="economics-title">
+	<div class="story">
+		<div class="eyebrow"><span>02</span> Economic Primitives</div>
+		<h2 id="economics-title">Liquidity that<br />accounts for time.</h2>
+		<div class="mechanisms">
+			{mechanisms.map(({ name, text, href }, i) => (
+				<div>
+					<h3><button type="button" aria-expanded={i === 0 ? 'true' : 'false'} aria-disabled={i === 0 ? 'true' : 'false'} aria-controls={`mechanism-${i}`}>{name}<span aria-hidden="true"></span></button></h3>
+					<div hidden={i !== 0} id={`mechanism-${i}`}>
+						<p>{text}</p>
+						<a href={href} class="read">Read the research <svg aria-hidden="true"><use href="#out" /></svg></a>
+					</div>
+				</div>
+			))}
+		</div>
+	</div>
+	<div class="sculptures" aria-hidden="true">
+		{mechanisms.map(({ art }, i) => (
+			<img class:list={{ selected: i === 0 }} loading="lazy" src={`/landing/features/${art}.webp`} width="1120" height="920" alt="" />
+		))}
+	</div>
+</section>
+
+<section class="product" id="app" aria-labelledby="app-title">
+	<div class="eyebrow"><span>03</span> Prediction Markets App</div>
+	<h2 id="app-title">Put your predictions to the test.</h2>
+	<p>Browse live markets on Onyx testnet or practice with 1,000 simulated GNOT.</p>
+	<div class="actions">
+		<a href="/app/live/markets/" class="action">Explore Live Markets <svg aria-hidden="true"><use href="#out" /></svg></a>
+		<a href="/app/" class="action secondary">Try Practice Mode <svg aria-hidden="true"><use href="#out" /></svg></a>
+	</div>
+	<a href="/app/" class="showcase" aria-label="Open the featured market in Practice mode">
+		<img class="desktop-preview" src="/landing/features/desktop.webp" alt="Gaze Practice chart and order form" loading="lazy" width="1440" height="940" />
+		<img class="mobile-preview" src="/landing/features/mobile.webp" alt="Gaze Practice on mobile" loading="lazy" width="390" height="840" />
+	</a>
+</section>
+
+<script>
+	const mast = document.querySelector<HTMLElement>('.mast')!;
+	const oracle = document.querySelector<HTMLElement>('.oracle')!;
+	const instrument = oracle.querySelector<HTMLElement>('.instrument')!;
+	const stackElement = oracle.querySelector<HTMLElement>('.stack')!;
+	const stack = Array.from(oracle.querySelectorAll<HTMLImageElement>('.stack img'));
+	const proofButtons = Array.from(oracle.querySelectorAll<HTMLButtonElement>('.proofs button'));
+	const label = oracle.querySelector<HTMLElement>('.reading-label span')!;
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+	// The cap and all plates share an orthographic projection. Open a gap
+	// above and below the selected layer without rotating its engraving.
+	function selectProof(button: HTMLButtonElement) {
+		const position = Number(button.dataset.layer);
+		proofButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+		label.textContent = button.dataset.height ?? '';
+		stack.forEach((layer, i) => {
+			layer.style.setProperty('--side', String(Math.sign(position - i)));
+			if (layer.classList.contains('lit') === (i === position)) return;
+			layer.classList.toggle('lit', i === position);
+			layer.src = i === position ? stackElement.dataset.lit! : stackElement.dataset.base!;
+		});
+		instrument.style.setProperty('--indicator', stack[position].style.getPropertyValue('--level'));
+	}
+	proofButtons.forEach(button => button.addEventListener('click', () => selectProof(button)));
+
+	const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.mechanisms button'));
+	const art = document.querySelectorAll<HTMLImageElement>('.sculptures img');
+	buttons.forEach((button, index) => button.addEventListener('click', () => {
+		buttons.forEach((item, i) => {
+			const active = i === index;
+			item.setAttribute('aria-expanded', String(active));
+			item.setAttribute('aria-disabled', String(active));
+			document.getElementById(item.getAttribute('aria-controls')!)!.hidden = !active;
+			art[i].classList.toggle('selected', active);
+		});
+	}));
+
+	let queued = false;
+	let spread = 1;
+	function update() {
+		queued = false;
+		mast.classList.toggle('scrolled', scrollY > 24);
+		const top = instrument.getBoundingClientRect().top;
+		const next = reduced.matches ? 1 : Math.min(1, Math.max(0, (innerHeight - top) / (innerHeight * 0.67)));
+		if (spread !== next) {
+			spread = next;
+			stackElement.style.setProperty('--gap', (1.2 + 6.1 * spread) + '%');
+		}
+	}
+	function schedule() {
+		if (!queued) requestAnimationFrame(update);
+		queued = true;
+	}
+	addEventListener('scroll', schedule, { passive: true });
+	addEventListener('resize', schedule);
+	reduced.addEventListener('change', schedule);
+	update();
+</script>
