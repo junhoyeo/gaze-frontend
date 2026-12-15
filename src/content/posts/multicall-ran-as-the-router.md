@@ -129,7 +129,7 @@ The fix is two commits. `6ed13ec` passes the share owner and payer to the router
 
 ## The tests
 
-The fix adds six tests in `r/gauge/router/multicall_test.gno`: deposit, withdraw, ask, sell, sellBid and the buy refund. All six fail on the old code and pass on the fix.
+The fix adds six tests in `r/gaze/router/multicall_test.gno`: deposit, withdraw, ask, sell, sellBid and the buy refund. All six fail on the old code and pass on the fix.
 
 Four of them follow the same script:
 

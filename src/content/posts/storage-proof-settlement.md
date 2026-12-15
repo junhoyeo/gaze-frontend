@@ -34,9 +34,9 @@ average record     (chain, contract, two slots, two blocks) -> average, seconds
 resolver           compare with threshold -> resolve market -> claim
 ```
 
-**Header registry.** `r/gauge/stateoracle` maps a chain and a block to a timestamp and a state root. A registered relayer signs `<chainId>|<blockNumber>|<timestamp>|<stateRoot>` with Ed25519, and the owner can require several relayers per header. The registry refuses a second, different root for the same block. The header is the only trust anchor, so relayers must apply the source chain's finality rules before they sign. An exact block number or a payout market’s lower bound says nothing about how many confirmations the relayers waited for.
+**Header registry.** `r/gaze/stateoracle` maps a chain and a block to a timestamp and a state root. A registered relayer signs `<chainId>|<blockNumber>|<timestamp>|<stateRoot>` with Ed25519, and the owner can require several relayers per header. The registry refuses a second, different root for the same block. The header is the only trust anchor, so relayers must apply the source chain's finality rules before they sign. An exact block number or a payout market’s lower bound says nothing about how many confirmations the relayers waited for.
 
-**Proof walk.** `p/gauge/mpt` checks the answer of `eth_getProof`. It accepts only canonical RLP, recomputes the hash of every node that it reaches by hash, and follows the key from the state root through branch, extension and leaf nodes. The account trie, keyed by the Keccak-256 hash of the address, gives the storage root. The storage trie is keyed by the hash of the 32-byte slot word. A valid proof that a slot is empty reads as 0. A hash mismatch aborts with `PROOF`.
+**Proof walk.** `p/gaze/mpt` checks the answer of `eth_getProof`. It accepts only canonical RLP, recomputes the hash of every node that it reaches by hash, and follows the key from the state root through branch, extension and leaf nodes. The account trie, keyed by the Keccak-256 hash of the address, gives the storage root. The storage trie is keyed by the hash of the 32-byte slot word. A valid proof that a slot is empty reads as 0. A hash mismatch aborts with `PROOF`.
 
 **Slot cache.** The first caller pays for a proof, and the realm caches the value. Later markets on the same chain, block, contract and slot can call `ResolveFromVerifiedSlot` without submitting the proof again. A cached value at a different block cannot substitute.
 
@@ -69,7 +69,7 @@ The spec and README claimed that a repeated proof settlement of an average costs
 
 The demo settled markets only inside `gno test`. The separate gnodev node that it queried showed zero markets. Commit `23c3f25` makes the script start its own gnodev node and send three `gnokey maketx run` transactions: the headers and a storage market settled from its proof, an average market settled from six proofs, and the opposite average market on the same range settled from the record. The script then reads the views back from the node.
 
-Three more commits made that check strict. `12fd867` fails the run on a failed transaction or an RPC error. Before, the node stage exited 0 even when a query returned an error. `749f4aa` requires `r/gauge/pamm` and `r/gauge/resolver` to hold the same market ids and outcomes, and both average markets to carry the one recorded average. `0f650fd` checks each average market against the record on its own, because a market that lost its average could still match through the other market.
+Three more commits made that check strict. `12fd867` fails the run on a failed transaction or an RPC error. Before, the node stage exited 0 even when a query returned an error. `749f4aa` requires `r/gaze/pamm` and `r/gaze/resolver` to hold the same market ids and outcomes, and both average markets to carry the one recorded average. `0f650fd` checks each average market against the record on its own, because a market that lost its average could still match through the other market.
 
 ### 4. Proof markets must not expire to NO
 

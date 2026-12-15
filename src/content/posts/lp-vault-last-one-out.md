@@ -110,6 +110,6 @@ That result sent us in two directions. First, we read how [production prediction
 
 ## Records
 
-The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gauge` repository.
+The vault findings and the review of the first fix are recorded in pull request comments in the `junhoyeo/gaze` repository.
 
 **Update (2026-12-14).** That repository is private, so the links to the two comments were removed.
