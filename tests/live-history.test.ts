@@ -123,6 +123,21 @@ describe('exact cost, custody and proceeds accounting', () => {
 });
 
 describe('persistent history API', () => {
+  test('fee history completeness follows the backfill boundary and per-call attribution', async () => {
+    const genesis = new HistoryStore(':memory:', manifest);
+    const late = new HistoryStore(':memory:', manifest, 5n);
+    try {
+      const ledger = openingLedger(emptySnapshot(A, ID, '1'), true);
+      genesis.commit({ block: block('1'), transactions: [tx()], markets: [{ market, creationHeight: '1' }], ledgers: [ledger], trades: [] }, '1');
+      expect(genesis.account(A, { limit: 10 }).totals).toEqual({ gasFeeRaw: '1', storageDepositRaw: '2', storageRefundRaw: '0', feeHistoryComplete: true });
+      const shared = tx('2'); shared.hash = 'DD'.repeat(32); shared.callers = [A, B]; shared.calls = [...shared.calls, { ...shared.calls[0]!, caller: B }];
+      genesis.commit({ block: block('2', shared.hash), transactions: [shared], markets: [{ market, creationHeight: '1' }], ledgers: [{ ...ledger, snapshot: emptySnapshot(A, ID, '2') }], trades: [] }, '2');
+      expect(genesis.account(A, { limit: 10 }).totals.feeHistoryComplete).toBeFalse();
+      const resumed = tx('5'); resumed.hash = 'EE'.repeat(32);
+      late.commit({ block: block('5', resumed.hash), transactions: [resumed], markets: [{ market, creationHeight: '1' }], ledgers: [ledger], trades: [] }, '5');
+      expect(late.account(A, { limit: 10 }).totals.feeHistoryComplete).toBeFalse();
+    } finally { genesis.close(); late.close(); }
+  });
   test('atomically stores, pages, validates identity, and rolls back transactions/state together', async () => {
     const store = new HistoryStore(':memory:', manifest);
     try {

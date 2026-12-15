@@ -204,7 +204,7 @@ export function Portfolio({ desk }: { desk: LiveDesk }) {
 			<div><dt>In open bids</dt><dd>{amount(reserved)}<small>GNOT held in limit positions</small></dd></div>
 			<div><dt>Claimable collateral</dt><dd>{amount(claimable)}<small>GNOT · vault cooldowns apply</small></dd></div>
 		</dl>
-		<div className="live-portfolio-status"><p>{error ? 'Position refresh failed' : loading || !loaded ? 'Reading your positions…' : current ? `${scanned} / ${total} markets checked` : 'Reading the connected account…'}</p><button className="plain-btn" disabled={loading} onClick={() => void load(0)}><RefreshCw size={14} />Refresh balances</button></div>
+		<div className="live-portfolio-status"><p>{error ? 'Position refresh failed' : loading || !loaded ? 'Reading your positions…' : current ? `${scanned} / ${total} markets checked` : 'Reading the connected account…'}</p><button className="plain-btn" disabled={loading} onClick={() => { void load(0); void desk.refreshBalance(); }}><RefreshCw size={14} />Refresh balances</button></div>
 		{error && <Notice error>{error}</Notice>}
 		{current && bookTruncated && <Notice>The market previews omit some maker positions. Portfolio totals remain unavailable; Open orders lets you page through every maker position.</Notice>}
 		{current && next !== null && <div className="live-discovery-next"><p>More markets remain to be checked. Totals will appear after all balances and maker previews are complete.</p><button className="plain-btn" disabled={loading} onClick={() => void load(next)}>Check the next markets<ArrowRight size={15} /></button></div>}

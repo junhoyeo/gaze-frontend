@@ -470,6 +470,23 @@ try {
   await noOverflow('Mobile indexed account history');
   await audit('Mobile indexed account history');
   report.checks.push('Activity shows included native history and exact fees alongside browser-local pending recovery');
+
+  // Portfolio refresh must re-read the wallet balance too, not only positions.
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`${origin}/app/live/portfolio/`); await ready();
+  const walletValue = page.locator('.live-portfolio-overview > div').filter({ has: page.getByText('Wallet balance', { exact: true }) }).locator('dd');
+  await walletValue.waitFor();
+  const stale = await walletValue.evaluate(el => el.childNodes[0]?.textContent ?? '');
+  const nextRaw = BigInt(Math.round(Number(stale) * 1e6)) + 250_000_000n;
+  const whole = nextRaw / 1_000_000n, fraction = (nextRaw % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  const expected = `${whole}${fraction ? `.${fraction}` : ''}`;
+  fixture.assets().balance += 250_000_000n;
+  await page.getByRole('button', { name: 'Refresh balances' }).click();
+  await page.waitForFunction((wanted) => {
+    const divs = Array.from(document.querySelectorAll('.live-portfolio-overview > div'));
+    return divs.find(el => el.querySelector('dt')?.textContent === 'Wallet balance')?.querySelector('dd')?.childNodes[0]?.textContent === wanted;
+  }, expected, { timeout: 15_000 });
+  report.checks.push('Refresh balances re-reads the wallet along with positions, updating the estimated portfolio value after out-of-band funds');
   assert.deepEqual(errors, [], 'Browser errors');
   assert.deepEqual(fixture.errors, [], 'Unrecognized fixture queries');
   assert.deepEqual(report.violations, [], 'Automated WCAG A/AA violations');

@@ -133,6 +133,14 @@ export function useLive(defaultManifestURL: string) {
 		return () => { valid = false; };
 	}, [rpc, account, revision, readiness?.status.height]);
 
+	/** Manual balance refresh for actions outside this hook, such as the portfolio's refresh button. */
+	async function refreshBalance() {
+		const epoch = generation.current, request = ++balanceRequest.current;
+		if (!rpc || !account) { setBalance(null); return; }
+		try { const value = await rpc.getBalance(account); if (epoch === generation.current && request === balanceRequest.current && accountRef.current === account) setBalance(value); }
+		catch (e) { setError(errorText(e)); }
+	}
+
 	async function connect() {
 		const epoch = generation.current;
 		setError('');
@@ -298,7 +306,7 @@ export function useLive(defaultManifestURL: string) {
 	}
 
 	return { manifest, api, rpc, readiness, adapter, wallet, account, balance, revision, loading, error, setError,
-		configure, connect, refresh, review, openReview, closeReview, submit, simulation, verifySimulationKey,
+		configure, connect, refresh, refreshBalance, review, openReview, closeReview, submit, simulation, verifySimulationKey,
 		refreshSimulation: () => { if (reviewRef.current) void runSimulation(reviewRef.current); },
 		transaction, receipt, receiptMarket, busy, recover, pending: controller && account ? controller.listPending(account) : [],
 		signingAttempts: controller && account ? controller.listSigningAttempts(account) : [], recoverSigningAttempt, markNotSubmitted,

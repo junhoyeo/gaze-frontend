@@ -120,7 +120,8 @@ export class HistoryStore {
   private accountFees(account: string): { gas: bigint; storage: bigint; refund: bigint; complete: boolean } {
     const row = this.db.query('SELECT gas,storage,refund,complete FROM fees WHERE account=? ORDER BY height DESC LIMIT 1').get(account) as Row | null;
     return row ? { gas: BigInt(row.gas!), storage: BigInt(row.storage!), refund: BigInt(row.refund!), complete: BigInt(row.complete!) === 1n }
-      : { gas: 0n, storage: 0n, refund: 0n, complete: false };
+      // Indexing from genesis proves an unseen account has no earlier fee history.
+      : { gas: 0n, storage: 0n, refund: 0n, complete: this.fromHeight === 1n };
   }
   market(marketId: string, options: { cursor?: string; tradesCursor?: string; limit: number }): HistoryMarket {
     const before = options.cursor ? BigInt(options.cursor) : 9223372036854775807n;
