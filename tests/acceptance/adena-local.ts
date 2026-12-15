@@ -265,7 +265,7 @@ try {
       const hash = transaction.hash;
       assert(typeof hash === 'string' && /^[0-9A-F]{64}$/.test(hash));
       const included = await capture.transaction(hash, `${action}-tx`);
-      const receipt = transactionReceipt(included, hash, action, marketId);
+      const receipt = transactionReceipt(included, hash, action, marketId, manifest.realms.router);
       const wire = record(included.result).tx;
       assert.equal(typeof wire, 'string');
       const decoded = decodeNativeTransaction(wire as string);
