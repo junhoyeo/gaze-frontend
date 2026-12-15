@@ -1,19 +1,31 @@
 ---
 title: "What a wallet sends"
-description: "Gaze's development code replaces the router's batch call with native Gno messages. What a wallet sends to trade, withdraw from a vault and settle from a proof, how a market's creator is recorded, which calls need structured arguments, and what a local node check showed."
+description: "How a Gno wallet passes coins, arguments and storage proofs to a realm. A comparison of the local messages with the deployed Onyx router and its buy policy."
 pubDate: 2026-12-14
 order: 5
 ---
 
-A wallet on gno.land usually calls a realm with a MsgCall: a package path, a function name and the function's arguments, each written as a string. The chain converts every string to the type that the function declares. In Gaze's development code, a wallet can send each trading operation as a message of its own. The router's batch call, `Multicall`, is gone.
+A wallet on gno.land usually calls a realm with a MsgCall: a package path, a function name and the function's arguments, each written as a string. The chain converts every string to the type that the function declares. In Gaze, a wallet can send each trading operation as a message of its own. The router's batch call, `Multicall`, is gone.
 
-We followed trades, vault withdrawals and storage proofs through the new interface. A wallet also needs to know whose address determines the market id and which operations still take structured arguments. These changes have not been deployed to production.
+We followed trades, vault withdrawals and storage proofs through the message interface. A wallet also needs to know whose address determines the market ID and which operations still take structured arguments.
 
 The function count and our first local node run describe development snapshot `b595804`. A second run at `f08a8a4` checked an extra coin send and transactions containing two messages. The first direct storage check used `29ab4e4`. A later run at `79af81d` covered storage, average and payout proofs. Our local `gnodev` binary reports gnolang/gno revision `a9d308e`.
 
+## Addressing the Onyx router
+
+On December 15 we published a second set of realms on the Onyx testnet. The example messages below retain their original local paths so the byte counts can be reproduced. For a live read, use the [Onyx v2 router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router):
+
+```text
+gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router
+```
+
+The other trading realms share that prefix. The [state oracle](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/stateoracle) remains at the original unversioned path under the same deployer address. The package path participates in the market ID calculation. Changing the path in an old message without changing its market ID addresses a different registry.
+
+For an ordinary buy, the client reads `QuoteBuyWithPolicyJSON` and sends `BuyWithPolicy`. The seventh message argument, `allowVaultMint`, determines whether a remainder may create a [second position](/blog/when-a-buy-creates-a-second-position/). The book price ceiling applies only to the book. The minimum applies to the total selected shares across all venues. [A simulation of that exact call](/blog/what-a-trade-simulation-can-tell-you/) also measures gas and storage.
+
 ## Terms
 
-- **Realm.** A Gno package with its own state, published at a path. Gaze's realms live under `gno.land/r/gaze/`. The router handles trades and the vault. The pamm realm holds collateralized YES and NO markets, and the pm realm holds parimutuel markets. The resolver settles markets, and the stateoracle realm checks block headers and storage proofs.
+- **Realm.** A Gno package with its own state, published at a path. The historical examples use `gno.land/r/gaze/`. The router handles trades and the vault. The pamm realm holds collateralized YES and NO markets, and the pm realm holds parimutuel markets. The resolver settles markets, and the stateoracle realm checks block headers and storage proofs.
 - **Transaction.** One or more messages that a wallet signs together. A transaction sets one gas limit and pays one fee. If any message fails, the chain undoes all of the transaction's messages and still charges the fee.
 - **MsgCall.** A message that calls one exported function of one realm. Its arguments are strings, in order. A MsgCall can also carry coins, and a paid call receives its payment this way.
 - **MsgRun.** A message that runs a short Gno program, a script, which can call several functions.
@@ -269,4 +281,4 @@ Each kind of evidence in this post supports a different claim.
 
 - A direct MsgCall withdrawal after the full cooldown on a real clock. The [six-hour experiment](/blog/vault-offers-and-share-time/) used a MsgRun to withdraw and a MsgCall to claim on the earlier interface. The [six-account test](/blog/when-a-vault-position-can-disappear/) exercised the newer entry points with a simulated clock.
 - Redemption by funded holders after the direct storage, average and payout settlements. The proof run checked the settlement outcomes only.
-- Wallets other than `gnokey`, and any public network.
+- The original node runs used `gnokey`. They did not exercise browser wallet approval. The later Onyx simulation measured the buy path before signing.

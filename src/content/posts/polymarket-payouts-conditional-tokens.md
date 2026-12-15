@@ -5,7 +5,7 @@ pubDate: 2026-12-11
 order: 5
 ---
 
-> **Update (2026-12-14).** We clarified which contracts this analysis covers and how the adapter reports payouts. We explain how to check whether a market uses this contract rather than relying on a version label. Public sources replace the private links. The new section on block selection describes Gaze’s development code, not a production deployment.
+> **Update (2026-12-16).** The [payout resolver](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/r/gaze/resolver/payout.gno#L172) on the Onyx testnet takes three proofs at one eligible block: the contract account, the YES numerator and the denominator. The [current example market](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/home) names a designated resolver. Its settlement does not use these Polygon proofs.
 
 A Gaze market can settle from a proof of a result recorded by ConditionalTokens on Polygon. That raises a basic question: which contract and which storage slots hold the result? We checked on 2026-12-11. The result lives in the ConditionalTokens contract, not in the UMA adapter.
 

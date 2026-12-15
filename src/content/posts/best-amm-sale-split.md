@@ -5,7 +5,7 @@ pubDate: 2026-12-12
 order: 3
 ---
 
-> **Update (2026-12-14).** Both Gaze routers now use the same integer search in the development code. It respects the price impact limit the pool actually enforces. The code below is the earlier version for the order router alone. The 19-YES result is unchanged. [Two worked sales](#what-changed-in-both-routers) show why the shared calculation matters.
+> **Update (2026-12-16).** The two routers on Onyx now share an [integer search](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/p/gaze/router/mergeswap.gno#L37) that enforces the pool's price impact limit. The first listing below is the earlier order router implementation. The result for 19 YES is unchanged. [Two worked sales](#what-changed-in-both-routers) show when the limit changes the answer.
 
 Gaze can sell outcome shares into its AMM. In the order router, `r/gaze/pmrouter`, `FillOrdersThenSwap` first fills open orders and then sells the rest into the pool. The minimum output applies to the book and AMM proceeds together.
 
@@ -168,7 +168,7 @@ These limits apply to the original study.
 
 ## What changed in both routers
 
-The market maker had the same problem. A sale through the market maker could pay less than the best integer split even when a sale through the order router found the best split. `Sell`, `QuoteSell` and the AMM part of `FillOrdersThenSwap` now use the same planner, `MergeSwap`. We tested the development code locally. We have not deployed it to a public network.
+The market maker had the same problem. A sale through the market maker could pay less than the best integer split even when a sale through the order router found the best split. `Sell`, `QuoteSell` and the AMM part of `FillOrdersThenSwap` now use the same planner, `MergeSwap`. The [market making router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) and the [order router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/pmrouter) on the Onyx testnet use that planner. We measured the examples below in local tests.
 
 The planner reads the reserves, the current fee and the active price impact ceiling. It calculates the output for each candidate with the pool's integer rule. For input reserve $X$, output reserve $Y$ and fee $b$ in basis points, the input after the fee is
 

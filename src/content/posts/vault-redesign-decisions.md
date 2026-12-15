@@ -137,10 +137,10 @@ A further review found that the time at which providers claimed their earnings c
 
 ## Update (2026-12-14): the vault in the current code
 
-On 2026-12-14 the vault in Gaze's development code changed again. That code is not deployed to production, and its constants are for evaluation. [Vault offers and share-time incentives](/blog/vault-offers-and-share-time/) describes it in full. For each decision:
+The [Onyx implementation](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) includes the December 14 changes to pricing, incentives and finalization. We chose the window and depth parameters for evaluation. [The replay](/blog/vault-prices-in-a-moving-market/) measures the cost of those choices over two price paths. The original decisions compare as follows:
 
 - **D1.** Kept, with the changes of 2026-12-12 and 2026-12-13. The same snapshots also measure share-time: next to $S$, each side adds $P$ times the elapsed seconds to a time index.
-- **D2.** Removed. Nothing merges vault pairs, also not at settlement, and no budget pays for a sale. `SettleRebalanceBudget` only allocates the budget and always reports zero merged pairs. Each side sells only its own shares.
+- **D2.** Removed. Each side sells only its own shares. [`SettleRebalanceBudget`](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/r/gaze/router/settlement.gno#L74) allocates the funded budget and reports zero merged pairs. The budget never subsidizes a sale.
 - **D3.** Kept. Sales still leave one share. A side also needs sustained pool depth before it sells, which is a separate condition.
 - **D4.** Replaced. `FinalizeMarket` no longer waits for depositors to leave. It redeems only whole winning shares that no deposit owns, sends the treasury only value that no one can claim, and can run again for new dust.
 - **D5.** Extended. A deposit for another account is also refused while the receiver holds share-time that can still earn a reward. The withdrawal cooldown, six hours or 24 hours for a deposit within 12 hours of the scheduled close, is fixed when the deposit lands.

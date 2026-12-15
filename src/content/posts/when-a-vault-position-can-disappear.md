@@ -9,7 +9,7 @@ A provider takes back every share on Tuesday. The market closes on Friday. On We
 
 In Gaze the answer depends on how many shares the provider supplied and for how long. Those share-seconds already happened. The provider can earn a share of a budget that did not exist when they withdrew. Deleting the position on Tuesday would erase that claim.
 
-Now suppose the owner has collected the shares, the sale proceeds and the incentive. Keeping that record forever costs space and pays nobody. We changed the development code so the owner's final collection can remove it. We then ran the same market histories with and without that change and compared what every account held.
+Now suppose the owner has collected the shares, the sale proceeds and the incentive. Keeping that record forever costs space and pays nobody. We let the owner's final collection remove it, then ran the same market histories with and without that change and compared what every account held.
 
 ## What a zero balance can mean
 
@@ -110,3 +110,5 @@ In a second test we held the number of markets at one and increased the number o
 The last column is a fixed ring of ten slots per pool. Filling a slot does not allocate a new ring. The vault's earnings and time histories, by contrast, can grow while an old deposit remains. After the final exits, each of the two sides has a starting record for each of the two histories, four records in all.
 
 We counted records and occupied slots. We did not measure bytes on disk, storage fees or the cost of migrating a populated deployment. The comparison covers these account histories, not every possible sequence. It also assumes the three providers eventually come back. If an owner never returns, the router keeps the record. There is no date at which someone else gets to decide that a claim no longer matters.
+
+A reader of the [Onyx router](https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router) can encounter an empty position after a final claim. The `VaultPositionClosed` event preserves the final scores. The empty position alone cannot distinguish that account from one that never deposited. [Reconstructing a position from events](/blog/reconstructing-a-position-from-events/) describes which records a reader needs to make that distinction.

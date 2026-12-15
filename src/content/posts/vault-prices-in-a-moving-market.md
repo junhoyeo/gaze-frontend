@@ -244,7 +244,7 @@ We kept pool liquidity fixed. If a provider removes liquidity, the smaller reser
 
 The replay checks the YES token identifier and the file's SHA-256 digest. It recomputes each minute's VWAP from the two amounts and checks that both periods cover the warm-up, the order hour and the following half hour. We also checked the first, middle and last retained match of each period against transaction receipts and independently sourced block headers. Those six checks do not verify every receipt.
 
-The offline tests cover the price window, spread, invoices, order flow, depth checks, turnover cap and the timing of marks. Running `python3 tools/vault_economics.py run --check` in the Gaze protocol repository reproduced the stored results for all 214 cases byte for byte.
+The [input minutes](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/tools/vault_economics/polymarket.json), [Polygon source record](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/tools/vault_economics/polygon-source.json) and [scenario results](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/tools/vault_economics/baseline_results.json) are public. The [replay](https://github.com/junhoyeo/gaze/blob/a34e497724b4c4574cad38c4173d93e0fb9cf519/tools/vault_economics.py) checks the price window, spread, invoices, order flow, depth, turnover cap and timing of marks. Running `python3 tools/vault_economics.py run --check` in the [protocol repository](https://github.com/junhoyeo/gaze) reproduced all 214 cases byte for byte. Each case uses 20 seeds. The 4,280 runs share the same two price paths, so they provide only two observations of market conditions.
 
 ## Limitations
 
