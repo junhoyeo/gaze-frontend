@@ -13,7 +13,7 @@ The function count and our first local node run describe development snapshot `b
 
 ## Terms
 
-- **Realm.** A Gno package with its own state, published at a path. Gaze's realms live under `gno.land/r/gauge/`, which still carries the project's former name. The router handles trades and the vault. The pamm realm holds collateralized YES and NO markets, and the pm realm holds parimutuel markets. The resolver settles markets, and the stateoracle realm checks block headers and storage proofs.
+- **Realm.** A Gno package with its own state, published at a path. Gaze's realms live under `gno.land/r/gaze/`. The router handles trades and the vault. The pamm realm holds collateralized YES and NO markets, and the pm realm holds parimutuel markets. The resolver settles markets, and the stateoracle realm checks block headers and storage proofs.
 - **Transaction.** One or more messages that a wallet signs together. A transaction sets one gas limit and pays one fee. If any message fails, the chain undoes all of the transaction's messages and still charges the fee.
 - **MsgCall.** A message that calls one exported function of one realm. Its arguments are strings, in order. A MsgCall can also carry coins, and a paid call receives its payment this way.
 - **MsgRun.** A message that runs a short Gno program, a script, which can call several functions.
@@ -28,7 +28,7 @@ Here is the vault deposit from our development notes. It deposits 100 YES shares
 
 | Field | Value |
 | --- | --- |
-| Package path | `gno.land/r/gauge/router` |
+| Package path | `gno.land/r/gaze/router` |
 | Function | `DepositToVault` |
 | Arguments, in order | market id, `true` for YES, `100`, the signer's address |
 | Coins sent | none |
@@ -94,8 +94,8 @@ A gno.land transaction can hold several messages, so the chain itself provides t
 
 ```text
 one transaction: one signature, one gas limit, one fee
-  message 1   MsgCall   gno.land/r/gauge/router   Sell
-  message 2   MsgCall   gno.land/r/gauge/router   DepositToVault
+  message 1   MsgCall   gno.land/r/gaze/router   Sell
+  message 2   MsgCall   gno.land/r/gaze/router   DepositToVault
 ```
 
 If message 2 fails, the chain also undoes message 1, and the fee is still charged. Two separate transactions give no such guarantee: the first can succeed while the second fails. Each message calls its realm directly, so every realm sees the signer as its caller.
@@ -166,7 +166,7 @@ In the local node run, markets opened through the router, through gaspm and thro
 
 Each item is one trie node in RLP, Ethereum's binary encoding, written in hex. The prefix `0xf90211` opens a full branch node of 532 bytes, which takes 1,066 characters with the `0x`. That was the largest node in our recorded proofs. The empty string is a proof with no nodes, which is the form the storage proof of an account without storage takes.
 
-A string that does not verify fails with `gauge: PROOF storage proof does not verify against the header`, and nothing is cached. In the local run at `29ab4e4`, joining the same proof with a comma and a space failed in the transaction simulation, before broadcast. So did an empty storage proof for a slot that holds a value.
+A string that does not verify fails with `gaze: PROOF storage proof does not verify against the header`, and nothing is cached. In the local run at `29ab4e4`, joining the same proof with a comma and a space failed in the transaction simulation, before broadcast. So did an empty storage proof for a slot that holds a value.
 
 **The entry points.** After the implicit `cur`, a wallet sends these arguments:
 
@@ -182,7 +182,7 @@ Settling a storage market takes no block number, because the market fixed its bl
 
 | Field | Value |
 | --- | --- |
-| Package path | `gno.land/r/gauge/resolver` |
+| Package path | `gno.land/r/gaze/resolver` |
 | Function | `ResolveFromStateOracle` |
 | Arguments, in order | market id, account proof string, storage proof string |
 | Coins sent | none |

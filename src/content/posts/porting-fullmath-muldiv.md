@@ -45,7 +45,7 @@ $$
 p = h \cdot 2^{256} + \ell, \qquad 0 \le \ell < 2^{256}
 $$
 
-The arithmetic deliberately wraps modulo $2^{256}$ after each operation. The `uint256` methods also write their result into the receiver, so `low.Sub(low, remainder)` changes `low` in place. The excerpts below are from `p/gauge/math/math.gno` at commit `d7ef022`.
+The arithmetic deliberately wraps modulo $2^{256}$ after each operation. The `uint256` methods also write their result into the receiver, so `low.Sub(low, remainder)` changes `low` in place. The excerpts below are from `p/gaze/math/math.gno` at commit `d7ef022`.
 
 ### Step 0: the fast path
 
@@ -221,5 +221,5 @@ The first reference case is $n^2 / (n + 1) = n - 1$ with remainder 1, for $n = 2
 
 ## Records
 
-- `d7ef022`: the `p/gauge/math/math.gno` excerpts above.
+- `d7ef022`: the `p/gaze/math/math.gno` excerpts above.
 - The algorithm follows [Remco Bloemen's mulDiv](https://xn--2-umb.com/21/muldiv/) and Uniswap v3-core FullMath (MIT).

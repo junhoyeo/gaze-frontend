@@ -7,7 +7,7 @@ order: 3
 
 > **Update (2026-12-14).** Both Gaze routers now use the same integer search in the development code. It respects the price impact limit the pool actually enforces. The code below is the earlier version for the order router alone. The 19-YES result is unchanged. [Two worked sales](#what-changed-in-both-routers) show why the shared calculation matters.
 
-Gaze can sell outcome shares into its AMM. In the order router, `r/gauge/pmrouter`, `FillOrdersThenSwap` first fills open orders and then sells the rest into the pool. The minimum output applies to the book and AMM proceeds together.
+Gaze can sell outcome shares into its AMM. In the order router, `r/gaze/pmrouter`, `FillOrdersThenSwap` first fills open orders and then sells the rest into the pool. The minimum output applies to the book and AMM proceeds together.
 
 The AMM step has to decide how many shares to swap. We found that the router did not always pick the best size. A seller could get less collateral than the pool would pay, and an order with a reachable minimum reverted. This post explains why, and how a binary search fixes it. The fix is commit `a2eb3b1`, and its tests are commit `9c75b21`.
 
@@ -28,7 +28,7 @@ units of collateral. The router should pick the $s$ in $[0, N]$ with the largest
 
 ## What the old code did
 
-The old code took the swap size from a quadratic. `CalcSwapAmountForMerge` in `p/gauge/router` solves for the continuous root and floors it. The router quoted that size with the real AMM quote and then tried one share more:
+The old code took the swap size from a quadratic. `CalcSwapAmountForMerge` in `p/gaze/router` solves for the continuous root and floors it. The router quoted that size with the real AMM quote and then tried one share more:
 
 ```go
 // The solver floors its continuous root. Rounding the fee and the swap
@@ -134,7 +134,7 @@ The test does not give $q(14)$ or $q(11)$. Both are at least $q(10) = 10$, which
 
 ## Checks
 
-Two Gno tests in `r/gauge/pmrouter` cover the example:
+Two Gno tests in `r/gaze/pmrouter` cover the example:
 
 - `TestAmmSaleTakesTheBestSplit` tries every swap size from 0 to 19 and asserts that the best sale merges 9 pairs. Bob then sells 19 YES through `FillOrdersThenSwap` with no minimum. He receives 9 in collateral, the book fills 0 shares, and his YES balance ends at 0.
 - `TestAmmSaleMeetsAMinimumReachableAtTheOptimum` sends the same sale with a minimum output of 9. It now fills and pays 9.
@@ -150,7 +150,7 @@ A Python check compared the binary search with an exhaustive search over every s
 
 *This was the remaining question on 2026-12-12. The [update below](#what-changed-in-both-routers) answers it.*
 
-A separate realm, the market making router `r/gauge/router`, still uses `CalcSwapAmountForMerge` in its sell path and in `QuoteSell`. It may have the same gap. That question is open.
+A separate realm, the market making router `r/gaze/router`, still uses `CalcSwapAmountForMerge` in its sell path and in `QuoteSell`. It may have the same gap. That question is open.
 
 ## Not verified
 
