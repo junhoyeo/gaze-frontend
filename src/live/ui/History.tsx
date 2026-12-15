@@ -138,7 +138,7 @@ export function MarketHistory({ desk, marketId }: { desk: LiveDesk; marketId: st
 	useEffect(() => { setPage(null); setPoints([]); setTrades([]); setPointsNext(null); setTradesNext(null); setError(''); if (client) void load(); return () => { request.current++; }; }, [client, marketId, desk.revision]);
 	return <section className="live-market-history" aria-label="Market history">
 		<h2 className="sr-only">Market history</h2>
-		{!client ? <div className="live-history-empty"><History size={25} /><h3>Price history is not available yet</h3><p>Current market prices and balances remain available. This deployment has no price-history service connected.</p></div> : <>
+		{!client ? <p className="live-help">Price history is unavailable on this network.</p> : <>
 			{points.length > 0 ? <PriceHistory points={points} continuous={page?.coverage.continuous ?? false} coverage={page?.coverage} /> : page && !loading ? <div className="live-history-empty"><History size={25} /><h3>No recorded prices yet</h3><p>Price observations will appear here as this market is indexed.</p></div> : null}
 			{page && (!page.coverage.continuous || !page.coverage.caughtUp) && <Notice>{!page.coverage.continuous ? 'Some price history is missing. Observations are shown separately across the gaps.' : 'History is catching up. The latest market state may be newer than this chart.'}</Notice>}
 			{error && <Notice error>{error}</Notice>}{loading && <Busy>Reading market history…</Busy>}

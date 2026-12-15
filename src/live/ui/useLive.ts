@@ -11,7 +11,14 @@ import type { LiveMarket, RouteQuote } from '../data/types';
 import { receiptForTransaction } from '../data/schema';
 import { errorText } from './primitives';
 
+const ONYX_MANIFEST_URL = '/deployments/onyx.json';
 const PREFERENCE_KEY = 'gaze.live.deployment.v1';
+const WALLET_SESSION_KEY = 'gaze.live.wallet.v1';
+
+function walletScope(manifest: DeploymentManifest) {
+	return JSON.stringify([manifest.deploymentId, manifest.chainId, manifest.rpcUrl]);
+}
+
 const ACTIVE_PHASES = ['review', 'awaiting_wallet', 'submitted', 'checking', 'refreshing'];
 export interface Review {
 	label: string;
@@ -44,7 +51,7 @@ export function useLive(defaultManifestURL: string) {
 	const [receiptMarket, setReceiptMarket] = useState<LiveMarket | null>(null);
 	const [balance, setBalance] = useState<bigint | null>(null);
 	const [revision, setRevision] = useState(0);
-	const [loading, setLoading] = useState(false);
+	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState('');
 	const [review, setReview] = useState<PreparedReview | null>(null);
 	const [simulation, setSimulation] = useState<ReviewSimulation | null>(null);
@@ -66,7 +73,7 @@ export function useLive(defaultManifestURL: string) {
 		setReview(null); setSimulation(null);
 	}, []);
 
-	const configure = useCallback(async (source: string | unknown, persist = true) => {
+	const configure = useCallback(async (source: unknown, preference: 'save' | 'clear' | 'keep' = 'save') => {
 		if (ACTIVE_PHASES.includes(controllerRef.current?.getSnapshot().phase ?? '')) {
 			setError('Finish the current wallet request or execution check before changing deployments.');
 			return;
@@ -74,6 +81,7 @@ export function useLive(defaultManifestURL: string) {
 		const epoch = ++generation.current;
 		readinessRequest.current++; balanceRequest.current++;
 		closeReview();
+		setAdapter(null); setWallet(null);
 		setLoading(true); setError(''); setManifest(null); setApi(null); setRpc(null); setReadiness(null); setBalance(null); setReceipt(null); setReceiptMarket(null);
 		try {
 			const next = typeof source === 'string' ? await loadManifest(source) : validateManifest(source);
@@ -83,30 +91,41 @@ export function useLive(defaultManifestURL: string) {
 			const verified = await client.verifyDeployment(next);
 			if (generation.current !== epoch) return;
 			setRpc(client); setApi(new LiveApi(client, next)); setReadiness(verified);
-			if (persist) { try { localStorage.setItem(PREFERENCE_KEY, JSON.stringify(next)); } catch { /* Configuration remains usable in this tab. */ } }
+			try {
+				if (preference === 'save') localStorage.setItem(PREFERENCE_KEY, JSON.stringify(next));
+				if (preference === 'clear') localStorage.removeItem(PREFERENCE_KEY);
+			} catch { /* Configuration remains usable in this tab. */ }
 			setRevision(v => v + 1);
 		} catch (e) { if (generation.current === epoch) setError(errorText(e)); }
 		finally { if (generation.current === epoch) setLoading(false); }
 	}, [closeReview]);
 
+	const defaultURL = defaultManifestURL || ONYX_MANIFEST_URL;
 	useEffect(() => {
-		let mounted = true;
-		if (defaultManifestURL) void configure(defaultManifestURL, false);
-		else {
-			try { const saved = localStorage.getItem(PREFERENCE_KEY); if (saved) void configure(JSON.parse(saved), false); } catch { /* Corrupt preferences never supply balances. */ }
+		let source: unknown = defaultURL;
+		if (!defaultManifestURL) {
+			try {
+				const saved = localStorage.getItem(PREFERENCE_KEY);
+				if (saved) source = JSON.parse(saved);
+			} catch { /* Unavailable or unreadable preferences leave the public default in place. */ }
 		}
-		const detect = () => { const found = getAdenaAdapter(); if (mounted && found) setAdapter(found); };
-		detect();
-		window.addEventListener('focus', detect);
-		return () => { mounted = false; generation.current++; simulationAbort.current?.abort(); window.removeEventListener('focus', detect); };
-	}, [defaultManifestURL, configure]);
+		void configure(source, 'keep');
+		return () => { generation.current++; simulationAbort.current?.abort(); };
+	}, [defaultManifestURL, defaultURL, configure]);
+
+	// Only resume a deliberate connection in this tab, after verifying its deployment.
+	useEffect(() => {
+		if (!manifest || !rpc) return;
+		try { if (sessionStorage.getItem(WALLET_SESSION_KEY) !== walletScope(manifest)) return; }
+		catch { return; }
+		const found = getAdenaAdapter();
+		if (found) { setAdapter(found); void found.refresh(); }
+	}, [manifest, rpc]);
 
 	useEffect(() => {
 		if (!adapter) return;
 		setWallet(adapter.getSnapshot());
-		const unsubscribe = adapter.subscribe(setWallet);
-		void adapter.refresh().catch(() => undefined);
-		return unsubscribe;
+		return adapter.subscribe(setWallet);
 	}, [adapter]);
 
 	useEffect(() => {
@@ -141,17 +160,30 @@ export function useLive(defaultManifestURL: string) {
 		catch (e) { setError(errorText(e)); }
 	}
 
+	function requestAdapter() {
+		const found = getAdenaAdapter();
+		if (!found) throw new Error('Adena is not available in this browser. Install the desktop extension, then reload this page.');
+		setAdapter(found);
+		return found;
+	}
+
 	async function connect() {
 		const epoch = generation.current;
 		setError('');
 		try {
-			if (!manifest) throw new Error('Choose a verified deployment first.');
-			const found = getAdenaAdapter();
-			if (!found) throw new Error('Adena is not available in this browser. Install the desktop extension, then reload this page.');
-			setAdapter(found);
-			await found.connect(manifest);
-			if (generation.current === epoch) setWallet(found.getSnapshot());
+			if (!manifest || !readiness) throw new Error('Choose a verified deployment first.');
+			const snapshot = await requestAdapter().connect(manifest);
+			if (generation.current !== epoch) return;
+			setWallet(snapshot);
+			if (snapshot.status === 'connected') {
+				try { sessionStorage.setItem(WALLET_SESSION_KEY, walletScope(manifest)); } catch { /* Reconnect after navigation. */ }
+			}
 		} catch (e) { if (generation.current === epoch) setError(errorText(e)); }
+	}
+
+	function disconnect() {
+		adapter?.disconnectLocal();
+		try { sessionStorage.removeItem(WALLET_SESSION_KEY); } catch { /* Storage unavailable. */ }
 	}
 
 	async function refresh() {
@@ -305,8 +337,9 @@ export function useLive(defaultManifestURL: string) {
 		void runSimulation(prepared);
 	}
 
-	return { manifest, api, rpc, readiness, adapter, wallet, account, balance, revision, loading, error, setError,
-		configure, connect, refresh, refreshBalance, review, openReview, closeReview, submit, simulation, verifySimulationKey,
+	return { manifest, api, rpc, readiness, wallet, account, balance, revision, loading, error, setError,
+		configureDefault: () => configure(defaultURL, 'clear'), defaultLabel: defaultManifestURL ? 'default deployment' : 'Onyx testnet',
+		configure, requestAdapter, connect, disconnect, refresh, refreshBalance, review, openReview, closeReview, submit, simulation, verifySimulationKey,
 		refreshSimulation: () => { if (reviewRef.current) void runSimulation(reviewRef.current); },
 		transaction, receipt, receiptMarket, busy, recover, pending: controller && account ? controller.listPending(account) : [],
 		signingAttempts: controller && account ? controller.listSigningAttempts(account) : [], recoverSigningAttempt, markNotSubmitted,
