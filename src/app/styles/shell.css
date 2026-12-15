@@ -26,5 +26,5 @@
 	.mode-switch a { font-size: 11px; padding: 5px 8px; }
 	.shell-status { display: none; }
 	.shell-wallet { font-size: 12px; gap: 6px; }
-	.shell-wallet .wallet-address { max-width: 98px; }
+	.shell-wallet .wallet-address { max-width: 112px; }
 }

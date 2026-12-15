@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "deploymentId": "gaze-onyx-1-v2-2ae3dcf08ded4335",
+  "chainId": "onyx-1",
+  "label": "Onyx testnet",
+  "rpcUrl": "https://rpc.onyx.testnets.gno.land:443",
+  "protocolRevision": "86780bddf9d64c5410a6a824fe34301db5a1df3c",
+  "gnoRevision": "fc88fda087bf7cc548bf725bde006feff7643ce9",
+  "realms": {
+    "router": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/router",
+    "pamm": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/pamm",
+    "shares": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/shares",
+    "orderbook": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/orderbook"
+  },
+  "coinDenom": "ugnot",
+  "shareDecimals": 6,
+  "gas": {
+    "feeRaw": "1000000",
+    "wanted": "1000000000",
+    "maxDepositRaw": "100000000",
+    "actions": {
+      "router.BuyWithPolicy": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.SellWithSweep": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.MintAndVaultWithDeadline": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.DepositToVaultWithDeadline": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "5000000"
+      },
+      "pamm.Split": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "5000000"
+      },
+      "router.WithdrawFromVaultWithDeadline": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.ClaimProceeds": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.FinalizeMarket": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.Merge": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.SettleRebalanceBudget": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "1000000"
+      },
+      "router.FundBudget": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.Claim": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.ClaimAmount": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.DepositShares": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.CreateBidPool": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.MigrateAskPosition": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.MigrateBidPosition": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.ClaimProceeds": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ClaimBidShares": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.WithdrawFromPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.WithdrawFromBidPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ExitDepletedAskPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ExitDepletedBidPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      }
+    }
+  },
+  "capabilities": {
+    "qevalJson": true,
+    "simulation": true
+  },
+  "anchor": {
+    "blockHash": "2AE3DCF08DED43357AEAE833C016D0BD59E79FA3E3DE5042827CDE182686F5AF",
+    "height": "1885731"
+  }
+}

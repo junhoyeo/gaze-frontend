@@ -57,7 +57,6 @@ const report: { kind: string; realWalletSigning: boolean; gnoExecution: boolean;
   checks: [], screenshots: [], violations: [],
 };
 await context.addInitScript(({ manifest, account, chainId }) => {
-  localStorage.setItem('gaze.live.deployment.v1', JSON.stringify(manifest));
   const success = (data: unknown) => ({ code: 0, status: 'success', type: 'SUCCESS', message: '', data });
   const established = () => localStorage.getItem('gaze.test.wallet.established') === 'true';
   const provider = {
@@ -68,7 +67,10 @@ await context.addInitScript(({ manifest, account, chainId }) => {
     On: (_event: string, _callback: (value: string) => void) => {},
     DoContract: async (value: unknown) => (await fetch('/__test/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })).json(),
   };
-  (window as Window & { adena?: unknown }).adena = provider;
+  Object.defineProperty(window, 'adena', { get() {
+    sessionStorage.setItem('gaze.test.wallet.accessed', 'true');
+    return provider;
+  } });
 }, { manifest, account: LIVE_ACCOUNT, chainId: LIVE_CHAIN_ID });
 const page = await context.newPage();
 page.setDefaultTimeout(15_000);
@@ -127,8 +129,30 @@ async function confirmed() {
 }
 
 try {
+  // Exercise first-visit selection without reaching a public RPC from the fixture suite.
+  await fs.access(path.join(dist, 'deployments/onyx.json'));
+  let defaults = 0;
+  await page.route(`${origin}/deployments/onyx.json`, route => {
+    defaults++;
+    return route.fulfill({ json: { ...manifest, deploymentId: 'fixture-default', label: 'Fixture default' } });
+  });
   await page.goto(`${origin}/app/live/markets/`); await ready();
   await page.getByRole('heading', { name: 'Live markets', exact: true }).waitFor();
+  await page.getByRole('link', { name: /Will the local wallet integration pass/ }).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(defaults, 1);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
+  await button('Wallet & network').click();
+  await page.getByText('Deployment settings', { exact: true }).click();
+  await page.getByLabel('Or load a deployment manifest').setInputFiles({
+    name: 'local.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)),
+  });
+  await page.waitForFunction(() => localStorage.getItem('gaze.live.deployment.v1'));
+  await page.reload(); await ready();
+  await button('Browser integration fixture').waitFor();
+  assert.equal(defaults, 1, 'A verified, saved local deployment takes precedence over the public default');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
+  report.checks.push('First visit loads the default markets without Adena; a manual deployment survives reload without wallet access');
   await button('Connect Adena').first().click();
   await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
   await page.getByLabel('Trade amount', { exact: true }).waitFor();
