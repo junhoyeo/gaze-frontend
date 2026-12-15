@@ -1,0 +1,505 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { createServer } from 'node:http';
+import { chromium } from 'playwright';
+import axe from 'axe-core';
+import { LIVE_ACCOUNT, LIVE_CHAIN_ID, LIVE_MARKET, LiveNodeFixture } from './fixtures/live/node';
+import { historyResponse } from './fixtures/live/history';
+
+// Run after `bun run build`. Uses the actual static app, with clearly isolated
+// test-only wallet/RPC transports. This is not real-Adena/Gno acceptance evidence.
+const dist = path.resolve('dist');
+await fs.access(path.join(dist, 'app/live/markets/index.html'));
+const output = process.env.LIVE_TEST_ARTIFACTS
+  ? path.resolve(process.env.LIVE_TEST_ARTIFACTS)
+  : await fs.mkdtemp(path.join(os.tmpdir(), 'gaze-live-browser-'));
+await fs.mkdir(output, { recursive: true });
+await Promise.all(['failure.png', 'failure-body.txt'].map(name => fs.rm(path.join(output, name), { force: true })));
+const fixture = new LiveNodeFixture();
+const mime: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.avif': 'image/avif', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.xml': 'application/xml' };
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+    if (pathname.startsWith('/__test/history/v1/')) {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify(historyResponse(fixture, manifest, new URL(request.url!, origin)))); return;
+    }
+    if (pathname === '/__test/rpc' || pathname === '/__test/wallet') {
+      if (request.method !== 'POST') { response.writeHead(405); response.end(); return; }
+      const chunks: Buffer[] = [];
+      for await (const chunk of request) chunks.push(Buffer.from(chunk));
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const result = pathname === '/__test/rpc' ? fixture.rpc(body) : fixture.wallet(body);
+      response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(result)); return;
+    }
+    let file = path.resolve(dist, '.' + pathname);
+    if (file !== dist && !file.startsWith(dist + path.sep)) throw new Error('Invalid path');
+    if ((await fs.stat(file)).isDirectory()) file = path.join(file, 'index.html');
+    response.writeHead(200, { 'Content-Type': mime[path.extname(file)] ?? 'application/octet-stream' });
+    response.end(await fs.readFile(file));
+  } catch (error) {
+    response.writeHead(500, { 'Content-Type': 'text/plain' }); response.end(String(error));
+  }
+});
+await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+const address = server.address();
+assert(address && typeof address === 'object');
+const origin = `http://127.0.0.1:${address.port}`;
+const manifest = fixture.manifest(origin);
+const launchArgs = process.env.CHROMIUM_ARGS ? JSON.parse(process.env.CHROMIUM_ARGS) as string[] : ['--no-sandbox', '--disable-dev-shm-usage'];
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: launchArgs });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1040 }, colorScheme: 'dark' });
+const errors: string[] = [];
+const report: { kind: string; realWalletSigning: boolean; gnoExecution: boolean; checks: string[]; screenshots: string[]; violations: unknown[]; failure?: string } = {
+  kind: 'Live frontend browser integration with test-only wallet and RPC doubles', realWalletSigning: false, gnoExecution: false,
+  checks: [], screenshots: [], violations: [],
+};
+await context.addInitScript(({ manifest, account, chainId }) => {
+  localStorage.setItem('gaze.live.deployment.v1', JSON.stringify(manifest));
+  const success = (data: unknown) => ({ code: 0, status: 'success', type: 'SUCCESS', message: '', data });
+  const established = () => localStorage.getItem('gaze.test.wallet.established') === 'true';
+  const provider = {
+    AddEstablish: async () => { localStorage.setItem('gaze.test.wallet.established', 'true'); return success({}); },
+    GetAccount: async () => established() ? success({ address: account, chainId, accountNumber: '1', sequence: '0' }) : ({ code: 4000, status: 'failure', type: 'NOT_ESTABLISHED', message: 'Connect the test wallet', data: null }),
+    GetNetwork: async () => success({ chainId, rpcUrl: manifest.rpcUrl, networkName: 'Browser integration fixture' }),
+    AddNetwork: async () => success({}), SwitchNetwork: async () => success({}),
+    On: (_event: string, _callback: (value: string) => void) => {},
+    DoContract: async (value: unknown) => (await fetch('/__test/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })).json(),
+  };
+  (window as Window & { adena?: unknown }).adena = provider;
+}, { manifest, account: LIVE_ACCOUNT, chainId: LIVE_CHAIN_ID });
+const page = await context.newPage();
+page.setDefaultTimeout(15_000);
+page.on('pageerror', error => errors.push(error.message));
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+const button = (name: string, within = page) => within.getByRole('button', { name, exact: true });
+const ticket = () => page.locator('.live-ticket-host');
+const positionMetric = (label: string) => page.locator('.live-metric').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+
+async function ready() {
+  await page.locator('astro-island:not([ssr])').waitFor({ state: 'attached' });
+  await page.evaluate(async () => { await document.fonts.ready; });
+}
+async function noOverflow(label: string) {
+  const dimensions = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth }));
+  assert(dimensions.scroll <= dimensions.width, `${label}: horizontal overflow ${JSON.stringify(dimensions)}`);
+}
+async function screenshot(name: string) {
+  await noOverflow(name);
+  await page.screenshot({ path: path.join(output, name), animations: 'disabled' });
+  report.screenshots.push(name);
+}
+async function audit(label: string) {
+  await page.addScriptTag({ content: axe.source });
+  const issues = await page.evaluate(async () => {
+    const result = await (window as unknown as Window & { axe: typeof axe }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } });
+    return result.violations.map(value => ({ id: value.id, impact: value.impact, targets: value.nodes.map(node => node.target) }));
+  });
+  report.violations.push(...issues.map(issue => ({ label, ...issue })));
+  if (issues.length) console.error(JSON.stringify({ label, accessibilityViolations: issues }));
+  else report.checks.push(`${label}: no automated WCAG A/AA violations`);
+}
+async function openTicket() {
+  if ((page.viewportSize()?.width ?? 1440) <= 940 && !await page.locator('.live-trade-sheet').isVisible()) {
+    await page.locator('.live-mobile-tray').getByRole('button', { name: 'Trade', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Live trade ticket', exact: true }).waitFor();
+  }
+}
+async function quote(size: string) {
+  await openTicket();
+  await ticket().getByLabel('Trade amount', { exact: true }).fill(size);
+  await ticket().getByRole('button', { name: /^(Get quote|Refresh quote)$/ }).click();
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
+}
+async function review() {
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.getByRole('heading', { name: 'Simulation passed', exact: true }).waitFor();
+}
+async function confirm() {
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm in Adena', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+}
+async function confirmed() {
+  await page.getByRole('heading', { name: 'Confirmed', exact: true }).waitFor();
+}
+
+try {
+  await page.goto(`${origin}/app/live/markets/`); await ready();
+  await page.getByRole('heading', { name: 'Live markets', exact: true }).waitFor();
+  await button('Connect Adena').first().click();
+  await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
+  await page.getByLabel('Trade amount', { exact: true }).waitFor();
+  const historyRange = page.getByRole('slider', { name: 'Historical chart time, use arrow keys to explore blocks', exact: true });
+  await historyRange.waitFor(); await historyRange.focus(); await historyRange.press('Home'); await historyRange.press('ArrowRight');
+  assert.match(await historyRange.getAttribute('aria-valuetext') ?? '', /Block 32/);
+  report.checks.push('Committed price chart supports keyboard-selected exact block observations');
+  await audit('Desktop live market');
+  await screenshot('01-live-desktop-market.png');
+
+  // UI unification must preserve a single ticket and its exact inputs across surfaces.
+  const desktopWidth = await page.locator('.live-trade-column').evaluate(el => el.getBoundingClientRect().width);
+  assert(desktopWidth >= 340 && desktopWidth <= 381, 'Desktop ticket retains the Practice width');
+  for (const width of [820, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('.live-mobile-tray').waitFor();
+    await noOverflow(`Live market at ${width}px`);
+    const chartBox = await page.locator('.live-market-history .plot').boundingBox();
+    assert(chartBox && chartBox.y < 650, 'Market chart is visible before opening the mobile order sheet');
+    assert(!await ticket().getByLabel('Trade amount', { exact: true }).isVisible());
+  }
+  await screenshot('14-live-mobile-market.png');
+  await audit('Mobile chart-first market');
+  await openTicket();
+  await ticket().getByLabel('Trade amount', { exact: true }).fill('0.000001');
+  await ticket().getByRole('button', { name: '+1', exact: true }).click();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await quote('1.000001');
+  await screenshot('15-live-mobile-trade-sheet.png');
+  await audit('Mobile shared trade sheet');
+  await button('Close trade ticket').click();
+  const mobileTrigger = page.locator('.live-mobile-tray').getByRole('button', { name: 'Trade', exact: true });
+  assert(await mobileTrigger.evaluate(el => el === document.activeElement));
+  await openTicket();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.locator('.live-trade-column').getByLabel('Trade amount', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Trade amount', { exact: true }).count(), 1);
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  await ticket().getByRole('button', { name: 'Review transaction', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 0, 'Opening, closing and resizing never signs');
+  report.checks.push('Shared mobile sheet preserves one exact-input ticket and quote across close/reopen and desktop resize; chart stays first at 820/390px');
+  report.checks.push('Quick amount increments retain six-decimal bigint precision without any wallet dispatch');
+
+  // A desktop review's return target moves into the closed sheet on mobile.
+  // Closing the review must return keyboard focus to a visible control.
+  await review();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.live-trade-sheet .live-ticket-host').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('dialog[open]').count(), 1, 'Only the transaction review is modal during resize');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert(await mobileTrigger.isVisible(), 'The mobile return target is visible');
+  assert(await mobileTrigger.evaluate(el => el === document.activeElement), 'Review close restores focus after the old target moves into a hidden sheet');
+  assert.equal(fixture.walletCalls.length, 0, 'Closing a resized review never signs');
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.locator('.live-trade-column').getByLabel('Trade amount', { exact: true }).waitFor();
+  assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '1.000001');
+  report.checks.push('Desktop review → mobile resize → close restores focus to the visible Trade trigger without losing input or signing');
+
+
+  for (const outcome of ['failure', 'unsupported'] as const) {
+    await quote('1'); fixture.nextSimulationOutcome = outcome;
+    await ticket().getByRole('button', { name: 'Review transaction', exact: true }).click();
+    await page.getByRole('heading', { name: 'Simulation needs attention', exact: true }).waitFor();
+    assert(await page.getByRole('dialog').getByRole('button', { name: 'Confirm in Adena', exact: true }).isDisabled());
+    assert.equal(fixture.walletCalls.length, 0, 'Failed or unsupported simulation must never dispatch a wallet request');
+    await button('Run simulation again').click();
+    await page.getByRole('heading', { name: 'Simulation passed', exact: true }).waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close dialog', exact: true }).click();
+  }
+  report.checks.push('Failed and unavailable native simulations block signing; retry recomputes the review without broadcasting');
+
+  // Changing a review input invalidates the asynchronous quote.
+  await quote('40');
+  await ticket().getByLabel('Trade amount', { exact: true }).fill('41');
+  await page.getByRole('region', { name: 'Estimated route', exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(await ticket().getByRole('button', { name: 'Review transaction', exact: true }).count(), 0);
+  await quote('40'); await review();
+  assert.equal(await page.getByRole('dialog').getByText('Disabled on chain', { exact: true }).count(), 1);
+  assert.equal(await page.getByRole('region', { name: 'Executed route', exact: true }).count(), 0);
+  await screenshot('02-live-buy-review.png');
+  await page.getByRole('heading', { name: 'Simulation passed', exact: true }).scrollIntoViewIfNeeded();
+  await screenshot('13-live-native-simulation.png');
+  await confirm(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 1);
+  assert.equal(fixture.walletCalls[0]!.messages[0]!.value.args[6], 'false');
+  assert.equal(fixture.walletCalls[0]!.messages[0]!.value.send, '40000000ugnot');
+  assert.equal(fixture.walletCalls[0]!.messages[0]!.value.max_deposit, '10000ugnot');
+  const simulated = fixture.simulationCalls.at(-1)!;
+  assert.deepEqual(simulated.messages, fixture.walletCalls[0]!.messages);
+  assert.equal(simulated.memo, fixture.walletCalls[0]!.memo);
+  assert.equal(simulated.fee.gasWantedRaw, String(fixture.walletCalls[0]!.gasWanted));
+  assert.equal(simulated.fee.gasFeeRaw, String(fixture.walletCalls[0]!.gasFee));
+  assert.equal(fixture.assets().yes, 100_000_000n);
+  await page.getByRole('region', { name: 'Executed route', exact: true }).waitFor();
+  report.checks.push('Adena request carries exact native input, storage cap, and false mint policy; confirmed view consumes an execution receipt');
+  report.checks.push('Changing an input invalidates the previously displayed quote');
+  report.checks.push('Native simulation binds the exact wallet calls, memo, fee, gas and storage caps; the same request is simulated again before dispatch');
+  await page.locator('.live-market-section > summary').filter({ hasText: 'Position performance' }).click();
+  await positionMetric('Remaining share cost').filter({ hasText: '40 GNOT' }).waitFor();
+  await page.getByRole('heading', { name: 'Position performance', exact: true }).first().scrollIntoViewIfNeeded();
+  await screenshot('10-live-known-cost-basis.png');
+  report.checks.push('Indexed complete acquisition history displays exact cost basis and separately labeled fees');
+
+  // The fixture returns a few unmerged shares on both outcomes.
+  await ticket().getByRole('button', { name: 'Sell', exact: true }).click();
+  await quote('40'); await review(); await confirm(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 2);
+  assert.equal(fixture.assets().yes, 60_000_003n);
+  assert.equal(fixture.assets().no, 7n);
+  await screenshot('03-live-partial-sale-receipt.png');
+
+  await page.goto(`${origin}/app/live/portfolio/`); await ready();
+  await positionMetric('YES in wallet').filter({ hasText: '60.000003' }).waitFor();
+  const readsBefore = fixture.reads.filter(read => read.query?.includes('FrontendPositionJSON')).length;
+  // A practice ledger cannot supply a live balance, even when present on reload.
+  await page.evaluate(() => localStorage.setItem('gaze.practice.v1', JSON.stringify({ account: { cash: 999999999, positions: [] } })));
+  await page.reload(); await ready();
+  await positionMetric('YES in wallet').filter({ hasText: '60.000003' }).waitFor();
+  assert.equal(await positionMetric('NO in wallet').innerText(), '0.000007');
+  assert(fixture.reads.filter(read => read.query?.includes('FrontendPositionJSON')).length > readsBefore);
+  assert.equal(fixture.walletCalls.length, 2, 'Reload must not create another signing request');
+  await screenshot('04-live-reloaded-portfolio.png');
+  await page.locator('.live-portfolio-performance > summary').first().click();
+  await page.getByText('opposite sale remainder cost allocation unknown', { exact: true }).waitFor();
+  report.checks.push('Buy → partial sale → reload reconstructs exact 60.000003 YES and 0.000007 NO from RPC, ignoring practice storage');
+  report.checks.push('Ambiguous opposite-side sale residuals display unknown basis instead of fabricated profit');
+
+  // Portfolio Sell links select a side and open one mobile sheet, but must not
+  // quote, simulate, or submit a transaction merely because a URL contains intent.
+  const quoteReadCount = () => fixture.reads.filter(read => read.query?.includes('.Quote')).length;
+  const beforeIntent = { quotes: quoteReadCount(), simulations: fixture.simulationCalls.length, wallet: fixture.walletCalls.length, included: fixture.transactions.size };
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const outcome of ['no', 'yes'] as const) {
+    await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}&action=sell&outcome=${outcome}`); await ready();
+    await page.getByRole('dialog', { name: 'Live trade ticket', exact: true }).waitFor();
+    await ticket().getByLabel('Trade amount', { exact: true }).waitFor();
+    assert.equal(await page.locator('dialog[open]').count(), 1, 'A Sell deep link opens exactly one sheet');
+    assert.equal(await page.getByLabel('Trade amount', { exact: true }).count(), 1, 'A Sell deep link mounts one order ticket');
+    assert.equal(await ticket().getByRole('button', { name: 'Sell', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByRole('button', { name: outcome.toUpperCase(), exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByRole('button', { name: outcome === 'no' ? 'YES' : 'NO', exact: true }).getAttribute('aria-pressed'), 'false');
+    assert.equal(await ticket().getByRole('button', { name: 'Trade', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await ticket().getByLabel('Trade amount', { exact: true }).inputValue(), '');
+    assert(await ticket().getByRole('button', { name: 'Get quote', exact: true }).isDisabled());
+    assert.deepEqual({ quotes: quoteReadCount(), simulations: fixture.simulationCalls.length, wallet: fixture.walletCalls.length, included: fixture.transactions.size }, beforeIntent, 'URL intent must not trigger a quote or transaction');
+  }
+  report.checks.push('Mobile Sell NO and Sell YES deep links open one correctly selected sheet without quoting, simulating, or dispatching a wallet transaction');
+
+  // Explicit complete-set exposure and the withdrawal/claim lock require consent.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await openTicket();
+  await ticket().getByRole('button', { name: 'Buy + vault', exact: true }).click();
+  await quote('5'); await review();
+  const dialog = page.getByRole('dialog');
+  const confirmButton = dialog.getByRole('button', { name: 'Confirm in Adena', exact: true });
+  assert(await confirmButton.isDisabled());
+  await screenshot('05-live-mobile-buy-vault-review.png');
+  await audit('Mobile Buy + vault review');
+  await dialog.getByRole('checkbox', { name: /will also own NO shares in the vault/ }).check();
+  assert(await confirmButton.isEnabled());
+  await confirm(); await confirmed();
+  assert.equal(fixture.walletCalls[2]!.messages[0]!.value.func, 'MintAndVaultWithDeadline');
+  assert.equal(fixture.assets().vaultNo, 5_000_000n);
+  assert.equal(fixture.assets().yes, 65_000_003n);
+  await page.getByRole('tab', { name: 'Vault', exact: true }).click();
+  await page.getByRole('tab', { name: 'Vault', exact: true }).scrollIntoViewIfNeeded();
+  assert(await button('Claim proceeds and rewards').isDisabled());
+  await screenshot('06-live-mobile-vault-position.png');
+  report.checks.push('Buy + vault requires explicit opposite-side and cooldown consent; native mint credits the displayed wallet and vault assets');
+
+  // Adena uses the same rejection response for explicit Cancel and popup close
+  // after dispatch. The dApp must retain both until Activity resolves them.
+  await openTicket();
+  await ticket().getByRole('button', { name: 'Trade', exact: true }).click();
+  await ticket().getByRole('button', { name: 'Buy', exact: true }).click();
+  await quote('1'); await review();
+  const beforeRejected = { ...fixture.assets() };
+  fixture.nextWalletOutcome = 'reject';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  assert.deepEqual(fixture.assets(), beforeRejected);
+  assert.equal(fixture.walletCalls.length, 4);
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByText('If this request was not submitted', { exact: true }).click();
+  assert(await button('Mark as not submitted').isDisabled());
+  await page.getByRole('checkbox', { name: 'I checked Adena’s activity and confirm this request was not submitted.', exact: true }).check();
+  await button('Mark as not submitted').click();
+  await page.getByRole('heading', { name: 'Request marked not submitted', exact: true }).waitFor();
+  assert.deepEqual(fixture.assets(), beforeRejected);
+  assert.equal(fixture.walletCalls.length, 4, 'Acknowledging an unsubmitted request must not send a replacement');
+  report.checks.push('A rejection response retains its request across reload; clearing it requires explicit wallet-inspection acknowledgment and never sends a replacement');
+
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await quote('1'); await review();
+  fixture.nextWalletOutcome = 'lookup-unavailable';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 5);
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await button('Check execution and refresh').waitFor();
+  await page.reload(); await ready();
+  await button('Check execution and refresh').waitFor();
+  assert.equal(fixture.walletCalls.length, 5, 'An unknown transaction must not be rebroadcast on reload');
+  fixture.unavailableHash = null;
+  await button('Check execution and refresh').click(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 5, 'Recovery must only query the original hash');
+  await screenshot('07-live-mobile-recovered-transaction.png');
+  await audit('Mobile recovered activity');
+  report.checks.push('Interrupted lookup stays unknown; reload and recovery query the original hash without another wallet request');
+
+  // A successful wallet response can still lose the hash. The saved request must
+  // survive reload and only match the transaction with its exact call and memo.
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await quote('1'); await review();
+  fixture.nextWalletOutcome = 'hashless';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 6);
+  const hashlessHash = [...fixture.transactions.keys()].at(-1)!;
+  const otherHash = [...fixture.transactions.keys()][0]!;
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  assert.equal(fixture.walletCalls.length, 6, 'A hashless response must not be rebroadcast on reload');
+  assert(await button('Verify supplied hash').isDisabled());
+  await page.getByText('If this request was not submitted', { exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await screenshot('08-live-desktop-unresolved-request.png');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(otherHash);
+  await button('Verify supplied hash').click();
+  await page.getByText('This transaction has a different signing-attempt memo. Check the hash in Adena.', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(hashlessHash);
+  await button('Verify supplied hash').click(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 6, 'Manual hash recovery must never request another signature');
+  assert.equal(await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).count(), 0);
+  await screenshot('09-live-mobile-hashless-recovery.png');
+  await audit('Mobile hashless request recovery');
+  report.checks.push('Hashless signing attempts survive reload; a different same-account transaction is rejected; the matching hash verifies native bytes and memo without another signature');
+
+  // The same popup rejection can arrive after successful submission. Retaining
+  // this request is necessary even though an earlier identical response was unsent.
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await quote('1'); await review();
+  fixture.nextWalletOutcome = 'closed-after-submit';
+  await confirm();
+  await page.getByRole('heading', { name: 'Execution not yet verified', exact: true }).waitFor();
+  const closedHash = [...fixture.transactions.keys()].at(-1)!;
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.reload(); await ready();
+  await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).waitFor();
+  await page.getByLabel('Transaction hash from Adena', { exact: true }).fill(closedHash);
+  await button('Verify supplied hash').click(); await confirmed();
+  assert.equal(fixture.walletCalls.length, 7);
+  assert.equal(await page.getByRole('heading', { name: 'Unresolved wallet requests', exact: true }).count(), 0);
+  report.checks.push('A popup-close rejection after accepted submission remains unresolved across reload and recovers by its exact hash without another signature');
+
+  // Issue #19: the routed mint fallback is an explicit Trade policy. Enabled,
+  // the same routed buy mints only the unfilled remainder into the opposite
+  // vault; disabled, the exact previous route applies and nothing is minted.
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await ticket().getByLabel('Trade amount', { exact: true }).fill('40');
+  await ticket().locator('.live-ticket-settings > summary').click();
+  const fallbackToggle = ticket().getByRole('checkbox', { name: 'Allow mint-and-vault fallback for the remainder', exact: true });
+  await fallbackToggle.check();
+  await quote('40');
+  const estimated = page.getByRole('region', { name: 'Estimated route', exact: true });
+  await estimated.locator('.live-route-fork-vault').waitFor();
+  assert.match(await estimated.locator('.live-route-fork-vault').innerText(), /NO/);
+  assert.match(await estimated.locator('.live-route-fork-wallet').innerText(), /YES/);
+  assert(await estimated.locator('.live-route-badge').isVisible(), 'The fork labels the vault position state');
+  await screenshot('16-live-desktop-fallback-quote.png');
+  await review();
+  const fallbackDialog = page.getByRole('dialog');
+  await fallbackDialog.getByText('Enabled for the unfilled remainder', { exact: true }).waitFor();
+  const nativeDetails = JSON.parse(await fallbackDialog.locator('details pre').first().textContent() ?? '{}');
+  assert.equal(nativeDetails.messages[0]!.value.func, 'BuyWithPolicy');
+  assert.equal(nativeDetails.messages[0]!.value.args[6], 'true');
+  const fallbackConfirm = fallbackDialog.getByRole('button', { name: 'Confirm in Adena', exact: true });
+  assert(await fallbackConfirm.isDisabled(), 'Mint exposure requires the opposite-side consent');
+  await fallbackDialog.getByRole('checkbox', { name: /will also own NO shares in the vault/ }).check();
+  assert(await fallbackConfirm.isEnabled());
+  await screenshot('17-live-desktop-fallback-review.png');
+  await audit('Desktop fallback review');
+  await fallbackDialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(fixture.walletCalls.length, 7, 'Reviewing the fallback policy must never sign');
+  await fallbackToggle.uncheck();
+  await quote('40');
+  await estimated.locator('.live-route-fork-vault').waitFor({ state: 'hidden' });
+  assert.equal(await estimated.getByText('Complete-set mint', { exact: true }).count(), 0, 'A disabled fallback quotes no mint venue');
+  report.checks.push('The routed mint fallback is an explicit toggle: disabled by default, re-quoted when enabled, consent-gated in review, and the signed request carries the exact policy without dispatching');
+
+  await page.goto(`${origin}/app/live/portfolio/`); await ready();
+  await positionMetric('YES in wallet').filter({ hasText: '72.500003' }).waitFor();
+  await noOverflow('Mobile portfolio');
+  await audit('Mobile live portfolio');
+
+  // Another actor sells part of this fixture account's vault inventory and
+  // funded incentives accrue. These are explicit test data, not native proof.
+  fixture.assets().vaultNo = 4_000_000n; fixture.vaultProceeds = 400_000n; fixture.vaultRewards = 100_000n;
+  fixture.makerPageSize = 1;
+  fixture.makerPositions = [4000, 4100].map((priceBps, index) => ({ marketId: LIVE_MARKET, poolId: `fixture-maker-${index}`, isYes: true, isBid: false,
+    priceBps, unitsRaw: '1000000', remainingRaw: '1000000', claimableRaw: '0' }));
+  await page.goto(`${origin}/app/live/market/?id=${LIVE_MARKET}`); await ready();
+  await page.getByRole('tab', { name: 'Vault', exact: true }).click();
+  await positionMetric('Sale proceeds').filter({ hasText: '0.4 GNOT' }).waitFor();
+  await positionMetric('Funded rewards').filter({ hasText: '0.1 GNOT' }).waitFor();
+  await page.getByRole('table', { name: 'Vault accounting by outcome', exact: true }).waitFor();
+  assert(await button('Claim proceeds and rewards').isDisabled(), 'Attribution does not bypass the existing cooldown');
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.getByRole('tab', { name: 'Vault', exact: true }).scrollIntoViewIfNeeded();
+  await screenshot('11-live-vault-proceeds-and-rewards.png');
+  await page.getByRole('tab', { name: 'Limit positions', exact: true }).click();
+  await button('Load the next maker positions').waitFor();
+  const firstMakerHeight = fixture.height;
+  fixture.height += 1n;
+  await button('Load the next maker positions').click();
+  await page.getByText(/All account pages have been checked/).waitFor();
+  await page.getByText(`Maker positions observed across blocks ${firstMakerHeight}–${fixture.height}.`, { exact: false }).waitFor();
+  assert.equal(await page.getByText('YES ask', { exact: true }).count(), 2);
+  assert(fixture.reads.filter(read => read.query?.includes('FrontendBookPositionsJSON')).every(read => read.height === '0'));
+  report.checks.push('Maker pagination loads every current-state cursor page and exposes a changing observed block range; vault categories remain separate under one cooldown-aware claim');
+  await page.goto(`${origin}/app/live/activity/`); await ready();
+  await page.getByRole('heading', { name: 'Account history', exact: true }).scrollIntoViewIfNeeded();
+  await page.locator('.live-history-row').first().waitFor();
+  assert.equal(await page.locator('.live-history-row').count(), fixture.transactions.size);
+  await screenshot('12-live-indexed-account-history.png');
+  await audit('Desktop indexed account history');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow('Mobile indexed account history');
+  await audit('Mobile indexed account history');
+  report.checks.push('Activity shows included native history and exact fees alongside browser-local pending recovery');
+
+  // Portfolio refresh must re-read the wallet balance too, not only positions.
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`${origin}/app/live/portfolio/`); await ready();
+  const walletValue = page.locator('.live-portfolio-overview > div').filter({ has: page.getByText('Wallet balance', { exact: true }) }).locator('dd');
+  await walletValue.waitFor();
+  const stale = await walletValue.evaluate(el => el.childNodes[0]?.textContent ?? '');
+  const nextRaw = BigInt(Math.round(Number(stale) * 1e6)) + 250_000_000n;
+  const whole = nextRaw / 1_000_000n, fraction = (nextRaw % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  const expected = `${whole}${fraction ? `.${fraction}` : ''}`;
+  fixture.assets().balance += 250_000_000n;
+  await page.getByRole('button', { name: 'Refresh balances' }).click();
+  await page.waitForFunction((wanted) => {
+    const divs = Array.from(document.querySelectorAll('.live-portfolio-overview > div'));
+    return divs.find(el => el.querySelector('dt')?.textContent === 'Wallet balance')?.querySelector('dd')?.childNodes[0]?.textContent === wanted;
+  }, expected, { timeout: 15_000 });
+  report.checks.push('Refresh balances re-reads the wallet along with positions, updating the estimated portfolio value after out-of-band funds');
+  assert.deepEqual(errors, [], 'Browser errors');
+  assert.deepEqual(fixture.errors, [], 'Unrecognized fixture queries');
+  assert.deepEqual(report.violations, [], 'Automated WCAG A/AA violations');
+  report.checks.push('No uncaught browser errors or horizontal overflow at 1440px and 390px');
+  console.log(JSON.stringify({ status: 'passed', ...report, output }));
+} catch (error) {
+  report.failure = error instanceof Error ? error.stack : String(error);
+  await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true }).catch(() => undefined);
+  await fs.writeFile(path.join(output, 'failure-body.txt'), await page.locator('body').innerText().catch(() => 'unavailable'));
+  console.error(report.failure); process.exitCode = 1;
+} finally {
+  await fs.writeFile(path.join(output, 'report.json'), JSON.stringify({ ...report, browserErrors: errors, queryErrors: fixture.errors, walletRequests: fixture.walletCalls, finalAssets: fixture.assets(), reads: fixture.reads }, (_, value) => typeof value === 'bigint' ? value.toString() : value, 2));
+  console.log(`Browser integration report: ${path.join(output, 'report.json')}`);
+  await browser.close();
+  await new Promise<void>(resolve => server.close(() => resolve()));
+}

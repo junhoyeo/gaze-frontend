@@ -1,0 +1,87 @@
+/* Portfolio presentation follows the Practice overview and position list. */
+.live-portfolio { min-width: 0; }
+.live-portfolio .live-portfolio-overview { margin: 0 0 16px; }
+.live-portfolio-overview > div { min-width: 0; }
+.live-portfolio-overview dd { overflow-wrap: anywhere; line-height: 1.25; }
+.live-portfolio-overview small { display: block; color: var(--subtle); font-size: 12px; line-height: 1.5; margin-top: 7px; font-weight: 460; letter-spacing: 0; }
+.live-portfolio-status { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; color: var(--muted); font-size: 12px; }
+.live-portfolio-status .plain-btn { font-size: 12px; }
+.live-discovery-next { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 20px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.live-discovery-next p { color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 680px; }
+.live-discovery-next .plain-btn { flex-shrink: 0; }
+.live-portfolio > .live-notice { margin-bottom: 20px; }
+.live-portfolio-tabs { margin-bottom: 0; }
+.live-portfolio-tabs button,
+.live-portfolio-tabs a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.live-portfolio-tabs a { margin-left: 0; color: var(--muted); font-size: 16px; font-weight: 550; padding: 14px 0; white-space: nowrap; }
+.live-portfolio-tabs a:hover { color: var(--ink); }
+.live-count { color: var(--muted); background: var(--raised); border-radius: 5px; font-size: 11px; font-weight: 500; min-width: 20px; padding: 3px 5px; }
+.live-holding { border-bottom: 1px solid var(--line); }
+.live-holding-row { display: grid; grid-template-columns: minmax(220px,1fr) minmax(130px,.36fr) minmax(155px,.4fr) auto; align-items: center; gap: 22px; padding: 23px 0; }
+.live-holding .contract-name { min-width: 0; }
+.live-holding .contract-name strong { font-size: 15px; overflow-wrap: anywhere; }
+.live-holding .contract-name > div > span { line-height: 1.5; }
+.live-holding-mark { width: 46px; height: 46px; flex: none; display: grid; place-items: center; color: var(--yes); background: linear-gradient(140deg,#294941,#172a29); border: 1px solid #40675e; border-radius: 12px; }
+.live-holding-shares { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; text-align: right; min-width: 0; }
+.live-holding-shares .live-metric { min-width: 0; }
+.live-holding-shares .live-metric dt { font-size: 11px; line-height: 1.4; margin-bottom: 6px; }
+.live-holding-shares .live-metric dd { font-size: 15px; line-height: 1.35; font-weight: 550; letter-spacing: 0; }
+.live-holding .record-net { min-width: 0; }
+.live-holding .record-net strong { font-size: 15px; font-weight: 550; overflow-wrap: anywhere; line-height: 1.4; }
+.live-holding .record-net > span { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.live-holding-lock { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.live-holding-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.live-holding-actions .plain-btn { font-size: 13px; white-space: nowrap; }
+.live-holding-actions svg { transition: transform .15s ease; }
+.live-chevron-open { transform: rotate(180deg); }
+.live-holding-detail { display: grid; gap: 12px; padding-bottom: 22px; }
+.live-holding-detail[hidden], .live-portfolio > section[hidden] { display: none; }
+.live-holding-detail > .live-portfolio-performance { margin-top: 0; }
+.live-position-panel { border-radius: 16px; }
+.live-position-panel > .live-tabs { gap: 25px; }
+.live-position-panel > .live-tabs > button { font-size: 13px; }
+.live-position-panel > .live-tabs > button[aria-selected=true] { border-color: var(--yes); }
+.live-position-panel .live-metric dt { font-size: 12px; }
+.live-position-panel .live-metric small { font-size: 12px; }
+.live-order-card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(125deg,#13161d,var(--surface)); padding: 20px; }
+.live-order-card > .live-price-line { font-size: 14px; align-items: center; }
+.live-order-card .live-metric dd { font-size: 20px; }
+.live-portfolio-orders { padding-top: 24px; }
+.live-portfolio-orders > .live-stack { gap: 22px; }
+.live-portfolio-performance { margin-top: 24px; border-top: 1px solid var(--line); }
+.live-portfolio-performance > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); cursor: pointer; padding: 18px 0; font-size: 14px; font-weight: 550; list-style: none; }
+.live-portfolio-performance > summary::-webkit-details-marker { display: none; }
+.live-portfolio-performance > summary:hover { color: var(--ink); }
+.live-portfolio-performance > summary:focus-visible { outline: 2px solid var(--yes); outline-offset: 4px; border-radius: 4px; }
+.live-portfolio-performance > summary svg { flex-shrink: 0; transition: transform .15s ease; }
+.live-portfolio-performance[open] > summary svg { transform: rotate(180deg); }
+.live-portfolio-performance > .live-panel { margin-bottom: 18px; }
+.live-valuation-caption { font-size: 12px; line-height: 1.65; color: var(--muted); margin-top: 14px; }
+
+@media (max-width: 1100px) {
+	.live-holding-row { grid-template-columns: minmax(210px,1fr) minmax(125px,.4fr) minmax(140px,.4fr); gap: 20px; }
+	.live-holding-actions { grid-column: 1/-1; justify-content: flex-end; margin-top: -4px; }
+}
+@media (max-width: 760px) {
+	.live-holding-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); padding-block: 20px; gap: 18px; }
+	.live-holding .contract-name { grid-column: 1/-1; gap: 12px; }
+	.live-holding .contract-name strong { font-size: 16px; }
+	.live-holding-shares { text-align: left; gap: 10px; }
+	.live-holding .record-net { text-align: right; }
+	.live-holding-actions { margin-top: 0; }
+	.live-holding-actions .plain-btn { flex: 1; min-height: 44px; }
+	.live-portfolio-status { align-items: center; gap: 10px; }
+	.live-portfolio-status .plain-btn { padding-inline: 10px; min-height: 40px; }
+	.live-portfolio-overview dt { font-size: 13px; }
+	.live-portfolio-overview small { font-size: 11px; }
+	.live-discovery-next { align-items: stretch; flex-direction: column; gap: 12px; padding: 16px; }
+	.live-portfolio-tabs { gap: 23px; }
+	.live-portfolio-tabs a { font-size: 15px; padding-block: 15px; }
+	.live-position-panel > .live-tabs { padding-inline: 20px; gap: 22px; }
+	.live-position-panel > .live-tabs > button { min-height: 48px; }
+	.live-order-card { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.live-holding-actions svg,
+	.live-portfolio-performance > summary svg { transition: none; }
+}

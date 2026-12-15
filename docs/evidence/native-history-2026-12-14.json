@@ -1,0 +1,1023 @@
+{
+  "schemaVersion": 1,
+  "kind": "native-event-replay-and-current-state-verification",
+  "sourceDigest": "d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7",
+  "verified": true,
+  "accountCount": 3,
+  "positionCount": 5,
+  "checkCount": 13,
+  "history": {
+    "identity": {
+      "schemaVersion": 1,
+      "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+      "chainId": "gaze-local",
+      "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+      "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+      "anchor": {
+        "height": "8",
+        "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+      }
+    },
+    "sourceDigest": "d6c02366e5b4bd00e0e24ebb25871b64b34927b6e54edc9025b124be21fd80f7",
+    "checks": [
+      {
+        "kind": "position",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+        "indexedThroughHeight": "90",
+        "observedCurrentReads": {
+          "position": {
+            "height": "90",
+            "time": "1797256834"
+          },
+          "vault": {
+            "height": "90",
+            "time": "1797256834"
+          },
+          "book": [
+            {
+              "observedHeight": "90",
+              "observedAt": "1797256834"
+            }
+          ]
+        },
+        "indexed": {
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+          "asOfHeight": "86",
+          "yesRaw": "0",
+          "noRaw": "0",
+          "collateralRaw": "0",
+          "yesCostBasisRaw": "0",
+          "noCostBasisRaw": "0",
+          "remainingCostBasisRaw": "0",
+          "realizedPnlRaw": "0",
+          "unrealizedPnlRaw": "0",
+          "markedShareValueRaw": "0",
+          "markedPositionValueRaw": "0",
+          "rewardsEarnedRaw": "0",
+          "gasFeeRaw": "2000000",
+          "storageDepositRaw": "10114300",
+          "storageRefundRaw": "0",
+          "chainCostAttributionComplete": true,
+          "basisKnown": true,
+          "reasons": [],
+          "method": "block-weighted-average-v1",
+          "accountingNotes": [
+            "Block-period weighted-average acquisition cost; not a tax statement.",
+            "Complete-set cost is split equally; an odd raw unit is assigned to YES.",
+            "Realized trading P&L excludes reward income, gas, and storage changes.",
+            "Unrealized P&L uses committed spot or gross settlement value; execution impact and future settlement fees are excluded.",
+            "Claiming already attributed proceeds or moving assets between wallet, vault, and book does not create profit."
+          ],
+          "active": false
+        },
+        "authoritative": {
+          "yes": "0",
+          "no": "0",
+          "collateral": "0",
+          "walletYes": "0",
+          "walletNo": "0",
+          "snapshot": {
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+            "height": "90",
+            "yes": {
+              "$rawBigInt": "0"
+            },
+            "no": {
+              "$rawBigInt": "0"
+            },
+            "collateral": {
+              "$rawBigInt": "0"
+            },
+            "containers": {},
+            "vault": {
+              "yes": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "no": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              }
+            }
+          }
+        },
+        "historicalPoints": 1,
+        "actualReceipts": 0
+      },
+      {
+        "kind": "position",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+        "indexedThroughHeight": "90",
+        "observedCurrentReads": {
+          "position": {
+            "height": "90",
+            "time": "1797256834"
+          },
+          "vault": {
+            "height": "90",
+            "time": "1797256834"
+          },
+          "book": [
+            {
+              "observedHeight": "90",
+              "observedAt": "1797256834"
+            }
+          ]
+        },
+        "indexed": {
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "asOfHeight": "89",
+          "yesRaw": "11895472",
+          "noRaw": "0",
+          "collateralRaw": "0",
+          "yesCostBasisRaw": "6000001",
+          "noCostBasisRaw": "0",
+          "remainingCostBasisRaw": "6000001",
+          "realizedPnlRaw": "-24893",
+          "unrealizedPnlRaw": "-17769",
+          "markedShareValueRaw": "5982232",
+          "markedPositionValueRaw": "5982232",
+          "rewardsEarnedRaw": "0",
+          "gasFeeRaw": "3130791",
+          "storageDepositRaw": "9670400",
+          "storageRefundRaw": "0",
+          "chainCostAttributionComplete": true,
+          "basisKnown": true,
+          "reasons": [],
+          "method": "block-weighted-average-v1",
+          "accountingNotes": [
+            "Block-period weighted-average acquisition cost; not a tax statement.",
+            "Complete-set cost is split equally; an odd raw unit is assigned to YES.",
+            "Realized trading P&L excludes reward income, gas, and storage changes.",
+            "Unrealized P&L uses committed spot or gross settlement value; execution impact and future settlement fees are excluded.",
+            "Claiming already attributed proceeds or moving assets between wallet, vault, and book does not create profit."
+          ],
+          "active": true
+        },
+        "authoritative": {
+          "yes": "11895472",
+          "no": "0",
+          "collateral": "0",
+          "walletYes": "11895472",
+          "walletNo": "0",
+          "snapshot": {
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+            "height": "90",
+            "yes": {
+              "$rawBigInt": "11895472"
+            },
+            "no": {
+              "$rawBigInt": "0"
+            },
+            "collateral": {
+              "$rawBigInt": "0"
+            },
+            "containers": {},
+            "vault": {
+              "yes": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "no": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              }
+            }
+          }
+        },
+        "historicalPoints": 4,
+        "actualReceipts": 3
+      },
+      {
+        "kind": "position",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+        "indexedThroughHeight": "90",
+        "observedCurrentReads": {
+          "position": {
+            "height": "90",
+            "time": "1797256834"
+          },
+          "vault": {
+            "height": "91",
+            "time": "1797256835"
+          },
+          "book": [
+            {
+              "observedHeight": "91",
+              "observedAt": "1797256835"
+            }
+          ]
+        },
+        "indexed": {
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+          "asOfHeight": "70",
+          "yesRaw": "32000000",
+          "noRaw": "32000000",
+          "collateralRaw": "1000000",
+          "yesCostBasisRaw": "15911766",
+          "noCostBasisRaw": "16000000",
+          "remainingCostBasisRaw": "31911766",
+          "realizedPnlRaw": "11766",
+          "unrealizedPnlRaw": "88234",
+          "markedShareValueRaw": "32000000",
+          "markedPositionValueRaw": "33000000",
+          "rewardsEarnedRaw": "1000000",
+          "gasFeeRaw": "16000000",
+          "storageDepositRaw": "17039100",
+          "storageRefundRaw": "340500",
+          "chainCostAttributionComplete": true,
+          "basisKnown": true,
+          "reasons": [],
+          "method": "block-weighted-average-v1",
+          "accountingNotes": [
+            "Block-period weighted-average acquisition cost; not a tax statement.",
+            "Complete-set cost is split equally; an odd raw unit is assigned to YES.",
+            "Realized trading P&L excludes reward income, gas, and storage changes.",
+            "Unrealized P&L uses committed spot or gross settlement value; execution impact and future settlement fees are excluded.",
+            "Claiming already attributed proceeds or moving assets between wallet, vault, and book does not create profit."
+          ],
+          "active": true
+        },
+        "authoritative": {
+          "yes": "32000000",
+          "no": "32000000",
+          "collateral": "1000000",
+          "walletYes": "31000000",
+          "walletNo": "30000000",
+          "snapshot": {
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+            "height": "90",
+            "yes": {
+              "$rawBigInt": "32000000"
+            },
+            "no": {
+              "$rawBigInt": "32000000"
+            },
+            "collateral": {
+              "$rawBigInt": "1000000"
+            },
+            "containers": {},
+            "vault": {
+              "yes": {
+                "shares": {
+                  "$rawBigInt": "1000000"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "200000"
+                }
+              },
+              "no": {
+                "shares": {
+                  "$rawBigInt": "2000000"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "800000"
+                }
+              }
+            }
+          }
+        },
+        "historicalPoints": 3,
+        "actualReceipts": 5
+      },
+      {
+        "kind": "transactions",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "count": 24,
+        "beforeCursor": null
+      },
+      {
+        "kind": "acceptance-account-presence",
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "positions": 3,
+        "transactions": 24
+      },
+      {
+        "kind": "position",
+        "account": "g18e22n23g462drp4pyszyl6e6mwxkaylthgeeq4",
+        "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+        "indexedThroughHeight": "90",
+        "observedCurrentReads": {
+          "position": {
+            "height": "91",
+            "time": "1797256835"
+          },
+          "vault": {
+            "height": "91",
+            "time": "1797256835"
+          },
+          "book": [
+            {
+              "observedHeight": "91",
+              "observedAt": "1797256835"
+            }
+          ]
+        },
+        "indexed": {
+          "account": "g18e22n23g462drp4pyszyl6e6mwxkaylthgeeq4",
+          "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+          "asOfHeight": "70",
+          "yesRaw": "0",
+          "noRaw": "11000000",
+          "collateralRaw": "0",
+          "yesCostBasisRaw": "0",
+          "noCostBasisRaw": "5500000",
+          "remainingCostBasisRaw": "5500000",
+          "realizedPnlRaw": "5400000",
+          "unrealizedPnlRaw": "-5500000",
+          "markedShareValueRaw": "0",
+          "markedPositionValueRaw": "0",
+          "rewardsEarnedRaw": "0",
+          "gasFeeRaw": "14000000",
+          "storageDepositRaw": "20197400",
+          "storageRefundRaw": "3503700",
+          "chainCostAttributionComplete": true,
+          "basisKnown": true,
+          "reasons": [],
+          "method": "block-weighted-average-v1",
+          "accountingNotes": [
+            "Block-period weighted-average acquisition cost; not a tax statement.",
+            "Complete-set cost is split equally; an odd raw unit is assigned to YES.",
+            "Realized trading P&L excludes reward income, gas, and storage changes.",
+            "Unrealized P&L uses committed spot or gross settlement value; execution impact and future settlement fees are excluded.",
+            "Claiming already attributed proceeds or moving assets between wallet, vault, and book does not create profit."
+          ],
+          "active": true
+        },
+        "authoritative": {
+          "yes": "0",
+          "no": "11000000",
+          "collateral": "0",
+          "walletYes": "0",
+          "walletNo": "11000000",
+          "snapshot": {
+            "account": "g18e22n23g462drp4pyszyl6e6mwxkaylthgeeq4",
+            "marketId": "d3401f4be6a78726a5481f2a2a2c798a262fa35734db1daf6a1d1a989ae33fcb",
+            "height": "91",
+            "yes": {
+              "$rawBigInt": "0"
+            },
+            "no": {
+              "$rawBigInt": "11000000"
+            },
+            "collateral": {
+              "$rawBigInt": "0"
+            },
+            "containers": {
+              "ask:0286fc8c45c83f27b54eaa1b81d0b0c4cf448d1a39dc1537dd5bc3bd790674e6": {
+                "side": "yes",
+                "bid": false,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "ask:5296f700e298e1124d2d63ba9bce27699e9f67852ef44a9420dfcd0dbb22d28c": {
+                "side": "yes",
+                "bid": false,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "ask:6ed1e44ce4d1f7fbac19d4a8c1412703621bd6d5ee8b312746c3f157514f52ac": {
+                "side": "no",
+                "bid": false,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "bid:13f02d8723c81626492e154cff6ecff3f0f1925936bfc86d0bee8cb02ca45833": {
+                "side": "no",
+                "bid": true,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "bid:4289e404b28bf6e88ac81719f3bea0d0cb949d9713b9eb0abe37a4ced5157568": {
+                "side": "no",
+                "bid": true,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "bid:597c6215bf36d7e884dac18d7baf5db0dd14bc84a386a79ce26655d61c92e3a9": {
+                "side": "yes",
+                "bid": true,
+                "inventory": {
+                  "$rawBigInt": "0"
+                },
+                "pending": {
+                  "$rawBigInt": "0"
+                }
+              }
+            },
+            "vault": {
+              "yes": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "no": {
+                "shares": {
+                  "$rawBigInt": "0"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              }
+            }
+          }
+        },
+        "historicalPoints": 3,
+        "actualReceipts": 5
+      },
+      {
+        "kind": "transactions",
+        "account": "g18e22n23g462drp4pyszyl6e6mwxkaylthgeeq4",
+        "count": 20,
+        "beforeCursor": null
+      },
+      {
+        "kind": "acceptance-account-presence",
+        "account": "g18e22n23g462drp4pyszyl6e6mwxkaylthgeeq4",
+        "positions": 1,
+        "transactions": 20
+      },
+      {
+        "kind": "position",
+        "account": "g1nr4wezwf63c3r4p0704924743syy93nww9ymj5",
+        "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+        "indexedThroughHeight": "90",
+        "observedCurrentReads": {
+          "position": {
+            "height": "91",
+            "time": "1797256835"
+          },
+          "vault": {
+            "height": "91",
+            "time": "1797256835"
+          },
+          "book": [
+            {
+              "observedHeight": "91",
+              "observedAt": "1797256835"
+            }
+          ]
+        },
+        "indexed": {
+          "account": "g1nr4wezwf63c3r4p0704924743syy93nww9ymj5",
+          "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+          "asOfHeight": "86",
+          "yesRaw": "20000000",
+          "noRaw": "20000000",
+          "collateralRaw": "0",
+          "yesCostBasisRaw": "10000000",
+          "noCostBasisRaw": "10000000",
+          "remainingCostBasisRaw": "20000000",
+          "realizedPnlRaw": "0",
+          "unrealizedPnlRaw": "0",
+          "markedShareValueRaw": "20000000",
+          "markedPositionValueRaw": "20000000",
+          "rewardsEarnedRaw": "0",
+          "gasFeeRaw": "5000000",
+          "storageDepositRaw": "4094200",
+          "storageRefundRaw": "0",
+          "chainCostAttributionComplete": true,
+          "basisKnown": true,
+          "reasons": [],
+          "method": "block-weighted-average-v1",
+          "accountingNotes": [
+            "Block-period weighted-average acquisition cost; not a tax statement.",
+            "Complete-set cost is split equally; an odd raw unit is assigned to YES.",
+            "Realized trading P&L excludes reward income, gas, and storage changes.",
+            "Unrealized P&L uses committed spot or gross settlement value; execution impact and future settlement fees are excluded.",
+            "Claiming already attributed proceeds or moving assets between wallet, vault, and book does not create profit."
+          ],
+          "active": true
+        },
+        "authoritative": {
+          "yes": "20000000",
+          "no": "20000000",
+          "collateral": "0",
+          "walletYes": "10000000",
+          "walletNo": "10000000",
+          "snapshot": {
+            "account": "g1nr4wezwf63c3r4p0704924743syy93nww9ymj5",
+            "marketId": "83e77f8acc2c848913ad460286420d5827fad5adcbff6b1c86f21c31f7cf581f",
+            "height": "91",
+            "yes": {
+              "$rawBigInt": "20000000"
+            },
+            "no": {
+              "$rawBigInt": "20000000"
+            },
+            "collateral": {
+              "$rawBigInt": "0"
+            },
+            "containers": {},
+            "vault": {
+              "yes": {
+                "shares": {
+                  "$rawBigInt": "10000000"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              },
+              "no": {
+                "shares": {
+                  "$rawBigInt": "10000000"
+                },
+                "proceeds": {
+                  "$rawBigInt": "0"
+                },
+                "rewards": {
+                  "$rawBigInt": "0"
+                }
+              }
+            }
+          }
+        },
+        "historicalPoints": 1,
+        "actualReceipts": 0
+      },
+      {
+        "kind": "transactions",
+        "account": "g1nr4wezwf63c3r4p0704924743syy93nww9ymj5",
+        "count": 6,
+        "beforeCursor": null
+      },
+      {
+        "kind": "acceptance-account-presence",
+        "account": "g1nr4wezwf63c3r4p0704924743syy93nww9ymj5",
+        "positions": 1,
+        "transactions": 6
+      },
+      {
+        "kind": "historical-query-limit",
+        "requestedHeight": "3",
+        "reportedHeaderHeight": "92",
+        "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+        "changedFields": [
+          "reserveYesRaw",
+          "reserveNoRaw"
+        ],
+        "actualHistoricalEventCheckpoint": {
+          "height": "3",
+          "timestamp": "2026-12-14T14:00:18.173760667Z",
+          "spotYesBps": 5000,
+          "reserveYesRaw": "1000000000",
+          "reserveNoRaw": "1000000000",
+          "resolved": false,
+          "outcome": null,
+          "source": "committed-state"
+        },
+        "requestedState": {
+          "reserveYesRaw": "994129422",
+          "reserveNoRaw": "1006024894",
+          "resolved": false,
+          "observedHeight": "92",
+          "observedAt": "1797256836"
+        },
+        "currentState": {
+          "reserveYesRaw": "994129422",
+          "reserveNoRaw": "1006024894",
+          "resolved": false,
+          "observedHeight": "92",
+          "observedAt": "1797256836"
+        },
+        "historicalRequestReturnsCurrent": true,
+        "semantics": "VM realm objects are current-only. History is reconstructed from immutable execution checkpoints."
+      },
+      {
+        "kind": "current-state-consistency",
+        "indexedThroughHeight": "90",
+        "checkedThroughHeight": "92",
+        "interveningTransactions": 0
+      }
+    ],
+    "status": {
+      "identity": {
+        "schemaVersion": 1,
+        "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+        "chainId": "gaze-local",
+        "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+        "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+        "anchor": {
+          "height": "8",
+          "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+        }
+      },
+      "coverage": {
+        "fromHeight": "1",
+        "throughHeight": "90",
+        "chainHeight": "90",
+        "continuous": true,
+        "caughtUp": true,
+        "gaps": [],
+        "updatedAt": "2026-12-14T14:00:35.719Z"
+      },
+      "indexedTransactions": 43,
+      "indexedMarkets": 3,
+      "indexedAccounts": 3,
+      "accountingMethod": "block-weighted-average-v1",
+      "balanceAuthority": "configured-gno-rpc"
+    },
+    "reconciliationStart": {
+      "chainId": "gaze-local",
+      "height": "90",
+      "time": "2026-12-14T14:00:34.991813377Z",
+      "catchingUp": false,
+      "version": "develop"
+    },
+    "verified": true
+  },
+  "deploymentPreflight": {
+    "startedAt": "2026-12-14T14:00:39.713Z",
+    "completedAt": "2026-12-14T14:00:40.158Z",
+    "status": "passed",
+    "chainMutation": false,
+    "walletRequested": false,
+    "checks": [
+      {
+        "id": "manifest",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+          "chainId": "gaze-local",
+          "rpcUrl": "http://127.0.0.1:55331",
+          "anchor": {
+            "height": "8",
+            "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+          },
+          "declaredProtocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+          "declaredGnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+          "realms": {
+            "router": "gno.land/r/gauge/router",
+            "pamm": "gno.land/r/gauge/pamm",
+            "shares": "gno.land/r/gauge/shares",
+            "orderbook": "gno.land/r/gauge/orderbook"
+          }
+        }
+      },
+      {
+        "id": "deployment_abi_anchor",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "status": {
+            "chainId": "gaze-local",
+            "height": "94",
+            "time": "2026-12-14T14:00:38.431222661Z",
+            "catchingUp": false,
+            "version": "develop"
+          },
+          "qevalJson": true,
+          "anchorVerified": true,
+          "canSign": true,
+          "note": "Observed API/runtime metadata; manifest revision strings are not remote executable attestations."
+        }
+      },
+      {
+        "id": "consensus_gas_limit",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "maxGasRaw": "10000000000"
+        }
+      },
+      {
+        "id": "native_gas_price",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "gasRaw": "1000",
+          "priceRaw": "1"
+        }
+      },
+      {
+        "id": "bounded_market_views",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "total": 3,
+          "checkedCount": 1,
+          "market": {
+            "id": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+            "yesId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+            "noId": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1",
+            "title": "Gaze Live AMM reference",
+            "creator": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "resolver": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "collateralDenom": "ugnot",
+            "closeTime": "1797861618",
+            "resolved": false,
+            "outcome": null,
+            "open": true,
+            "bootstrapped": true,
+            "feeId": "30",
+            "spotYesBps": 5029,
+            "feeBps": 75,
+            "resolverFeeBps": 0,
+            "reserveYes": "994129422",
+            "reserveNo": "1006024894",
+            "vaultYes": "0",
+            "vaultNo": "0",
+            "book": {
+              "yes": {
+                "asks": [],
+                "bids": []
+              },
+              "no": {
+                "asks": [],
+                "bids": []
+              }
+            },
+            "observedHeight": "94",
+            "observedAt": "1797256838"
+          },
+          "nextOffset": 1,
+          "historicalStateClaimed": false
+        }
+      },
+      {
+        "id": "known_included_native_transaction",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "hash": "D81C807B3135FAC570FB0872D78FD5E10B48486E087458E69E7C9275D289E351",
+          "height": "89",
+          "success": true,
+          "gasWantedRaw": "130790723",
+          "gasUsedRaw": "104624588",
+          "signedFeeRaw": "130791",
+          "nativeCalls": [
+            {
+              "type": "/vm.m_call",
+              "value": {
+                "caller": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                "send": "1000000ugnot",
+                "max_deposit": "27800ugnot",
+                "pkg_path": "gno.land/r/gauge/router",
+                "func": "BuyWithPolicy",
+                "args": [
+                  "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+                  "true",
+                  "1000000",
+                  "1",
+                  "9999",
+                  "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                  "false",
+                  "1797257433"
+                ]
+              }
+            }
+          ],
+          "eventCount": 14
+        }
+      },
+      {
+        "id": "bounded_position_vault_maker_views",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "position": {
+            "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "walletYes": "11895472",
+            "walletNo": "0",
+            "vaultYes": "0",
+            "vaultNo": "0",
+            "claimable": "0",
+            "pendingYes": "0",
+            "pendingNo": "0",
+            "claimableProceeds": "0",
+            "rewards": "0",
+            "accountingComplete": true,
+            "accountingReason": null,
+            "cooldownRemaining": "0",
+            "unlockAt": "0",
+            "hasYesDeposit": false,
+            "hasNoDeposit": false,
+            "hasUnrealizedReward": false,
+            "book": [],
+            "bookTruncated": false,
+            "observedHeight": "94",
+            "observedAt": "1797256838"
+          },
+          "vaultAccounting": {
+            "accountingComplete": true,
+            "claimable": "0",
+            "proceeds": "0",
+            "rewards": "0",
+            "yes": {
+              "accountingComplete": true,
+              "claimable": "0",
+              "proceeds": "0",
+              "rewards": "0"
+            },
+            "no": {
+              "accountingComplete": true,
+              "claimable": "0",
+              "proceeds": "0",
+              "rewards": "0"
+            },
+            "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "accountingReason": null,
+            "cooldownRemaining": "0",
+            "unlockAt": "0",
+            "observedHeight": "94",
+            "observedAt": "1797256838"
+          },
+          "makers": {
+            "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "positions": [],
+            "nextCursor": null,
+            "hasMore": false,
+            "observedHeight": "94",
+            "observedAt": "1797256838"
+          },
+          "source": "included-native-call-and-explicit-overrides",
+          "historicalStateClaimed": false,
+          "makerPageLimit": 1
+        }
+      },
+      {
+        "id": "native_transaction_simulation",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "query": ".app/simulate",
+          "signed": false,
+          "broadcast": false,
+          "summary": {
+            "observedStartHeight": "94",
+            "observedHeight": "94",
+            "recommendedGasWantedRaw": "130047104",
+            "recommendedFeeRaw": "130048",
+            "recommendedStorageCapRaw": "10400",
+            "consensusGasLimitRaw": "10000000000",
+            "success": true,
+            "gasUsedRaw": "104029723",
+            "storageDepositRaw": "200",
+            "storageRefundRaw": "0"
+          }
+        }
+      },
+      {
+        "id": "rpc_browser_cors",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "origin": "http://localhost:4321",
+          "credentials": "omit",
+          "optionsStatus": 204,
+          "postStatus": 200,
+          "allowOrigin": "*",
+          "allowMethods": "POST",
+          "allowHeaders": "content-type",
+          "postAllowOrigin": "*"
+        }
+      },
+      {
+        "id": "configured_history_service",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "identity": {
+            "schemaVersion": 1,
+            "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+            "chainId": "gaze-local",
+            "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+            "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+            "anchor": {
+              "height": "8",
+              "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+            }
+          },
+          "coverage": {
+            "fromHeight": "1",
+            "throughHeight": "94",
+            "chainHeight": "94",
+            "continuous": true,
+            "caughtUp": true,
+            "gaps": [],
+            "updatedAt": "2026-12-14T14:00:39.866Z"
+          },
+          "indexedTransactions": 43,
+          "indexedMarkets": 3,
+          "indexedAccounts": 3,
+          "accountingMethod": "block-weighted-average-v1",
+          "balanceAuthority": "configured-gno-rpc"
+        }
+      },
+      {
+        "id": "history_browser_cors",
+        "required": true,
+        "status": "passed",
+        "details": {
+          "origin": "http://localhost:4321",
+          "method": "GET",
+          "path": "/v1/status",
+          "status": 200,
+          "allowOrigin": "http://localhost:4321"
+        }
+      }
+    ],
+    "missingRequiredChecks": [],
+    "limitations": [
+      "Passing observed RPC capabilities does not attest the remote binary or verify a browser-wallet signature.",
+      "Native simulation runs in temporary state; inclusion, future fees and state changes still require execution verification.",
+      "CORS checks inspect HTTP responses for the supplied origin; a real browser and Adena round trip remain a separate acceptance gate.",
+      "This tool does not establish namespace ownership, package publication rights, production configuration approval, or elapsed vault cooldown acceptance.",
+      "Historical query heights are not assumed to provide versioned Gno VM objects. History completeness is evaluated through the configured history service."
+    ]
+  },
+  "scope": [
+    "Pinned local Gno, native disposable fixture signing and exact included transactions.",
+    "Event-derived historical state; current-only queries independently reconcile positions.",
+    "No real Adena browser-signature or public Onyx acceptance claim.",
+    "Timed vault fixture initialized; real history/cooldown elapsed acceptance remains pending."
+  ],
+  "regressionValidation": {
+    "suite": "tests/live-history.test.ts + tests/live-history-replay.test.ts",
+    "passedTests": 30,
+    "assertions": 162,
+    "nativeFixture": "tests/fixtures/live/native/history-replay.json",
+    "originalIncludedTransactions": 43,
+    "originalHashRecomputations": 43
+  }
+}

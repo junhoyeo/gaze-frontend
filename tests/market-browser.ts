@@ -5,7 +5,8 @@ import type { Account } from '../src/app/trading';
 
 // Run against a preview of the static build, in a fresh browser profile.
 const origin = new URL(process.argv[2] ?? 'http://localhost:4321').origin;
-const browser = await chromium.launch();
+const launchArgs = process.env.CHROMIUM_ARGS ? JSON.parse(process.env.CHROMIUM_ARGS) as string[] : undefined;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: launchArgs });
 const page = await browser.newPage({ viewport: { width: 1360, height: 850 } });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));

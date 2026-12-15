@@ -4,6 +4,7 @@ import { book, quote, availableCash, availableShares, place, type Draft, type Qu
 import type { Contract, Direction, Market, Outcome } from './market';
 import type { Desk } from './useDesk';
 import { dayLabel, hundredths, money, number, sideName } from './format';
+import { OutcomeSelector, QuickAmounts, TradeCard, TradeDirectionTabs } from './TradeCard';
 
 export interface Intent {
 	contractId: string;
@@ -151,11 +152,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 	const receiptTitle = q.resting ? (q.filled ? 'Partially filled' : 'Limit order placed') : 'Order filled';
 	const buttonText = buying ? 'Buy' : 'Sell';
 	return (
-		<section
-			ref={panel}
-			className={`ticket ${outcome === 'yes' ? 'positive' : 'negative'}`}
-			aria-label="Order ticket"
-		>
+		<TradeCard elementRef={panel} outcome={outcome}>
 			{receipt ? (
 				<div className="receipt">
 					<span className="success-icon">
@@ -223,18 +220,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 							</button>
 						) : (
 							<>
-								<div className="trade-tabs">
-									{(['buy', 'sell'] as const).map((action) => (
-										<button
-											key={action}
-											type="button"
-											aria-pressed={direction === action}
-											onClick={() => setKind(action)}
-										>
-											{action === 'buy' ? 'Buy' : 'Sell'}
-										</button>
-									))}
-								</div>
+								<TradeDirectionTabs direction={direction} onChange={setKind} />
 								<label className="picker">
 									<select
 										aria-label="Order type"
@@ -279,26 +265,11 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 						)}
 						{!review && (
 							<>
-								<div className="select-side">
-									{(['yes', 'no'] as const).map((o) => {
-										const rate = buying ? c[o] : 100 - c[o === 'yes' ? 'no' : 'yes'];
-										return (
-											<button
-												key={o}
-												type="button"
-												className={o}
-												aria-pressed={o === outcome}
-												onClick={() => {
-													if (o === outcome) return;
-													changePrice(money(rate));
-													select({ direction, outcome: o, contractId: c.id });
-												}}
-											>
-												{sideName(o)} <b>{money(rate)}</b>
-											</button>
-										);
-									})}
-								</div>
+								<OutcomeSelector outcome={outcome} labels={{ yes: 'Yes', no: 'No' }} prices={{ yes: money(buying ? c.yes : 100 - c.no), no: money(buying ? c.no : 100 - c.yes) }} onChange={o => {
+									if (o === outcome) return;
+									changePrice(money(buying ? c[o] : 100 - c[o === 'yes' ? 'no' : 'yes']));
+									select({ direction, outcome: o, contractId: c.id });
+								}} />
 								{limitOrder && (
 									<div className="amount-input">
 										<label htmlFor="limit-price">Limit price</label>
@@ -345,18 +316,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 									/>
 									{budget && <span>GNOT</span>}
 								</div>
-								<div className="shortcuts">
-									{[1, 10, 50, 100, 0].map((value) => (
-										<button
-											key={value}
-											type="button"
-											disabled={!desk.ready || (!buying && held === 0) || (value === 0 && maximum === 0)}
-											onClick={() => quick(value)}
-										>
-											{value ? `+${value}` : 'Max'}
-										</button>
-									))}
-								</div>
+								<QuickAmounts onChoose={quick} disabled={value => !desk.ready || (!buying && held === 0) || (value === 0 && maximum === 0)} />
 								<div className="available">
 									<span>Available</span>
 									<span>
@@ -449,6 +409,6 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 					</div>
 				</form>
 			)}
-		</section>
+		</TradeCard>
 	);
 }

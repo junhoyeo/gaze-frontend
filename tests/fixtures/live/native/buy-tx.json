@@ -1,0 +1,94 @@
+{
+  "jsonrpc": "2.0",
+  "id": "buy-tx",
+  "result": {
+    "hash": "GE8EMsJfl9boTrAOrlbZ30zJxR6vvfZhqZ38H09TwAI=",
+    "height": "105",
+    "index": 0,
+    "tx_result": {
+      "ResponseBase": {
+        "Error": null,
+        "Data": "KCYoc3RydWN0eyhhcnJheVsoMTk4Mjc0NjIgdWludDY0KSwoMCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KV0gWzRddWludDY0KX0gZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KSAqZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KQooJihzdHJ1Y3R7KGFycmF5WygwIHVpbnQ2NCksKDAgdWludDY0KSwoMCB1aW50NjQpLCgwIHVpbnQ2NCldIFs0XXVpbnQ2NCl9IGduby5sYW5kL3Avb25ibG9jL3VpbnQyNTYvdjAuVWludCkgKmduby5sYW5kL3Avb25ibG9jL3VpbnQyNTYvdjAuVWludCkKKDAgaW50KQooImFtbSIgc3RyaW5nKQoK",
+        "Events": [
+          {
+            "@type": "/bank.TransferEvent",
+            "from": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+            "to": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53",
+            "coins": "10000000ugnot"
+          },
+          {
+            "@type": "/bank.TransferEvent",
+            "from": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53",
+            "to": "g1h8qwj0py9u2uhrgvjszkky5g507flmwk4kuywy",
+            "coins": "10000000ugnot"
+          },
+          {
+            "@type": "/bank.TransferEvent",
+            "from": "g1h8qwj0py9u2uhrgvjszkky5g507flmwk4kuywy",
+            "to": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53",
+            "coins": "10000000ugnot"
+          },
+          {
+            "@type": "/bank.TransferEvent",
+            "from": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53",
+            "to": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr",
+            "coins": "10000000ugnot"
+          },
+          {
+            "@type": "/tm.Event",
+            "type": "Bought",
+            "attrs": [
+              {
+                "key": "to",
+                "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+              },
+              {
+                "key": "id",
+                "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+              },
+              {
+                "key": "amount",
+                "value": "19827462"
+              }
+            ],
+            "pkg_path": "gno.land/r/gauge/pamm"
+          },
+          {
+            "@type": "/tm.Event",
+            "type": "TradeReceipt",
+            "attrs": [
+              {
+                "key": "receipt",
+                "value": "{\"schemaVersion\":1,\"kind\":\"receipt\",\"action\":\"buy\",\"marketId\":\"9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277\",\"account\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"recipient\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"buyYes\":true,\"allowVaultMint\":false,\"inputRaw\":\"10000000\",\"minimumOutputRaw\":\"19629187\",\"refundRaw\":\"0\",\"desiredSharesRaw\":\"19827462\",\"oppositeVaultSharesRaw\":\"0\",\"deadline\":\"1797236920\",\"observedHeight\":\"105\",\"observedAt\":\"1797236319\",\"bookLimitBps\":9999,\"feeBps\":75,\"resolverFeeBps\":0,\"feesRaw\":null,\"chainFeesExcluded\":true,\"routes\":[{\"venue\":\"book\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"vault\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"amm\",\"collateralRaw\":\"10000000\",\"sharesRaw\":\"19827462\"},{\"venue\":\"mint\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"}],\"unavailableReasons\":[{\"venue\":\"book\",\"reason\":\"no-fill-at-eligible-levels\"},{\"venue\":\"vault\",\"reason\":\"no-sellable-inventory\"}],\"vault\":{\"oppositeIsYes\":false,\"oppositeSharesRaw\":\"0\",\"previousUnlockAt\":\"0\",\"unlockAt\":\"0\",\"cooldownSeconds\":\"0\",\"extendsCooldown\":false}}"
+              }
+            ],
+            "pkg_path": "gno.land/r/gauge/router"
+          },
+          {
+            "@type": "/tm.StorageDepositEvent",
+            "bytes_delta": "1074",
+            "fee_delta": "107400ugnot",
+            "pkg_path": "gno.land/r/gauge/amm"
+          },
+          {
+            "@type": "/tm.StorageDepositEvent",
+            "bytes_delta": "636",
+            "fee_delta": "63600ugnot",
+            "pkg_path": "gno.land/r/gauge/router"
+          },
+          {
+            "@type": "/tm.StorageDepositEvent",
+            "bytes_delta": "3507",
+            "fee_delta": "350700ugnot",
+            "pkg_path": "gno.land/r/gauge/shares"
+          }
+        ],
+        "Log": "msg:0,success:true,log:,events:[]",
+        "Info": ""
+      },
+      "GasWanted": "1000000000",
+      "GasUsed": "92259398"
+    },
+    "tx": "Cp8CCgovdm0ubV9jYWxsEpACCihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1Eg0xMDAwMDAwMHVnbm90Gg4xMDAwMDAwMDB1Z25vdCIXZ25vLmxhbmQvci9nYXVnZS9yb3V0ZXIqDUJ1eVdpdGhQb2xpY3kyQDkzMzBkNzAxY2VjMzRmYTA2ODFjNGMxYzY5OGM5OTZiNWE2OGUzNTE2NTZjYjU0YmI0MDJhNmI3ZmQ3NzAyNzcyBHRydWUyCDEwMDAwMDAwMggxOTYyOTE4NzIEOTk5OTIoZzFqZzhtdHV0dTlraGhmd2M0bnhtdWhjcGZ0ZjBwYWpkaGZ2c3FmNTIFZmFsc2UyCjE3OTcyMzY5MjASFAiAqNa5BxIMMTAwMDAwMHVnbm90Gn4KOgoTL3RtLlB1YktleVNlY3AyNTZrMRIjCiED4WE22xceMt9ImTWUHwVuIviYY+NznQq3zUnsQoOcnbISQPEZyi/Tvez3Nklo/MCZbyfS/dJXYUwuIZxDE70pVG/WGP+UujD4ir+UatRsQQTgE6svSFPp2BrY/wa0aXM+PTU="
+  }
+}

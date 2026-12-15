@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { DialogFrame } from './DialogFrame';
 import {
 	ArrowDownRight,
 	ArrowUpRight,
@@ -16,7 +17,6 @@ import {
 	Smartphone,
 	Sun,
 	Trophy,
-	X,
 } from 'lucide-react';
 import type { Market } from './market';
 
@@ -71,43 +71,6 @@ export function Change({ value }: { value: number }) {
 	);
 }
 
-export function Modal({
-	title,
-	close,
-	children,
-	className = '',
-}: {
-	title: string;
-	close: () => void;
-	children: ReactNode;
-	className?: string;
-}) {
-	const ref = useRef<HTMLDialogElement>(null);
-	useLayoutEffect(() => {
-		const el = ref.current!;
-		el.showModal();
-		el.querySelector<HTMLInputElement>('[data-focus]')?.focus();
-		return () => el.close();
-	}, []);
-	return (
-		<dialog
-			ref={ref}
-			aria-label={title}
-			className={`modal ${className}`}
-			onCancel={close}
-			onClick={(e) => {
-				if (e.target === e.currentTarget) close();
-			}}
-		>
-			<div className="modal-body">
-				<div className="modal-head">
-					<h2>{title}</h2>
-					<button type="button" className="icon-btn" aria-label="Close" onClick={close}>
-						<X />
-					</button>
-				</div>
-				{children}
-			</div>
-		</dialog>
-	);
+export function Modal({ title, close, children, className = '' }: { title: string; close: () => void; children: ReactNode; className?: string }) {
+	return <DialogFrame title={title} close={close} className={className}>{children}</DialogFrame>;
 }

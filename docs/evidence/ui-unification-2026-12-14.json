@@ -1,0 +1,454 @@
+{
+  "kind": "built-frontend-ui-validation",
+  "baselineCommit": "fab0b2979591da97145266c2a136dbd58ea5ddfc",
+  "realWalletSigning": false,
+  "gnoExecution": false,
+  "sourceScope": "Practice/Live UI unification follow-up",
+  "unitTests": {
+    "passed": 168,
+    "failed": 0,
+    "assertions": 1329,
+    "files": 12
+  },
+  "astroCheck": {
+    "files": 94,
+    "errors": 0,
+    "warnings": 0,
+    "informationalHints": 36
+  },
+  "build": {
+    "pages": 37,
+    "assetsSha256": {
+      "_astro/AppHeader.Tk_8aMBI.js": "3fbe94310369f7159c32e217013804b6ee7bd8477fe15ef12be4b47613665aeb",
+      "_astro/Glass.astro_astro_type_script_index_0_lang.DPTEbg3E.js": "5c6412f9e427a396c190b0313db870ca03d3f2f45ee411e19b1be9a4b99482f7",
+      "_astro/LiveApp.CPj_zsSS.js": "cc18a43191db0f5aa2eb34ae2c85c071a417116ee0e30fcdb7217414c998c329",
+      "_astro/MarketApp.Cio2onSF.js": "825eaa12ffd5fc721546a8426dd4721dbf21154a7e4e9ba1aa597505fefcf820",
+      "_astro/_id_.BNLSuGWh.css": "7debcf703da095f6d0c09083bf85f32f7cf4d4ab16f12179e752c088ce5ae4a2",
+      "_astro/_view_.BOiCWvC_.css": "ec8c7dff8bece205a92acbbd38194ec0f179f3579e565508e06ee90fb2bf8f8d",
+      "_astro/app.D4cp9q5N.css": "1d1aa5243b58c306b72188945ae18ee75f950fb10a8e0e6ab50b2f3081f80e51",
+      "_astro/client.5Pk1CMlE.js": "2ca5e336de00364e90a14d3a5d31a8ca8b5be667606e0e866b067b59418d4cba",
+      "_astro/react-dom.CPRH4j0q.js": "63a5c87aaca11b0f12d74407329c9b328b20cd40e73020c3dd22e72f48f294c2",
+      "_astro/react.LiK99acA.js": "24c97af8971e8760525405f1501f1ebd64688c1aa89f0384100a96dd219ea9c3"
+    }
+  },
+  "liveBrowser": {
+    "checks": [
+      "Committed price chart supports keyboard-selected exact block observations",
+      "Desktop live market: no automated WCAG A/AA violations",
+      "Mobile chart-first market: no automated WCAG A/AA violations",
+      "Mobile shared trade sheet: no automated WCAG A/AA violations",
+      "Shared mobile sheet preserves one exact-input ticket and quote across close/reopen and desktop resize; chart stays first at 820/390px",
+      "Quick amount increments retain six-decimal bigint precision without any wallet dispatch",
+      "Desktop review \u2192 mobile resize \u2192 close restores focus to the visible Trade trigger without losing input or signing",
+      "Failed and unavailable native simulations block signing; retry recomputes the review without broadcasting",
+      "Adena request carries exact native input, storage cap, and false mint policy; confirmed view consumes an execution receipt",
+      "Changing an input invalidates the previously displayed quote",
+      "Native simulation binds the exact wallet calls, memo, fee, gas and storage caps; the same request is simulated again before dispatch",
+      "Indexed complete acquisition history displays exact cost basis and separately labeled fees",
+      "Buy \u2192 partial sale \u2192 reload reconstructs exact 60.000003 YES and 0.000007 NO from RPC, ignoring practice storage",
+      "Ambiguous opposite-side sale residuals display unknown basis instead of fabricated profit",
+      "Mobile Sell NO and Sell YES deep links open one correctly selected sheet without quoting, simulating, or dispatching a wallet transaction",
+      "Mobile Buy + vault review: no automated WCAG A/AA violations",
+      "Buy + vault requires explicit opposite-side and cooldown consent; native mint credits the displayed wallet and vault assets",
+      "A rejection response retains its request across reload; clearing it requires explicit wallet-inspection acknowledgment and never sends a replacement",
+      "Mobile recovered activity: no automated WCAG A/AA violations",
+      "Interrupted lookup stays unknown; reload and recovery query the original hash without another wallet request",
+      "Mobile hashless request recovery: no automated WCAG A/AA violations",
+      "Hashless signing attempts survive reload; a different same-account transaction is rejected; the matching hash verifies native bytes and memo without another signature",
+      "A popup-close rejection after accepted submission remains unresolved across reload and recovers by its exact hash without another signature",
+      "Mobile live portfolio: no automated WCAG A/AA violations",
+      "Maker pagination loads every current-state cursor page and exposes a changing observed block range; vault categories remain separate under one cooldown-aware claim",
+      "Desktop indexed account history: no automated WCAG A/AA violations",
+      "Mobile indexed account history: no automated WCAG A/AA violations",
+      "Activity shows included native history and exact fees alongside browser-local pending recovery",
+      "No uncaught browser errors or horizontal overflow at 1440px and 390px"
+    ],
+    "screenshots": [
+      "01-live-desktop-market.png",
+      "14-live-mobile-market.png",
+      "15-live-mobile-trade-sheet.png",
+      "02-live-buy-review.png",
+      "13-live-native-simulation.png",
+      "10-live-known-cost-basis.png",
+      "03-live-partial-sale-receipt.png",
+      "04-live-reloaded-portfolio.png",
+      "05-live-mobile-buy-vault-review.png",
+      "06-live-mobile-vault-position.png",
+      "07-live-mobile-recovered-transaction.png",
+      "08-live-desktop-unresolved-request.png",
+      "09-live-mobile-hashless-recovery.png",
+      "11-live-vault-proceeds-and-rewards.png",
+      "12-live-indexed-account-history.png"
+    ],
+    "violations": [],
+    "browserErrors": [],
+    "queryErrors": []
+  },
+  "practiceBrowser": {
+    "result": "pass",
+    "automatedAccessibilityStates": [
+      "event",
+      "order book",
+      "receipt",
+      "mobile holdings",
+      "mobile sell ticket",
+      "mobile directory"
+    ],
+    "errors": [],
+    "scope": "Existing buy, limit placement/cancellation, mobile partial sale, keyboard/focus and overflow assertions"
+  },
+  "comparison": {
+    "screenshots": [
+      "01-practice-market-desktop.png",
+      "02-live-market-desktop.png",
+      "03-practice-browse-desktop.png",
+      "04-live-browse-desktop.png",
+      "05-practice-portfolio-desktop.png",
+      "06-live-portfolio-desktop.png",
+      "07-practice-market-mobile.png",
+      "08-live-market-mobile.png",
+      "09-practice-ticket-mobile.png",
+      "10-live-ticket-mobile.png",
+      "11-live-first-visit-desktop.png"
+    ],
+    "errors": [],
+    "measurements": [
+      {
+        "name": "01-practice-market-desktop",
+        "route": "/app/",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 187,
+            "y": 198.234375,
+            "width": 524.578125,
+            "height": 32.53125,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "28.8px"
+          }
+        ],
+        "chart": [
+          {
+            "x": 84,
+            "y": 274,
+            "width": 828.640625,
+            "height": 301,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "ticket": [
+          {
+            "x": 976,
+            "y": 160,
+            "width": 380,
+            "height": 619.296875,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ]
+      },
+      {
+        "name": "02-live-market-desktop",
+        "route": "/app/live/market/?id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 187,
+            "y": 198.234375,
+            "width": 670.640625,
+            "height": 32.53125,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "28.8px"
+          }
+        ],
+        "chart": [
+          {
+            "x": 84,
+            "y": 309,
+            "width": 828.640625,
+            "height": 418,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          },
+          {
+            "x": 84,
+            "y": 309,
+            "width": 828.640625,
+            "height": 301,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "ticket": [
+          {
+            "x": 976,
+            "y": 160,
+            "width": 380,
+            "height": 725.875,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ]
+      },
+      {
+        "name": "03-practice-browse-desktop",
+        "route": "/app/markets/",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 84,
+            "y": 164,
+            "width": 292.25,
+            "height": 37.390625,
+            "font": "Goldman, \"Geist Variable\", sans-serif",
+            "fontSize": "34px"
+          }
+        ],
+        "chart": [],
+        "ticket": []
+      },
+      {
+        "name": "04-live-browse-desktop",
+        "route": "/app/live/markets/",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 84,
+            "y": 164,
+            "width": 212.6875,
+            "height": 37.390625,
+            "font": "Goldman, \"Geist Variable\", sans-serif",
+            "fontSize": "34px"
+          }
+        ],
+        "chart": [],
+        "ticket": []
+      },
+      {
+        "name": "05-practice-portfolio-desktop",
+        "route": "/app/portfolio/",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 84,
+            "y": 164,
+            "width": 144.765625,
+            "height": 37.390625,
+            "font": "Goldman, \"Geist Variable\", sans-serif",
+            "fontSize": "34px"
+          }
+        ],
+        "chart": [],
+        "ticket": []
+      },
+      {
+        "name": "06-live-portfolio-desktop",
+        "route": "/app/live/portfolio/",
+        "viewport": {
+          "width": 1440,
+          "height": 1040
+        },
+        "documentWidth": 1440,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1440,
+            "height": 122,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "15px"
+          }
+        ],
+        "title": [
+          {
+            "x": 84,
+            "y": 164,
+            "width": 144.765625,
+            "height": 37.390625,
+            "font": "Goldman, \"Geist Variable\", sans-serif",
+            "fontSize": "34px"
+          }
+        ],
+        "chart": [],
+        "ticket": []
+      },
+      {
+        "name": "07-practice-market-mobile",
+        "route": "/app/",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "documentWidth": 390,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 111,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ],
+        "title": [
+          {
+            "x": 15,
+            "y": 195,
+            "width": 360,
+            "height": 59.1875,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "25.74px"
+          }
+        ],
+        "chart": [
+          {
+            "x": 15,
+            "y": 266.1875,
+            "width": 360,
+            "height": 229,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ],
+        "ticket": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ]
+      },
+      {
+        "name": "08-live-market-mobile",
+        "route": "/app/live/market/?id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "documentWidth": 390,
+        "header": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 390,
+            "height": 111,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ],
+        "title": [
+          {
+            "x": 15,
+            "y": 195,
+            "width": 360,
+            "height": 59.1875,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "25.74px"
+          }
+        ],
+        "chart": [
+          {
+            "x": 15,
+            "y": 314.1875,
+            "width": 360,
+            "height": 339,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          },
+          {
+            "x": 15,
+            "y": 314.1875,
+            "width": 360,
+            "height": 229,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ],
+        "ticket": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "font": "\"Geist Variable\", system-ui, sans-serif",
+            "fontSize": "16px"
+          }
+        ]
+      }
+    ]
+  }
+}

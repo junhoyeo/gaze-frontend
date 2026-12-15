@@ -1,0 +1,57 @@
+{
+  "recordedDate": "2026-12-14",
+  "status": "browser-startup-blocked",
+  "walletRelease": {
+    "version": "1.24.0",
+    "revision": "1b6d371c9ee72d864e380438e2a6ae5daa5cc5c3",
+    "zipSha256": "ce31b12ac64ee19c4fad8abc8f039b3b9a1e80879dee12143a8c5ea4955d5fe8",
+    "download": "https://github.com/onbloc/adena-wallet/releases/download/adena-wallet/extension-v1.24.0/adena-extension-v1.24.0.zip"
+  },
+  "extensionArchiveVerified": true,
+  "extensionLoaded": false,
+  "realWalletSigningVerified": false,
+  "browserVersion": "Google Chrome for Testing 159.0.8154.6",
+  "browserArchiveSource": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-linux64.zip",
+  "browserArchiveSha256": "370601106c1b5619aae5f06f7a3fdc60836486135934779461e2a208d777f596",
+  "blocker": {
+    "component": "Chrome process singleton",
+    "operation": "AF_UNIX socket creation",
+    "error": "Operation not permitted",
+    "errno": "EPERM",
+    "platformRestrictionBypassed": false,
+    "stage": "before any extension or page loaded"
+  },
+  "preflight": {
+    "deploymentVerified": true,
+    "protocolRevision": "88619ac0a2e5b87b8b2f36b5a8d4c3e027a7f9bc",
+    "chainId": "gaze-local",
+    "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+    "toolchain": {
+      "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+      "goVersion": "go1.25.9",
+      "binaries": {
+        "gno": "fd822cb2ecd4052d8b7250b3dec974b6844bc2905986b92d9444e35ae80dcfb8",
+        "gnodev": "52c61f320c526285748b89d523a09aad1545767dbd72b65fd58a4affe16f5d41",
+        "gnokey": "97f8563164d61d5d9b03a1b3819a43d068c2ab77c90522acf10ca9002d800d57"
+      }
+    },
+    "exitStatus": "preflight_blocked"
+  },
+  "readOnlyCaptureProbe": {
+    "actualNode": true,
+    "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+    "observedHeight": "5",
+    "walletYesRaw": "0",
+    "walletNoRaw": "0",
+    "bankQueryCaptured": true,
+    "broadcastMethodsPermitted": false
+  },
+  "helperTests": {
+    "passed": 6,
+    "failed": 0,
+    "assertions": 23,
+    "fixtureType": "actual previously recorded native node responses"
+  },
+  "acceptanceComplete": false,
+  "nextStep": "Run the opt-in headed desktop launcher with the public disposable fixture and human Adena approvals; preserve both extension-origin broadcast hashes, native receipts, reload reads, and independent CLI verification."
+}

@@ -1,0 +1,200 @@
+{
+  "protocolRevision": "88619ac0a2e5b87b8b2f36b5a8d4c3e027a7f9bc",
+  "runtimeVersion": "v1.8.1",
+  "gnoRevision": "296f29ac3a70e2110bdc84c0975aa43625b31132",
+  "allProductionGnoFilesMatched": true,
+  "files": [
+    {
+      "path": "p/gauge/amm/pool.gno",
+      "sha256": "7df5b9c6f552a4110e1d393f81731dc98a8d968d4df0b94a47f700aeb2f24903"
+    },
+    {
+      "path": "p/gauge/errors/errors.gno",
+      "sha256": "2ab7d97cf921598253c02cc254255a61b0237750012c7db9e87822b692268b11"
+    },
+    {
+      "path": "p/gauge/feehook/feehook.gno",
+      "sha256": "45107a37bdfe8c671f3114978455b75298bd2146d832c28d2577b8bf608718af"
+    },
+    {
+      "path": "p/gauge/ledger/ledger.gno",
+      "sha256": "e8d6224aab1891a40cbd95695ad74f1bc447ae91bdc2f41159392299fa4c7954"
+    },
+    {
+      "path": "p/gauge/math/math.gno",
+      "sha256": "60a61207a78790b534cb57baf8d9dc3b275133908c25fff7cf8f32f77a10e80e"
+    },
+    {
+      "path": "p/gauge/mpt/ethproof.gno",
+      "sha256": "4ff00784907ac0f046c93a501694b51ab84f58526d333ef47e9f54e2f7d081b9"
+    },
+    {
+      "path": "p/gauge/mpt/mpt.gno",
+      "sha256": "91b6d3a5f62f91b12d234c3add676a5e5c5a063ed6356a71494d4d1ffd3b808d"
+    },
+    {
+      "path": "p/gauge/mpt/proofs/doc.gno",
+      "sha256": "9bfcaf1efa7d2c1e31f5a1e38ef1ac139946eaf83f63d661278b520dcc27a06e"
+    },
+    {
+      "path": "p/gauge/mpt/proofs/proofs.gno",
+      "sha256": "7899215c96c21c98238e0f4ecca1d7ed288155ccc10c6371df0e5df729eba591"
+    },
+    {
+      "path": "p/gauge/mpt/rlp.gno",
+      "sha256": "d4d8849f403e0668987dc087030f42ce35124faa6cdab5b1e316064e9954ed47"
+    },
+    {
+      "path": "p/gauge/router/mergemath.gno",
+      "sha256": "d952447b9807a6a3a3f6c70044386e0ad78b1a3956e0464d143455694064d22d"
+    },
+    {
+      "path": "p/gauge/router/mergeswap.gno",
+      "sha256": "c33dd111824b6a6855a6efe8fbcd995d0552e6761eae4e0e999d63097ea39353"
+    },
+    {
+      "path": "r/gauge/amm/amm.gno",
+      "sha256": "208862f5070dfcfe0a2f804e74ebc290767b3cfd7bddbfbb43998e4886501338"
+    },
+    {
+      "path": "r/gauge/gaspm/gaspm.gno",
+      "sha256": "f31f73739d995334b61c1dcfa5508d4185395cf298cba62fb9f5d3955b32a9f5"
+    },
+    {
+      "path": "r/gauge/gaspm/history.gno",
+      "sha256": "e3e96788a5d18bccf22696e8c14cd6f96a37bd98d11c19467b5be5ef4356acd2"
+    },
+    {
+      "path": "r/gauge/gaspm/metrics.gno",
+      "sha256": "d9862408fe0b52cfc6dda8e185fd61955ee4ce3cf42b8f98ddcd437e12f734cc"
+    },
+    {
+      "path": "r/gauge/gaspm/views.gno",
+      "sha256": "af64a596e7008c3492ee0cea8ee10fc1fd8a64ada6ddd7c0766dc2377002606b"
+    },
+    {
+      "path": "r/gauge/orderbook/cycle.gno",
+      "sha256": "882e1dcfd697971f53a96f373d8f3713bbe57d432fb30d7d0318f2f8460c41ba"
+    },
+    {
+      "path": "r/gauge/orderbook/invoice.gno",
+      "sha256": "d7f11526d96622e2483f0c43fd26b49596f2a00fd476fc1097c8fbd7f52b707c"
+    },
+    {
+      "path": "r/gauge/orderbook/levels.gno",
+      "sha256": "183b7f4779234d6d0965d2ab8f81f3e158f1b08fa9f628ee74b58d857ccb3696"
+    },
+    {
+      "path": "r/gauge/orderbook/orderbook.gno",
+      "sha256": "a5a55fc308490b0061d4961cb4deb0206a8e42357c50b20798277a702226fd29"
+    },
+    {
+      "path": "r/gauge/orderbook/sweep.gno",
+      "sha256": "d4e5853ce1014ed9cd24e9523854de47d49128633cf828ed568c35c9a874114a"
+    },
+    {
+      "path": "r/gauge/pamm/ammops.gno",
+      "sha256": "c6ae44caae6fef544250eea12bac3b4248f9d2c7bb3819351c7973e7a1b94b2b"
+    },
+    {
+      "path": "r/gauge/pamm/feeconfig.gno",
+      "sha256": "7420883fa583c929bd2db99a128d63377349b0ca722d918e5f8fb0a571104a86"
+    },
+    {
+      "path": "r/gauge/pamm/pamm.gno",
+      "sha256": "40774c023543131b733887ff471b64dc8a8bda67b0f5b37e4ee41b171b08cd30"
+    },
+    {
+      "path": "r/gauge/pamm/split.gno",
+      "sha256": "b3a4c9f99c5d2869e897d6eead98649d1ac9e78cd4b5c21a710aa6ace88b7935"
+    },
+    {
+      "path": "r/gauge/pamm/views.gno",
+      "sha256": "c78d81223c099a42906cf30c51b99b11276b24c27a067fc6f1db8676a275f06a"
+    },
+    {
+      "path": "r/gauge/pm/pm.gno",
+      "sha256": "f4122dc8cbcce2f67e99826e6da3fd409868b6fb70380f995669aabb313910ba"
+    },
+    {
+      "path": "r/gauge/pmrouter/book.gno",
+      "sha256": "e69b480c7d392e8dac13e7136ebd8284e76031b85f5015c8e47a84e4308c8750"
+    },
+    {
+      "path": "r/gauge/pmrouter/pmrouter.gno",
+      "sha256": "3fdde4bf2f87fe28b5ae88a04f5afc1639548e27d786885b97b26ba8f6fec8a9"
+    },
+    {
+      "path": "r/gauge/resolver/create.gno",
+      "sha256": "593126075ea478902bacf70ba75c44d26f63d36a8bf24e61f95f9aaaaaea1678"
+    },
+    {
+      "path": "r/gauge/resolver/payout.gno",
+      "sha256": "f5469712b89f932b85e2609dedae34e77b08ea811c4fdf08b08e778e55a5cc79"
+    },
+    {
+      "path": "r/gauge/resolver/resolver.gno",
+      "sha256": "9c309409631cb1949c820c6f0b21a994decb35ea97e9aa0499e1e418090cfc05"
+    },
+    {
+      "path": "r/gauge/resolver/storage.gno",
+      "sha256": "29a625685e65ec15372bde9c94d7a7b96eba5454cb920f9a03c441a9fbe18ab8"
+    },
+    {
+      "path": "r/gauge/router/budget.gno",
+      "sha256": "d48446db18c7aafc900cefdf3cf938cfd048ccebf0a8bdb6fbe9ef3880e9b2b3"
+    },
+    {
+      "path": "r/gauge/router/liquidity.gno",
+      "sha256": "79798f1b814b6012ebc65fe3ae10e34e20563afbc8a32ad6e44269e0af2c2d2e"
+    },
+    {
+      "path": "r/gauge/router/live_policy.gno",
+      "sha256": "b73e5c7839daa7aae1af08d9db2b2d9086ab7eebd49add75b208b2b6eeaf4f42"
+    },
+    {
+      "path": "r/gauge/router/live_views.gno",
+      "sha256": "cad588bfab1c4e1c1c45e2c79c741cb6e45d6ec057e7f8bcc60de1ab0ffc8f0c"
+    },
+    {
+      "path": "r/gauge/router/orderbook.gno",
+      "sha256": "c4dbb4e121081dd309d99080e7d11c8109f8f6dbcaddf2e89af95792e9dc7395"
+    },
+    {
+      "path": "r/gauge/router/price.gno",
+      "sha256": "751b3f062c92c53a7ef0fbe88f357083d5fe6cc9442865630827e0a4435ebe5f"
+    },
+    {
+      "path": "r/gauge/router/quotes.gno",
+      "sha256": "ec2ca9b77bbd5f4806278baf4cac48d31e0a3a05ce774bd0cac47d02e9832868"
+    },
+    {
+      "path": "r/gauge/router/router.gno",
+      "sha256": "48c7aaef620aa05839b3b30ada7a739db8afb7b4894130a1c10c5a02a613aded"
+    },
+    {
+      "path": "r/gauge/router/settlement.gno",
+      "sha256": "9d8bd159d757f234c7417e4d717b19b711206f36e48125383cc5a5342dbcbd34"
+    },
+    {
+      "path": "r/gauge/router/vault.gno",
+      "sha256": "e3dd35568ea1386a3c72fae14d3a663369cc77a15178c4d3454fad5a16e9781b"
+    },
+    {
+      "path": "r/gauge/router/vaultside.gno",
+      "sha256": "996803b731e6ef8162d98f2e2a2feab6ab8c09dc5e64667097f76ab955d0a305"
+    },
+    {
+      "path": "r/gauge/shares/shares.gno",
+      "sha256": "488c6624bbe56913e142650ee4c383525870962d3edaa9429d4cc74900efc980"
+    },
+    {
+      "path": "r/gauge/stateoracle/stateoracle.gno",
+      "sha256": "ada192c93f2b82b93b2cf302ee6818388762643fa178e1d59ce8052e434bfb16"
+    },
+    {
+      "path": "r/gauge/stateoracle/twap.gno",
+      "sha256": "b3c97f9c2137bec4a6aaa5de2234d3b41e79084938bfbd5611fe4e5d430dd924"
+    }
+  ]
+}

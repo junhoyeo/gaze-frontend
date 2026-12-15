@@ -1,0 +1,3 @@
+.legend .chart-series { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; color: var(--ink); }
+.legend .chart-series strong { font-weight: 650; }
+@media (max-width: 600px) { .legend .chart-series { gap: 6px; } }

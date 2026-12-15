@@ -1,0 +1,833 @@
+{
+  "schemaVersion": 1,
+  "kind": "Read-only Gaze deployment capability preflight",
+  "startedAt": "2026-12-14T14:00:39.713Z",
+  "completedAt": "2026-12-14T14:00:40.158Z",
+  "status": "passed",
+  "chainMutation": false,
+  "walletRequested": false,
+  "checks": [
+    {
+      "id": "manifest",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+        "chainId": "gaze-local",
+        "rpcUrl": "http://127.0.0.1:55331",
+        "anchor": {
+          "height": "8",
+          "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+        },
+        "declaredProtocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+        "declaredGnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+        "realms": {
+          "router": "gno.land/r/gauge/router",
+          "pamm": "gno.land/r/gauge/pamm",
+          "shares": "gno.land/r/gauge/shares",
+          "orderbook": "gno.land/r/gauge/orderbook"
+        }
+      }
+    },
+    {
+      "id": "deployment_abi_anchor",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "status": {
+          "chainId": "gaze-local",
+          "height": "94",
+          "time": "2026-12-14T14:00:38.431222661Z",
+          "catchingUp": false,
+          "version": "develop"
+        },
+        "qevalJson": true,
+        "anchorVerified": true,
+        "canSign": true,
+        "note": "Observed API/runtime metadata; manifest revision strings are not remote executable attestations."
+      }
+    },
+    {
+      "id": "consensus_gas_limit",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "maxGasRaw": "10000000000"
+      }
+    },
+    {
+      "id": "native_gas_price",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "gasRaw": "1000",
+        "priceRaw": "1"
+      }
+    },
+    {
+      "id": "bounded_market_views",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "total": 3,
+        "checkedCount": 1,
+        "market": {
+          "id": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "yesId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "noId": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1",
+          "title": "Gaze Live AMM reference",
+          "creator": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "resolver": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "collateralDenom": "ugnot",
+          "closeTime": "1797861618",
+          "resolved": false,
+          "outcome": null,
+          "open": true,
+          "bootstrapped": true,
+          "feeId": "30",
+          "spotYesBps": 5029,
+          "feeBps": 75,
+          "resolverFeeBps": 0,
+          "reserveYes": "994129422",
+          "reserveNo": "1006024894",
+          "vaultYes": "0",
+          "vaultNo": "0",
+          "book": {
+            "yes": {
+              "asks": [],
+              "bids": []
+            },
+            "no": {
+              "asks": [],
+              "bids": []
+            }
+          },
+          "observedHeight": "94",
+          "observedAt": "1797256838"
+        },
+        "nextOffset": 1,
+        "historicalStateClaimed": false
+      }
+    },
+    {
+      "id": "known_included_native_transaction",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "hash": "D81C807B3135FAC570FB0872D78FD5E10B48486E087458E69E7C9275D289E351",
+        "height": "89",
+        "success": true,
+        "gasWantedRaw": "130790723",
+        "gasUsedRaw": "104624588",
+        "signedFeeRaw": "130791",
+        "nativeCalls": [
+          {
+            "type": "/vm.m_call",
+            "value": {
+              "caller": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+              "send": "1000000ugnot",
+              "max_deposit": "27800ugnot",
+              "pkg_path": "gno.land/r/gauge/router",
+              "func": "BuyWithPolicy",
+              "args": [
+                "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+                "true",
+                "1000000",
+                "1",
+                "9999",
+                "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                "false",
+                "1797257433"
+              ]
+            }
+          }
+        ],
+        "eventCount": 14
+      }
+    },
+    {
+      "id": "bounded_position_vault_maker_views",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+        "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+        "position": {
+          "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "walletYes": "11895472",
+          "walletNo": "0",
+          "vaultYes": "0",
+          "vaultNo": "0",
+          "claimable": "0",
+          "pendingYes": "0",
+          "pendingNo": "0",
+          "claimableProceeds": "0",
+          "rewards": "0",
+          "accountingComplete": true,
+          "accountingReason": null,
+          "cooldownRemaining": "0",
+          "unlockAt": "0",
+          "hasYesDeposit": false,
+          "hasNoDeposit": false,
+          "hasUnrealizedReward": false,
+          "book": [],
+          "bookTruncated": false,
+          "observedHeight": "94",
+          "observedAt": "1797256838"
+        },
+        "vaultAccounting": {
+          "accountingComplete": true,
+          "claimable": "0",
+          "proceeds": "0",
+          "rewards": "0",
+          "yes": {
+            "accountingComplete": true,
+            "claimable": "0",
+            "proceeds": "0",
+            "rewards": "0"
+          },
+          "no": {
+            "accountingComplete": true,
+            "claimable": "0",
+            "proceeds": "0",
+            "rewards": "0"
+          },
+          "marketId": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "accountingReason": null,
+          "cooldownRemaining": "0",
+          "unlockAt": "0",
+          "observedHeight": "94",
+          "observedAt": "1797256838"
+        },
+        "makers": {
+          "account": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "positions": [],
+          "nextCursor": null,
+          "hasMore": false,
+          "observedHeight": "94",
+          "observedAt": "1797256838"
+        },
+        "source": "included-native-call-and-explicit-overrides",
+        "historicalStateClaimed": false,
+        "makerPageLimit": 1
+      }
+    },
+    {
+      "id": "native_transaction_simulation",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "query": ".app/simulate",
+        "signed": false,
+        "broadcast": false,
+        "preview": {
+          "schemaVersion": 1,
+          "deploymentKey": "gaze-local-1c53e06225e581f0b9cc0910:gaze-local:g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+          "request": {
+            "messages": [
+              {
+                "type": "/vm.m_call",
+                "value": {
+                  "caller": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                  "send": "1000000ugnot",
+                  "max_deposit": "10400ugnot",
+                  "pkg_path": "gno.land/r/gauge/router",
+                  "func": "BuyWithPolicy",
+                  "args": [
+                    "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277",
+                    "true",
+                    "1000000",
+                    "1",
+                    "9999",
+                    "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5",
+                    "false",
+                    "1797257437"
+                  ]
+                }
+              }
+            ],
+            "memo": "Gaze Live 61f77dca-4eb6-411d-813d-b730900c00c5",
+            "gasFee": 130048,
+            "gasWanted": 130047104,
+            "networkInfo": {
+              "chainId": "gaze-local",
+              "rpcUrl": "http://127.0.0.1:55331"
+            }
+          },
+          "publicKey": {
+            "typeUrl": "/tm.PubKeySecp256k1",
+            "value": "A+FhNtsXHjLfSJk1lB8FbiL4mGPjc50Kt81J7EKDnJ2y"
+          },
+          "fingerprint": "abfee88004233cfb8cf713ca4964c2773bd243112683d558ccf27429621bda66",
+          "observedStartHeight": "94",
+          "observedHeight": "94",
+          "observedTime": "2026-12-14T14:00:38.431222661Z",
+          "simulatedAt": 1797256840153,
+          "expiresAt": 1797256930153,
+          "result": {
+            "success": true,
+            "gasWantedRaw": "130047104",
+            "gasUsedRaw": "104029723",
+            "storageDepositRaw": "200",
+            "storageRefundRaw": "0",
+            "events": [
+              {
+                "@type": "/bank.TransferEvent",
+                "encoded": "CihnMWpnOG10dXR1OWtoaGZ3YzRueG11aGNwZnRmMHBhamRoZnZzcWY1EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3Q="
+              },
+              {
+                "@type": "/bank.TransferEvent",
+                "encoded": "CihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5GgwxMDAwMDAwdWdub3Q="
+              },
+              {
+                "@type": "/bank.TransferEvent",
+                "encoded": "CihnMWg4cXdqMHB5OXUydWhyZ3Zqc3pra3k1ZzUwN2ZsbXdrNGt1eXd5EihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzGgwxMDAwMDAwdWdub3Q="
+              },
+              {
+                "@type": "/bank.TransferEvent",
+                "encoded": "CihnMWV5ZzZnN2t0YWt2ZGhlbnhjOWxndjJhZWM0ZzQ2dG5qN3hsdzUzEihnMXdyc3Fqa2hkNThjbGNyc3ZhOGVmN2o3eGp6NHg3Mm4wY2hjZGxyGgwxMDAwMDAwdWdub3Q="
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "ShareMint",
+                "pkg_path": "gno.land/r/gauge/shares",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "tokenId",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "1000000"
+                  },
+                  {
+                    "key": "operator",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  },
+                  {
+                    "key": "operatorPath",
+                    "value": "gno.land/r/gauge/pamm"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "ShareMint",
+                "pkg_path": "gno.land/r/gauge/shares",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "tokenId",
+                    "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "1000000"
+                  },
+                  {
+                    "key": "operator",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  },
+                  {
+                    "key": "operatorPath",
+                    "value": "gno.land/r/gauge/pamm"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "ShareTransfer",
+                "pkg_path": "gno.land/r/gauge/shares",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "tokenId",
+                    "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "1000000"
+                  },
+                  {
+                    "key": "operator",
+                    "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+                  },
+                  {
+                    "key": "operatorPath",
+                    "value": "gno.land/r/gauge/amm"
+                  },
+                  {
+                    "key": "from",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "ShareTransfer",
+                "pkg_path": "gno.land/r/gauge/shares",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "tokenId",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "979797"
+                  },
+                  {
+                    "key": "operator",
+                    "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+                  },
+                  {
+                    "key": "operatorPath",
+                    "value": "gno.land/r/gauge/amm"
+                  },
+                  {
+                    "key": "from",
+                    "value": "g1zajfr8gmn3cdajqn6tz5vnmp54zzvfz0h702k8"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "PoolSnapshot",
+                "pkg_path": "gno.land/r/gauge/amm",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "poolId",
+                    "value": "b18766c4a0d302a370f5532c3a4e7acbe1cbfd30705f7e48cd64a516f0bc2d91"
+                  },
+                  {
+                    "key": "marketId",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "id0",
+                    "value": "451f1849e715245b67e2a858de26879e04741b6d0c8abaa1616eba4d9f1cc9a1"
+                  },
+                  {
+                    "key": "id1",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "yesIsToken0",
+                    "value": "false"
+                  },
+                  {
+                    "key": "active",
+                    "value": "true"
+                  },
+                  {
+                    "key": "liquid",
+                    "value": "true"
+                  },
+                  {
+                    "key": "reserve0",
+                    "value": "1007024894"
+                  },
+                  {
+                    "key": "reserve1",
+                    "value": "993149625"
+                  },
+                  {
+                    "key": "supply",
+                    "value": "1000000000"
+                  },
+                  {
+                    "key": "spotYesBps",
+                    "value": "5034"
+                  },
+                  {
+                    "key": "yesProbability",
+                    "value": "503468514589151207"
+                  },
+                  {
+                    "key": "probabilityScale",
+                    "value": "1000000000000000000"
+                  },
+                  {
+                    "key": "yesCumulative",
+                    "value": "10049068520369416083"
+                  },
+                  {
+                    "key": "lastTime",
+                    "value": "1797256838"
+                  },
+                  {
+                    "key": "cumulativeAtClose",
+                    "value": "0"
+                  },
+                  {
+                    "key": "close",
+                    "value": "1797861618"
+                  },
+                  {
+                    "key": "resolved",
+                    "value": "false"
+                  },
+                  {
+                    "key": "observedAt",
+                    "value": "1797256838"
+                  },
+                  {
+                    "key": "observedHeight",
+                    "value": "94"
+                  },
+                  {
+                    "key": "feeId",
+                    "value": "30"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "ShareTransfer",
+                "pkg_path": "gno.land/r/gauge/shares",
+                "attrs": [
+                  {
+                    "key": "version",
+                    "value": "1"
+                  },
+                  {
+                    "key": "tokenId",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "1979797"
+                  },
+                  {
+                    "key": "operator",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  },
+                  {
+                    "key": "operatorPath",
+                    "value": "gno.land/r/gauge/pamm"
+                  },
+                  {
+                    "key": "from",
+                    "value": "g1wrsqjkhd58clcrsva8ef7j7xjz4x72n0chcdlr"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "Bought",
+                "pkg_path": "gno.land/r/gauge/pamm",
+                "attrs": [
+                  {
+                    "key": "schemaVersion",
+                    "value": "1"
+                  },
+                  {
+                    "key": "caller",
+                    "value": "g1eyg6g7ktakvdhenxc9lgv2aec4g46tnj7xlw53"
+                  },
+                  {
+                    "key": "recipient",
+                    "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+                  },
+                  {
+                    "key": "to",
+                    "value": "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"
+                  },
+                  {
+                    "key": "id",
+                    "value": "9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277"
+                  },
+                  {
+                    "key": "amount",
+                    "value": "1979797"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.Event",
+                "type": "TradeReceipt",
+                "pkg_path": "gno.land/r/gauge/router",
+                "attrs": [
+                  {
+                    "key": "receipt",
+                    "value": "{\"schemaVersion\":1,\"kind\":\"receipt\",\"action\":\"buy\",\"marketId\":\"9330d701cec34fa0681c4c1c698c996b5a68e351656cb54bb402a6b7fd770277\",\"account\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"recipient\":\"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5\",\"buyYes\":true,\"allowVaultMint\":false,\"inputRaw\":\"1000000\",\"minimumOutputRaw\":\"1\",\"refundRaw\":\"0\",\"desiredSharesRaw\":\"1979797\",\"oppositeVaultSharesRaw\":\"0\",\"deadline\":\"1797257437\",\"observedHeight\":\"94\",\"observedAt\":\"1797256838\",\"bookLimitBps\":9999,\"feeBps\":75,\"resolverFeeBps\":0,\"feesRaw\":null,\"chainFeesExcluded\":true,\"routes\":[{\"venue\":\"book\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"vault\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"},{\"venue\":\"amm\",\"collateralRaw\":\"1000000\",\"sharesRaw\":\"1979797\"},{\"venue\":\"mint\",\"collateralRaw\":\"0\",\"sharesRaw\":\"0\"}],\"unavailableReasons\":[{\"venue\":\"book\",\"reason\":\"no-fill-at-eligible-levels\"},{\"venue\":\"vault\",\"reason\":\"no-sellable-inventory\"}],\"vault\":{\"oppositeIsYes\":false,\"oppositeSharesRaw\":\"0\",\"previousUnlockAt\":\"0\",\"unlockAt\":\"0\",\"cooldownSeconds\":\"0\",\"extendsCooldown\":false}}"
+                  }
+                ]
+              },
+              {
+                "@type": "/tm.StorageDepositEvent",
+                "bytes_delta": "2",
+                "pkg_path": "gno.land/r/gauge/amm",
+                "fee_delta": "200ugnot"
+              }
+            ],
+            "log": "msg:0,success:true,log:,events:[]",
+            "dataBase64": "KCYoc3RydWN0eyhhcnJheVsoMTk3OTc5NyB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KSwoMCB1aW50NjQpXSBbNF11aW50NjQpfSBnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpICpnbm8ubGFuZC9wL29uYmxvYy91aW50MjU2L3YwLlVpbnQpCigmKHN0cnVjdHsoYXJyYXlbKDAgdWludDY0KSwoMCB1aW50NjQpLCgwIHVpbnQ2NCksKDAgdWludDY0KV0gWzRddWludDY0KX0gZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KSAqZ25vLmxhbmQvcC9vbmJsb2MvdWludDI1Ni92MC5VaW50KQooMCBpbnQpCigiYW1tIiBzdHJpbmcpCgo="
+          },
+          "gasPrice": {
+            "gasRaw": "1000",
+            "priceRaw": "1"
+          },
+          "recommendedGasWantedRaw": "130047104",
+          "recommendedFeeRaw": "130048",
+          "gasMarginBps": 2500,
+          "consensusGasLimitRaw": "10000000000",
+          "recommendedStorageCapRaw": "10400"
+        }
+      }
+    },
+    {
+      "id": "rpc_browser_cors",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "origin": "http://localhost:4321",
+        "credentials": "omit",
+        "optionsStatus": 204,
+        "postStatus": 200,
+        "allowOrigin": "*",
+        "allowMethods": "POST",
+        "allowHeaders": "content-type",
+        "postAllowOrigin": "*"
+      }
+    },
+    {
+      "id": "configured_history_service",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "identity": {
+          "schemaVersion": 1,
+          "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+          "chainId": "gaze-local",
+          "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+          "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+          "anchor": {
+            "height": "8",
+            "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+          }
+        },
+        "coverage": {
+          "fromHeight": "1",
+          "throughHeight": "94",
+          "chainHeight": "94",
+          "continuous": true,
+          "caughtUp": true,
+          "gaps": [],
+          "updatedAt": "2026-12-14T14:00:39.866Z"
+        },
+        "indexedTransactions": 43,
+        "indexedMarkets": 3,
+        "indexedAccounts": 3,
+        "accountingMethod": "block-weighted-average-v1",
+        "balanceAuthority": "configured-gno-rpc"
+      }
+    },
+    {
+      "id": "history_browser_cors",
+      "required": true,
+      "status": "passed",
+      "details": {
+        "origin": "http://localhost:4321",
+        "method": "GET",
+        "path": "/v1/status",
+        "status": 200,
+        "allowOrigin": "http://localhost:4321"
+      }
+    }
+  ],
+  "deployment": {
+    "schemaVersion": 1,
+    "deploymentId": "gaze-local-1c53e06225e581f0b9cc0910",
+    "chainId": "gaze-local",
+    "rpcUrl": "http://127.0.0.1:55331",
+    "protocolRevision": "3307164730092e21e51a612468b9977621542c6b",
+    "gnoRevision": "9956370d367859acac54491ab8b6a57022ed8662",
+    "realms": {
+      "router": "gno.land/r/gauge/router",
+      "pamm": "gno.land/r/gauge/pamm",
+      "shares": "gno.land/r/gauge/shares",
+      "orderbook": "gno.land/r/gauge/orderbook"
+    },
+    "coinDenom": "ugnot",
+    "shareDecimals": 6,
+    "gas": {
+      "feeRaw": "1000000",
+      "wanted": "1000000000",
+      "maxDepositRaw": "100000000",
+      "actions": {
+        "router.BuyWithPolicy": {
+          "feeRaw": "500000",
+          "wanted": "500000000",
+          "maxDepositRaw": "10000000"
+        },
+        "router.SellWithSweep": {
+          "feeRaw": "500000",
+          "wanted": "500000000",
+          "maxDepositRaw": "10000000"
+        },
+        "router.MintAndVaultWithDeadline": {
+          "feeRaw": "500000",
+          "wanted": "500000000",
+          "maxDepositRaw": "10000000"
+        },
+        "router.DepositToVaultWithDeadline": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "5000000"
+        },
+        "pamm.Split": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "5000000"
+        },
+        "router.WithdrawFromVaultWithDeadline": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "500000"
+        },
+        "router.ClaimProceeds": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "500000"
+        },
+        "router.FinalizeMarket": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "500000"
+        },
+        "pamm.Merge": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "500000"
+        },
+        "router.SettleRebalanceBudget": {
+          "feeRaw": "500000",
+          "wanted": "500000000",
+          "maxDepositRaw": "1000000"
+        },
+        "router.FundBudget": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "pamm.Claim": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "pamm.ClaimAmount": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.DepositShares": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "10000000"
+        },
+        "orderbook.CreateBidPool": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "10000000"
+        },
+        "orderbook.MigrateAskPosition": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "10000000"
+        },
+        "orderbook.MigrateBidPosition": {
+          "feeRaw": "250000",
+          "wanted": "250000000",
+          "maxDepositRaw": "10000000"
+        },
+        "orderbook.ClaimProceeds": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.ClaimBidShares": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.WithdrawFromPool": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.WithdrawFromBidPool": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.ExitDepletedAskPool": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        },
+        "orderbook.ExitDepletedBidPool": {
+          "feeRaw": "125000",
+          "wanted": "125000000",
+          "maxDepositRaw": "500000"
+        }
+      }
+    },
+    "capabilities": {
+      "qevalJson": true,
+      "simulation": true
+    },
+    "anchor": {
+      "height": "8",
+      "blockHash": "1FE545B5DA24649A6DCC04EBCF1DF44BB0AD640099A8004262672580A45D1E3F"
+    },
+    "historyUrl": "http://127.0.0.1:8788"
+  },
+  "missingRequiredChecks": [],
+  "limitations": [
+    "Passing observed RPC capabilities does not attest the remote binary or verify a browser-wallet signature.",
+    "Native simulation runs in temporary state; inclusion, future fees and state changes still require execution verification.",
+    "CORS checks inspect HTTP responses for the supplied origin; a real browser and Adena round trip remain a separate acceptance gate.",
+    "This tool does not establish namespace ownership, package publication rights, production configuration approval, or elapsed vault cooldown acceptance.",
+    "Historical query heights are not assumed to provide versioned Gno VM objects. History completeness is evaluated through the configured history service."
+  ]
+}
