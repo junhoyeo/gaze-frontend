@@ -48,12 +48,15 @@ function nextCursor(connection, visited) {
   visited.add(cursor);
   return cursor;
 }
+function isSignature(body) {
+  return typeof body === "string" && body.replace(/[\r\n]+$/, "") === SIGN_TEXT;
+}
 function eventPullNumber(eventName, event) {
   if (eventName === "pull_request_target" && ["opened", "reopened", "synchronize", "ready_for_review", "edited"].includes(event.action)) {
     return event.pull_request?.number;
   }
   if (eventName === "issue_comment" && event.action === "created" && event.issue?.pull_request &&
-      [SIGN_TEXT, "recheck"].includes(event.comment?.body)) {
+      (event.comment?.body === "recheck" || isSignature(event.comment?.body))) {
     return event.issue.number;
   }
   return null;
@@ -218,8 +221,8 @@ export async function runCla({ api, eventName, event, repository, dryRun = false
       const unsigned = new Map(contributors.users.filter((user) => !signed.has(user.id)).map((user) => [user.id, user]));
       for (const comment of comments) {
         const user = unsigned.get(comment.user?.id);
-        // Strict equality: no substring matching, markdown stripping, case folding, or trimming.
-        if (user && comment.user.type === "User" && comment.body === SIGN_TEXT && validId(comment.id) &&
+        // Match the signing sentence without counting line endings GitHub may append.
+        if (user && comment.user.type === "User" && isSignature(comment.body) && validId(comment.id) &&
             typeof comment.created_at === "string" && Number.isFinite(Date.parse(comment.created_at))) {
           newSigned.push({ ...user, comment_id: comment.id, created_at: comment.created_at,
             repoId: event.repository.id, pullRequestNo: number, body: comment.body,

@@ -21,11 +21,12 @@ jobs:
       pull-requests: read
     outputs:
       sha: ${{ steps.head.outputs.sha }}
+    # The resolver verifies the complete sentence after stripping trailing line breaks.
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event.issue.pull_request &&
         (github.event.comment.body == 'recheck' ||
-          github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+          startsWith(github.event.comment.body, 'I have read the CLA Document and I hereby sign the CLA')))
     steps:
       - name: Checkout trusted default-branch check only
         # actions/checkout v5.0.1; review this immutable ref before updating.

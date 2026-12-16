@@ -218,12 +218,25 @@ test("a passing pull request without an earlier prompt gets no comment", async (
   expect(promptBodies(f)).toEqual([]);
 });
 
-for (const body of ["recheck", SIGN_TEXT]) {
+test("rechecking an existing signature preserves its trailing CRLF and signs only once", async () => {
+  const body = `${SIGN_TEXT}\r\n\r\n`;
+  const f = fixture({ comments: [signature(alice, body)] });
+  expect((await f.run({ eventName: "issue_comment", event: commentEvent(f, "recheck") })).state).toBe("success");
+  const saved = signaturesWritten(f);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ id: alice.databaseId, body });
+
+  const next = fixture({ document: { signedContributors: saved } });
+  expect((await next.run()).state).toBe("success");
+  expect(signaturesWritten(next)).toHaveLength(0);
+});
+
+for (const body of ["recheck", SIGN_TEXT, `${SIGN_TEXT}\n`]) {
   test(`an issue_comment ${JSON.stringify(body)} evaluates the current pull request`, async () => {
     const f = fixture({ comments: [signature(alice, body)] });
     const result = await f.run({ eventName: "issue_comment", event: commentEvent(f, body) });
-    expect(result.state).toBe(body === SIGN_TEXT ? "success" : "failure");
-    expect(signaturesWritten(f).length).toBe(body === SIGN_TEXT ? 1 : 0);
+    expect(result.state).toBe(body === "recheck" ? "failure" : "success");
+    expect(signaturesWritten(f).length).toBe(body === "recheck" ? 0 : 1);
   });
 }
 
@@ -241,6 +254,7 @@ for (const event of [
   { action: "created", issue: { number: 42 }, comment: { body: SIGN_TEXT } },
   { action: "edited", issue: { number: 42, pull_request: {} }, comment: { body: SIGN_TEXT } },
   { action: "created", issue: { number: 42, pull_request: {} }, comment: { body: `> ${SIGN_TEXT}` } },
+  { action: "created", issue: { number: 42, pull_request: {} }, comment: { body: `${SIGN_TEXT}\nI refuse.` } },
 ]) {
   test(`irrelevant issue/comment event has no effects: ${JSON.stringify(event)}`, async () => {
     const f = fixture({ event });
@@ -356,7 +370,7 @@ test("the workflow runs only trusted default-branch code with minimal permission
   expect(Object.keys(workflow.jobs).sort()).toEqual(["cla", "resolve"]);
   expect(resolve.permissions).toEqual({ contents: "read", "pull-requests": "read" });
   expect(cla.permissions).toEqual({ contents: "write", "pull-requests": "write", statuses: "write" });
-  expect(resolve.if).toContain(`github.event.comment.body == '${SIGN_TEXT}'`);
+  expect(resolve.if).toContain(`startsWith(github.event.comment.body, '${SIGN_TEXT}')`);
   expect(cla.concurrency.group).toBe("cla-${{ github.repository }}-${{ needs.resolve.outputs.sha }}");
   expect(cla.steps.at(-1).env.CLA_EXPECTED_HEAD).toBe("${{ needs.resolve.outputs.sha }}");
   const steps = [...resolve.steps, ...cla.steps];
