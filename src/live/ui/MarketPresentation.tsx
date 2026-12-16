@@ -1,9 +1,10 @@
-import { ChartNoAxesCombined, Clapperboard, Trophy } from 'lucide-react';
+import { ChartNoAxesCombined, Clapperboard, Football } from 'lucide-react';
 import type { DeploymentManifest } from '../core/manifest';
 import { External } from './primitives';
 
 type MarketIdentity = { manifest: DeploymentManifest | null; marketId: string };
 
+const gazeId = 'a2caa5784cf30b4b3e9b1d7e388494c52b8e75466d57bc71ebbed657ef956d32';
 const samId = 'eedfa8fcfbc8a933572b345f37c4cdd5e73318608fe4035aed54253e6d8b9c7a';
 const payoutMarkets = new Map([
 	['9ebb33866a44134acc6260e1007ecfa45ed15313c2d3323d19b2e3165c3fc739', {
@@ -12,7 +13,7 @@ const payoutMarkets = new Map([
 		condition: '0x8b0bff62eba47fc856e75a1b6b9693935f6dc700a554a52696efd9e402968a83',
 	}],
 	['1cdf15cef9cbc7b0240002d7b065e0a64e31f68c270188dd326aa76edd814e4f', {
-		icon: Trophy,
+		icon: Football,
 		url: 'https://polymarket.com/event/premier-league-teams-relegated-2026-27/will-manchester-united-be-relegated-from-premier-league-2026-27',
 		condition: '0xe5633102d81bb159b72bdd4edf3122e7cf7193df214e8493cb8cbc7a53bb79ee',
 	}],
@@ -26,6 +27,9 @@ function isOnyxV2(manifest: DeploymentManifest | null) {
 
 export function MarketMark({ manifest, marketId }: MarketIdentity) {
 	if (isOnyxV2(manifest)) {
+		if (marketId === gazeId) {
+			return <span className="thumb portrait"><img src="/landing/gaze-icon.png" alt="" width="192" height="192" /></span>;
+		}
 		if (marketId === samId) {
 			return <span className="thumb portrait"><img src="/markets/sam-altman.webp" alt="" width="160" height="160" /></span>;
 		}
