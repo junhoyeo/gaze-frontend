@@ -12,6 +12,10 @@ try {
 		const errors: string[] = [];
 		page.on('pageerror', error => errors.push(error.message));
 		await page.goto(origin + '/');
+		for (const name of ['Main navigation', 'Footer']) {
+			const github = page.getByRole('navigation', { name }).getByRole('link', { name: 'GitHub', includeHidden: true });
+			assert.equal(await github.getAttribute('href'), 'https://github.com/junhoyeo/gaze');
+		}
 		assert.equal(await page.locator('.mast .action').getAttribute('href'), '/app/live/markets/');
 		assert.equal(await page.locator('#app .actions a').first().getAttribute('href'), '/app/live/markets/');
 		assert.equal(await page.locator('#app .secondary').getAttribute('href'), '/app/');
