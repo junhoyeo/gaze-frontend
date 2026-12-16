@@ -1,4 +1,5 @@
 ---
+import PageMeta from '../components/PageMeta.astro';
 import ResearchFonts from '../components/ResearchFonts.astro';
 import '../styles/blog.css';
 import { SITE_TITLE } from '../lib/posts';
@@ -7,9 +8,10 @@ interface Props {
 	title?: string;
 	archive?: boolean;
 	description: string;
+	publishedTime?: Date;
 }
 
-const { title, description, archive = false } = Astro.props;
+const { title, description, publishedTime, archive = false } = Astro.props;
 const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 ---
 
@@ -18,12 +20,10 @@ const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="description" content={description} />
+		<PageMeta title={pageTitle} description={description} publishedTime={publishedTime} />
 		<ResearchFonts />
 		<link rel="icon" href="/landing/gaze-icon.png" />
-		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
 		<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href="/blog/rss.xml" />
-		<title>{pageTitle}</title>
 	</head>
 	<body>
 		<header>
