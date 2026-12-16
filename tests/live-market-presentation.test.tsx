@@ -39,13 +39,14 @@ for (const [id, condition, slug] of [
 		expect(terms).toContain(condition);
 		expect(terms).toContain(slug);
 		expect(terms).toContain('full YES payout');
+		expect(terms).toContain('/markets/credits.txt');
 		expect(renderToStaticMarkup(<MarketResolution manifest={{ ...manifest, chainId: 'local' }} marketId={id} />)).toBe('');
 	});
 }
 
-test('verified Onyx cards use the matching Gaze, film and football icons', () => {
+test('verified Onyx cards use the Gaze mark and market photographs', () => {
 	const token = (marketId: string) => renderToStaticMarkup(<MarketMark manifest={manifest} marketId={marketId} />);
 	expect(token('a2caa5784cf30b4b3e9b1d7e388494c52b8e75466d57bc71ebbed657ef956d32')).toContain('/landing/gaze-icon.png');
-	expect(token('9ebb33866a44134acc6260e1007ecfa45ed15313c2d3323d19b2e3165c3fc739')).toContain('lucide-clapperboard');
-	expect(token('1cdf15cef9cbc7b0240002d7b065e0a64e31f68c270188dd326aa76edd814e4f')).toContain('lucide-football');
+	expect(token('9ebb33866a44134acc6260e1007ecfa45ed15313c2d3323d19b2e3165c3fc739')).toContain('/markets/dune-part-three.webp');
+	expect(token('1cdf15cef9cbc7b0240002d7b065e0a64e31f68c270188dd326aa76edd814e4f')).toContain('/markets/old-trafford.webp');
 });

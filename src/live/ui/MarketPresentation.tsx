@@ -1,4 +1,4 @@
-import { ChartNoAxesCombined, Clapperboard, Football } from 'lucide-react';
+import { ChartNoAxesCombined } from 'lucide-react';
 import type { DeploymentManifest } from '../core/manifest';
 import { External } from './primitives';
 
@@ -8,12 +8,14 @@ const gazeId = 'a2caa5784cf30b4b3e9b1d7e388494c52b8e75466d57bc71ebbed657ef956d32
 const samId = 'eedfa8fcfbc8a933572b345f37c4cdd5e73318608fe4035aed54253e6d8b9c7a';
 const payoutMarkets = new Map([
 	['9ebb33866a44134acc6260e1007ecfa45ed15313c2d3323d19b2e3165c3fc739', {
-		icon: Clapperboard,
+		photo: '/markets/dune-part-three.webp',
+		credit: 'Elyot Boudart, CC BY-SA 4.0 (cropped)',
 		url: 'https://polymarket.com/event/oscars-2026-best-picture-nominations-167/will-dune-part-three-be-nominated-for-best-picture-at-the-99th-academy-awards',
 		condition: '0x8b0bff62eba47fc856e75a1b6b9693935f6dc700a554a52696efd9e402968a83',
 	}],
 	['1cdf15cef9cbc7b0240002d7b065e0a64e31f68c270188dd326aa76edd814e4f', {
-		icon: Football,
+		photo: '/markets/old-trafford.webp',
+		credit: 'Daniel (daniel0685), CC BY 2.0 (cropped)',
 		url: 'https://polymarket.com/event/premier-league-teams-relegated-2026-27/will-manchester-united-be-relegated-from-premier-league-2026-27',
 		condition: '0xe5633102d81bb159b72bdd4edf3122e7cf7193df214e8493cb8cbc7a53bb79ee',
 	}],
@@ -33,8 +35,8 @@ export function MarketMark({ manifest, marketId }: MarketIdentity) {
 		if (marketId === samId) {
 			return <span className="thumb portrait"><img src="/markets/sam-altman.webp" alt="" width="160" height="160" /></span>;
 		}
-		const Icon = payoutMarkets.get(marketId)?.icon;
-		if (Icon) return <span className="thumb pearl"><Icon aria-hidden="true" /></span>;
+		const photo = payoutMarkets.get(marketId)?.photo;
+		if (photo) return <span className="thumb portrait"><img src={photo} alt="" width="384" height="384" /></span>;
 	}
 	return <span className="thumb mint"><ChartNoAxesCombined aria-hidden="true" /></span>;
 }
@@ -47,6 +49,7 @@ export function MarketResolution({ manifest, marketId }: MarketIdentity) {
 		<p>YES requires a full YES payout on the linked Polymarket condition. A split payout resolves NO. An unreported result remains pending.</p>
 		<p className="live-help">Settlement requires a registered relayer to attest a Polygon block and a proof of the payout. These orders are on Onyx, not Polymarket.</p>
 		<p className="detail-caption"><External href={binding.url}>Polymarket question</External> · <External href="https://onyx.testnets.gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v2/resolver">Onyx resolver</External></p>
+		<p className="photo-credit">Photo: <a href="/markets/credits.txt" className="live-link">{binding.credit}</a></p>
 		<details className="live-help"><summary>Polygon condition ID</summary><code style={{ overflowWrap: 'anywhere' }}>{binding.condition}</code></details>
 	</section>;
 	if (marketId !== samId) return null;
