@@ -18,3 +18,24 @@ sam-altman.webp
   Credit line: Photo: Steve Jurvetson, CC BY 2.0, via Wikimedia Commons (cropped)
   Note: The license covers copyright only. It grants no publicity or personality
     rights, and use of the photo does not imply endorsement by the person shown.
+
+dune-part-three.webp
+  Subject: Timothée Chalamet at the Dune: Part Three fan event in Paris, France, 7 December 2026
+  Author: Elyot Boudart
+  File page: https://commons.wikimedia.org/wiki/File:Timoth%C3%A9e_Chalamet_at_the_Dune_Part_Three_fan_event_in_Paris-05.jpg
+  License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+  License URL: https://creativecommons.org/licenses/by-sa/4.0/
+  Changes: square crop, resized to 384x384 and encoded as WebP. The crop is also
+    distributed under CC BY-SA 4.0.
+  Note: This photo depicts the film's fan event, not a frame from the film.
+
+old-trafford.webp
+  Subject: Old Trafford exterior, 24 August 2021
+  Author: Daniel (Flickr: daniel0685)
+  Title: Outside Old Trafford
+  File page: https://commons.wikimedia.org/wiki/File:Outside_Old_Trafford_(51399306356).jpg
+  Original source: https://www.flickr.com/photos/57511216@N04/51399306356/
+  License: Creative Commons Attribution 2.0 Generic (CC BY 2.0)
+  License URL: https://creativecommons.org/licenses/by/2.0/
+  Changes: square crop, resized to 384x384 and encoded as WebP.
+  Note: Archival photo of the stadium, not a match from the 2026–27 season.
