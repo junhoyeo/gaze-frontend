@@ -110,3 +110,7 @@ The [desktop acceptance runner](tests/acceptance/README.md) uses the verified of
 ## Styling
 
 The blog's styling is intentionally minimal until the brand pass. Blog pages use black text on white, inverted to white on black for `prefers-color-scheme: dark`, with system fonts and a single column. The only other color is the `#f4f4f4` code background. Only blog pages load `src/styles/blog.css`, so the brand pass can replace that one file without touching the landing page.
+
+## License
+
+AGPL-3.0-only, except for the third-party material listed in [LICENSING.md](LICENSING.md). The two glass-card files are not covered by that license, and their attribution comments do not give permission to reuse them. The Gaze protocol is developed in [junhoyeo/gaze](https://github.com/junhoyeo/gaze) under its own license. Every contributor, including the repository owner, signs the [Contributor License Agreement](CLA.md) once; see [CONTRIBUTING.md](CONTRIBUTING.md).
