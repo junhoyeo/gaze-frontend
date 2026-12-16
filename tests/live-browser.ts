@@ -156,6 +156,14 @@ try {
   await button('Connect Adena').first().click();
   await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
   await page.getByLabel('Trade amount', { exact: true }).waitFor();
+  const liquidity = page.locator('details').filter({ has: page.getByRole('heading', { name: 'Liquidity & market details', exact: true }) });
+  const liquidityMetric = liquidity.getByText('AMM YES spot', { exact: true });
+  assert(await liquidityMetric.isVisible(), 'Liquidity and market details start expanded');
+  await liquidity.locator('summary').press('Enter');
+  assert(!await liquidityMetric.isVisible(), 'The liquidity disclosure can be collapsed');
+  await liquidity.locator('summary').press('Enter');
+  assert(await liquidityMetric.isVisible(), 'The liquidity disclosure can be reopened');
+  report.checks.push('Liquidity and market details are expanded by default and toggle with the keyboard');
   const historyRange = page.getByRole('slider', { name: 'Historical chart time, use arrow keys to explore blocks', exact: true });
   await historyRange.waitFor(); await historyRange.focus(); await historyRange.press('Home'); await historyRange.press('ArrowRight');
   assert.match(await historyRange.getAttribute('aria-valuetext') ?? '', /Block 32/);
@@ -171,6 +179,7 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator('.live-mobile-tray').waitFor();
     await noOverflow(`Live market at ${width}px`);
+    assert(await liquidityMetric.isVisible(), `Liquidity details remain expanded at ${width}px`);
     const chartBox = await page.locator('.live-market-history .plot').boundingBox();
     assert(chartBox && chartBox.y < 650, 'Market chart is visible before opening the mobile order sheet');
     assert(!await ticket().getByLabel('Trade amount', { exact: true }).isVisible());
