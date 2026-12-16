@@ -25,45 +25,19 @@
 	flex: none;
 	overflow: hidden;
 	border-radius: 12px;
-	background: linear-gradient(150deg, var(--tone, #8896ab), #222935 130%);
-	box-shadow: inset 0 1px 1px #ffffff2b;
+	background: linear-gradient(145deg, #252528, #0c0c0e 75%);
+	box-shadow: inset 0 1px 1px #ffffff21, 0 0 0 1px #ffffff0a;
 }
 .thumb svg {
 	width: 51%;
 	height: 51%;
-	color: white;
+	color: #f1f1f2;
+	stroke-width: 1.55;
 }
 .portrait img {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-}
-.amber {
-	--tone: #eb9226;
-}
-.pearl {
-	--tone: #a6bcc8;
-}
-.smoke {
-	--tone: #787a84;
-}
-.blue {
-	--tone: #3a66b6;
-}
-.lime {
-	--tone: #599c49;
-}
-.pink {
-	--tone: #c96791;
-}
-.copper {
-	--tone: #e1643c;
-}
-.indigo {
-	--tone: #5c54d9;
-}
-.mint {
-	--tone: #25ac9f;
 }
 .event-head > .thumb {
 	width: 84px;
@@ -220,7 +194,7 @@
 }
 .brief {
 	border-radius: 11px;
-	background: linear-gradient(100deg, #10191e, #0c0f16 75%);
+	background: var(--surface);
 	border: 1px solid #242d36;
 }
 .brief summary {
@@ -359,7 +333,7 @@
 .depth {
 	margin: 0 0 18px;
 	padding: 16px 18px;
-	background: #0d0e12;
+	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: 12px;
 }

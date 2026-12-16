@@ -82,6 +82,7 @@ try {
 	assert.deepEqual((await account()).positions, [
 		{ contractId: 'openai-2028', outcome: 'yes', shares: 100, cost: 3200 },
 	]);
+	await ticket.locator('.app-art--success').waitFor();
 	await scan('receipt');
 	await button('No', depth).click();
 	assert.equal(await ticket.getByRole('heading', { level: 3 }).count(), 0);
@@ -120,6 +121,20 @@ try {
 	await page.getByRole('dialog').getByRole('link', { name: 'Markets' }).click();
 	await ready();
 	await scan('mobile directory');
+
+	await page.goto(origin + '/app/watchlist/');
+	await ready();
+	await page.locator('.app-art--watchlist').waitFor();
+	assert.equal(await page.getByRole('navigation', { name: 'Market categories' }).count(), 0);
+	assert.equal(await page.getByRole('navigation', { name: 'Market mode' }).count(), 1);
+	await scan('mobile empty watchlist');
+	await page.getByRole('link', { name: 'Explore markets' }).click();
+	await ready();
+	await button('Save to watchlist').first().click();
+	await page.goto(origin + '/app/watchlist/');
+	await ready();
+	await button('Remove from watchlist').click();
+	await page.locator('.app-art--watchlist').waitFor();
 	assert.deepEqual(errors, []);
 } finally {
 	await browser.close();

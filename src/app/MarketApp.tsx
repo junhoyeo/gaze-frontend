@@ -10,6 +10,7 @@ import {
 	RotateCcw,
 	Search,
 	TrendingUp,
+	Wallet,
 	X,
 } from 'lucide-react';
 import { categories, categoryURL, markets, urlFor } from './catalog';
@@ -21,6 +22,7 @@ import { Browse, MarketList } from './Browse';
 import { Portfolio } from './Portfolio';
 import { EventPage } from './EventPage';
 import { asOf } from './market';
+import { AppArt } from './AppArt';
 import { AppHeader, AppFooter } from './AppHeader';
 
 type Overlay = 'search' | 'account' | 'menu' | null;
@@ -93,7 +95,7 @@ function Practice({ desk, close }: { desk: Desk; close: () => void }) {
 			) : (
 				<>
 					<div className="credit-box">
-						<img alt="" width="60" height="60" src="/landing/gaze-icon.png" />
+						<AppArt name="practice" />
 						<span>Available to trade</span>
 						<strong>{money(availableCash(desk.account))} GNOT</strong>
 					</div>
@@ -150,18 +152,16 @@ export function MarketApp({ route }: { route: string }) {
 			<a href="#page" className="skip-link">
 				Skip to content
 			</a>
-			<AppHeader mode="practice" counterpart={route === 'portfolio' ? 'portfolio' : 'markets'} links={links.map(link => ({ ...link, active: linkActive(link.href) }))} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
-					<button className="account" onClick={() => setOverlay('account')} aria-haspopup="dialog">
-						<span className="practice">
-							<span className="status-dot" /> Practice
-						</span>
-						<span className="sr-only">account settings</span>
+			<AppHeader mode="practice" modeInTitle={route === 'portfolio' || route === 'watchlist'} counterpart={route === 'portfolio' ? 'portfolio' : 'markets'} links={links.map(link => ({ ...link, active: linkActive(link.href) }))} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
+					<button className="account practice-balance" onClick={() => setOverlay('account')} aria-haspopup="dialog">
+						<Wallet size={16} aria-hidden="true" />
+						<span className="sr-only">Practice account settings</span>
 						<span className="balance">
 							{desk.ready ? money(availableCash(desk.account)) : '—'} <span>GNOT</span>
 						</span>
 						<ChevronDown size={15} />
 					</button>
-			} secondary={
+			} secondary={route === 'markets' &&
 					<nav className="category-nav" aria-label="Market categories">
 						<a
 							href="/app/markets/"
@@ -201,7 +201,7 @@ export function MarketApp({ route }: { route: string }) {
 					<Browse watchlist={route === 'watchlist'} category={category} desk={desk} />
 				)}
 			</main>
-			<AppFooter actions={<><a href="/blog/">Research</a><button onClick={() => setOverlay('account')}><CircleHelp size={16} /> How it works</button></>}>Practice markets. No real funds.</AppFooter>
+			<AppFooter actions={<button onClick={() => setOverlay('account')}><CircleHelp size={16} /> How it works</button>}>Practice markets. No real funds.</AppFooter>
 			{overlay === 'search' && <SearchMarkets close={close} />}
 			{overlay === 'account' && <Practice desk={desk} close={close} />}
 			{overlay === 'menu' && (

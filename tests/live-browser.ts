@@ -50,7 +50,7 @@ const origin = `http://127.0.0.1:${address.port}`;
 const manifest = fixture.manifest(origin);
 const launchArgs = process.env.CHROMIUM_ARGS ? JSON.parse(process.env.CHROMIUM_ARGS) as string[] : ['--no-sandbox', '--disable-dev-shm-usage'];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: launchArgs });
-const context = await browser.newContext({ viewport: { width: 1440, height: 1040 }, colorScheme: 'dark' });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1040 }, deviceScaleFactor: 2, colorScheme: 'dark' });
 const errors: string[] = [];
 const report: { kind: string; realWalletSigning: boolean; gnoExecution: boolean; checks: string[]; screenshots: string[]; violations: unknown[]; failure?: string } = {
   kind: 'Live frontend browser integration with test-only wallet and RPC doubles', realWalletSigning: false, gnoExecution: false,
@@ -154,6 +154,39 @@ try {
   assert.equal(defaults, 1, 'A verified, saved local deployment takes precedence over the public default');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
   report.checks.push('First visit loads the default markets without Adena; a manual deployment survives reload without wallet access');
+  // A disconnected account has one entry point, even on a narrow screen.
+  for (const [view, art] of [['portfolio', 'portfolio'], ['activity', 'activity']] as const) {
+    await page.goto(`${origin}/app/live/${view}/`); await ready();
+    await page.locator('.wallet-prompt').waitFor();
+    assert.equal(await button('Connect Adena').count(), 1);
+    assert.equal(await button('Refresh').count(), 0);
+    assert.equal(await page.getByRole('navigation', { name: 'Live market filters' }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: 'Try Practice' }).getAttribute('href'), '/app/markets/');
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 1040 : 844 });
+      assert.equal(await page.getByRole('navigation', { name: 'Market mode' }).count(), 1);
+      assert(await button('Browser integration fixture').isVisible());
+      const illustration = page.locator('.wallet-prompt .app-art--' + art);
+      assert(await illustration.evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        return image.naturalWidth >= image.offsetWidth * 2 && image.naturalHeight >= image.offsetHeight * 2;
+      }));
+      await noOverflow(view + ' disconnected at ' + width);
+      if (width === 390) {
+        await audit(view + ' disconnected');
+        await screenshot('disconnected-' + view + '.png');
+      }
+    }
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
+  }
+  await button('Wallet & network').click();
+  await page.getByRole('dialog', { name: 'Wallet and deployment' }).waitFor();
+  await audit('Mobile wallet and deployment');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`${origin}/app/live/markets/`); await ready();
+  await page.getByRole('heading', { name: 'Live markets', exact: true }).waitFor();
+  report.checks.push('Disconnected Portfolio and Activity keep the selected network and 2× artwork without reading the wallet');
   await button('Connect Adena').first().click();
   await page.getByRole('link', { name: /Will the local wallet integration pass/ }).click(); await ready();
   await page.getByLabel('Trade amount', { exact: true }).waitFor();

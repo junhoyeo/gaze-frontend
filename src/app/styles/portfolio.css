@@ -17,7 +17,7 @@
 }
 .title-line h1 {
 	font: 400 34px/1.1 var(--display);
-	letter-spacing: -0.04em;
+	letter-spacing: -0.05em;
 }
 .filter-row {
 	justify-content: space-between;
@@ -30,7 +30,7 @@
 .filter-row select {
 	background: var(--surface);
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: 7px;
 	padding: 0 12px;
 	min-width: 138px;
 	min-height: 44px;
@@ -45,26 +45,30 @@
 	flex-direction: column;
 	min-width: 0;
 	padding: 22px;
-	background: linear-gradient(125deg, #13161d, var(--surface));
-	border-radius: 16px;
-	border: 1px solid #2b2e36;
+	background: var(--surface);
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	overflow-wrap: anywhere;
 }
 .market-card:hover {
-	border-color: #474e5c;
+	border-color: #454549;
+	background: #0f0f11;
 }
 .market-card .save {
 	margin-left: auto;
 }
 .market-card header {
-	gap: 14px;
+	gap: 12px;
 }
 .market-card h2 {
 	margin: 20px 0 16px;
-	font-size: 21px;
+	font-size: 20px;
 	min-height: 2.6em;
+	line-height: 1.3;
+	letter-spacing: -.035em;
 }
-.market-card h2 a:hover,
-.card-price:hover,
+.market-card h2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+a.card-price:hover,
 .market-list a:hover strong,
 .contract-name:hover strong {
 	color: var(--yes);
@@ -81,10 +85,18 @@
 	gap: 6px;
 	font-size: 14px;
 	font-weight: 550;
-	padding: 0 0 0 14px;
+	padding: 7px 11px;
+	border: 1px solid var(--strong-line);
+	border-radius: 7px;
+	white-space: nowrap;
+}
+.market-card footer a:hover, .market-card footer a:focus-visible {
+	background: var(--action);
+	border-color: var(--action);
+	color: var(--bg);
 }
 .card-price {
-	gap: 7px;
+	gap: 8px;
 	min-height: 42px;
 }
 .card-price b {
@@ -96,7 +108,7 @@
 }
 .market-card footer {
 	margin-top: auto;
-	padding-top: 17px;
+	padding-top: 14px;
 	border-top: 1px solid var(--line);
 }
 .market-list li + li,
@@ -137,33 +149,75 @@
 	color: var(--muted);
 }
 .empty-state {
-	max-width: 470px;
-	margin: 82px auto;
-	padding: 22px;
+	max-width: 480px;
+	margin: clamp(28px, 5vh, 54px) auto;
+	padding-inline: 8px;
 	text-align: center;
+}
+.empty-state .app-art {
+	width: 182px;
+	margin: 0 auto 16px;
+}
+.empty-state h2 {
+	font: 400 clamp(23px, 4vw, 29px)/1.15 var(--display);
+	letter-spacing: -0.05em;
 }
 .empty-state > svg {
 	width: 36px;
 	height: 36px;
-	color: #c1c7d9;
+	color: var(--muted);
 	margin: 0 auto 18px;
 }
 .empty-state p {
 	color: var(--muted);
-	margin: 12px 0 23px;
+	max-width: 390px;
+	margin: 12px auto 24px;
+	font-size: 16px;
+	line-height: 1.55;
+	text-wrap: balance;
 }
 .empty-state .plain-btn {
 	margin-top: 18px;
 }
+.watchlist-empty {
+	display: flex;
+	flex-direction: column;
+	min-height: inherit;
+}
+.watchlist-empty .empty-state {
+	margin: auto;
+	padding-block: 32px;
+}
+.watchlist-empty .app-art {
+	width: min(250px, 64vw);
+}
+.watchlist-empty h2 {
+	font-size: clamp(25px, 5vw, 35px);
+}
 .overview {
-	background: linear-gradient(115deg, #141821, #0d0f14);
-	border: 1px solid #2f333d;
-	border-radius: 16px;
-	padding: 26px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	padding: 24px;
 	display: grid;
-	gap: 20px;
+	gap: 24px;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	margin: 28px 0;
+}
+.overview > div {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 940px) {
+	.portfolio .title-line .eyebrow {
+		display: none;
+	}
+}
+@media (min-width: 941px) {
+	.overview > div + div {
+		border-left: 1px solid var(--line);
+		padding-left: 24px;
+	}
 }
 .overview dt {
 	font-size: 14px;
@@ -194,6 +248,9 @@
 .section-tabs button[aria-pressed='true'] {
 	color: var(--ink);
 }
+.section-tabs :focus-visible {
+	outline-offset: -2px;
+}
 .section-tabs button[aria-pressed='true']::after {
 	content: '';
 	position: absolute;
@@ -201,7 +258,7 @@
 	right: 0;
 	bottom: 0;
 	height: 2px;
-	background: var(--yes);
+	background: var(--action);
 }
 .records li {
 	display: flex;
@@ -231,4 +288,21 @@
 }
 .records .plain-btn {
 	min-width: 94px;
+}
+@media (max-width: 700px) {
+	.overview dt {
+		font-size: 13px;
+	}
+	.empty-state .app-art {
+		width: 152px;
+	}
+	.watchlist-empty .app-art {
+		width: min(210px, 64vw);
+	}
+	.records .record-amount,
+	.records .record-net {
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
 }

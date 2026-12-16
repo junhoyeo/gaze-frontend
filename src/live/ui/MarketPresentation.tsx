@@ -38,7 +38,7 @@ export function MarketMark({ manifest, marketId }: MarketIdentity) {
 		const photo = payoutMarkets.get(marketId)?.photo;
 		if (photo) return <span className="thumb portrait"><img src={photo} alt="" width="384" height="384" /></span>;
 	}
-	return <span className="thumb mint"><ChartNoAxesCombined aria-hidden="true" /></span>;
+	return <span className="thumb"><ChartNoAxesCombined aria-hidden="true" /></span>;
 }
 
 export function MarketResolution({ manifest, marketId }: MarketIdentity) {

@@ -6,44 +6,22 @@
 }
 .ticket {
 	--pad: 22px;
-	position: relative;
-	isolation: isolate;
-	border-radius: 18px;
+	border-radius: 14px;
 	overflow: hidden;
-	border: 1px solid transparent;
-	background:
-		linear-gradient(#101216, #0e1014) padding-box,
-		linear-gradient(141deg, #545963, #292d34 42%, #363b45) border-box;
-	box-shadow:
-		0 24px 80px #0005,
-		0 0 96px -55px #7489c146;
+	border: 1px solid var(--strong-line);
+	background: var(--surface);
+	font-variant-numeric: tabular-nums;
 }
 .desktop-ticket .ticket {
 	max-height: calc(100dvh - 44px);
 	overflow-y: auto;
 	scrollbar-width: thin;
-	scrollbar-color: #424651 transparent;
-}
-.ticket::before {
-	pointer-events: none;
-	content: '';
-	z-index: -1;
-	position: absolute;
-	top: 0;
-	right: 0;
-	width: 100%;
-	height: 260px;
-	background:
-		linear-gradient(90deg, #101216 18%, #101216e8 38%, #10121600 100%),
-		linear-gradient(#10121687, #10121645 32%, #101216 83%),
-		url('/landing/glass-cubes.avif') 81px -87px/480px auto no-repeat;
-	opacity: 0.68;
-	filter: saturate(1.1);
+	scrollbar-color: var(--strong-line) transparent;
 }
 .ticket-top {
-	height: 62px;
+	height: 60px;
 	margin: 0 var(--pad);
-	border-bottom: 1px solid #ffffff17;
+	border-bottom: 1px solid var(--line);
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -59,7 +37,7 @@
 	position: relative;
 	color: var(--subtle);
 }
-.trade-tabs button:hover,
+.trade-tabs button:hover:not(:disabled),
 .trade-tabs button[aria-pressed='true'] {
 	color: var(--ink);
 }
@@ -68,7 +46,7 @@
 	position: absolute;
 	inset: auto 0 -1px;
 	height: 2px;
-	background: #fafafa;
+	background: var(--action);
 }
 .picker {
 	display: inline-flex;
@@ -99,9 +77,9 @@
 .ticket-top .picker select {
 	min-height: 36px;
 	padding: 0 29px 0 12px;
-	background: #07090c8f;
-	border-radius: 8px;
-	border: 1px solid #ffffff23;
+	background: var(--bg);
+	border-radius: 7px;
+	border: 1px solid var(--strong-line);
 }
 .ticket-top .picker svg {
 	right: 10px;
@@ -116,7 +94,7 @@
 	font-weight: 500;
 	color: var(--light);
 	letter-spacing: -0.015em;
-	max-width: 88%;
+	overflow-wrap: anywhere;
 	text-wrap: pretty;
 }
 .ticket-contract {
@@ -131,23 +109,20 @@
 	color: var(--muted);
 }
 .select-side {
-	gap: 6px;
-	padding: 4px;
-	background: #090b0eaf;
-	border: 1px solid #ffffff12;
-	border-radius: 12px;
-	margin-bottom: 21px;
+	gap: 8px;
+	margin-bottom: 16px;
 }
 .select-side button {
-	border-color: transparent;
-	background: transparent;
-	gap: 7px;
+	border-color: var(--strong-line);
+	background: var(--bg);
+	gap: 6px;
 	border-radius: 8px;
-	height: 43px;
+	height: 44px;
 }
 .select-side button[aria-pressed='true'] {
 	color: #071010;
 	background: var(--side);
+	border-color: var(--side);
 }
 .select-side button b {
 	font-weight: 670;
@@ -158,17 +133,20 @@
 	align-items: center;
 	height: 58px;
 	padding: 0 14px;
-	background: #080a0d;
-	border: 1px solid #30333c;
-	border-radius: 11px;
+	background: var(--bg);
+	border: 1px solid var(--strong-line);
+	border-radius: 8px;
 }
 .amount-input + .amount-input {
 	margin-top: 10px;
 }
 .amount-input:focus-within,
 .search-field:focus-within {
-	border-color: #9daac4;
-	box-shadow: 0 0 0 3px #7385a51c;
+	border-color: var(--light);
+	box-shadow: 0 0 0 3px #ffffff12;
+}
+.amount-input:has(input[aria-invalid='true']) {
+	border-color: var(--no);
 }
 .amount-input label {
 	color: var(--muted);
@@ -178,7 +156,9 @@
 }
 .amount-input > input {
 	flex: 1;
-	font-size: 22px;
+	width: 0;
+	font-size: 24px;
+	font-variant-numeric: tabular-nums;
 	text-align: right;
 	font-weight: 590;
 	letter-spacing: -0.035em;
@@ -199,7 +179,7 @@
 	font-size: 18px;
 }
 .price-input input:focus-visible {
-	outline: 1px solid #8f9ab0;
+	outline: 1px solid var(--light);
 	border-radius: 4px;
 }
 .price-input button {
@@ -219,10 +199,10 @@
 	margin-top: 9px;
 }
 .shortcuts button {
-	background: #1b1d23;
-	border: 1px solid #272a32;
+	background: transparent;
+	border: 1px solid var(--line);
 	border-radius: 7px;
-	color: #d8dce4;
+	color: var(--light);
 	line-height: 1;
 	min-height: 33px;
 	font-size: 13px;
@@ -230,7 +210,8 @@
 }
 .shortcuts button:hover:not(:disabled),
 .price-input button:hover:not(:disabled) {
-	background: #2b2f38;
+	border-color: var(--strong-line);
+	background: var(--raised);
 }
 .available {
 	display: flex;
@@ -244,13 +225,15 @@
 .available span + span {
 	color: var(--light);
 	font-weight: 540;
+	overflow-wrap: anywhere;
+	text-align: right;
 }
 .summary {
 	display: grid;
 	gap: 10px;
 	padding: 18px 0 0;
 	margin-top: 20px;
-	border-top: 1px solid #ffffff19;
+	border-top: 1px solid var(--line);
 }
 .summary > div {
 	display: flex;
@@ -268,6 +251,7 @@
 .summary dd {
 	font-weight: 550;
 	text-align: right;
+	overflow-wrap: anywhere;
 }
 .summary .payout {
 	align-items: center;
@@ -283,15 +267,19 @@
 	letter-spacing: 0;
 }
 .trade-cta {
-	margin-top: 20px;
-	min-height: 52px;
+	margin-top: 18px;
+	min-height: 48px;
 	width: 100%;
 	gap: 10px;
-	font-size: 16px;
-	border-radius: 12px;
+	font-size: 15px;
+	border-radius: 8px;
+}
+.ticket .solid-btn:not(.trade-confirm) {
+	--side: var(--action);
 }
 .trade-cta:disabled {
-	opacity: 0.68;
+	background: var(--raised);
+	color: var(--muted);
 }
 .fineprint,
 .input-error,
@@ -314,25 +302,21 @@
 .receipt {
 	text-align: center;
 }
-.success-icon {
-	display: grid;
-	place-items: center;
-	border-radius: 50%;
-	width: 58px;
-	height: 58px;
-	margin: 16px auto;
-	color: var(--yes);
-	background: #56e8c327;
+.receipt .app-art {
+	width: 124px;
+	margin: 0 auto 12px;
 }
 .receipt h3 {
-	font-size: 26px;
-	letter-spacing: -0.04em;
+	font: 400 26px/1.1 var(--display);
+	letter-spacing: -0.05em;
+	scroll-margin-top: 140px;
 }
 .receipt .eyebrow {
 	margin-top: 7px;
 }
 .receipt p {
-	margin: 26px 0 8px;
+	margin: 20px 0 8px;
+	line-height: 1.45;
 	color: var(--muted);
 }
 .receipt .solid-btn {
@@ -343,10 +327,29 @@
 	display: flex;
 	justify-content: center;
 	width: 100%;
-	margin: 18px auto 2px;
+	min-height: 40px;
+	margin: 8px auto -8px;
 	color: var(--muted);
 	font-size: 14px;
 }
 .mobile-tray {
 	display: none;
+}
+@media (max-width: 940px) {
+	.ticket-top .picker select {
+		font-size: 16px;
+		min-height: 40px;
+	}
+	.shortcuts button,
+	.reset-link {
+		min-height: 44px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.trade-cta .lucide-arrow-right {
+		transition: transform 160ms;
+	}
+	.trade-cta:hover:enabled .lucide-arrow-right {
+		transform: translateX(3px);
+	}
 }

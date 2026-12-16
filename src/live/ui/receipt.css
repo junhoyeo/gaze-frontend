@@ -1,0 +1,70 @@
+.live-receipt-heading {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+.live-receipt-heading .app-art {
+	width: 96px;
+	flex: none;
+}
+.live-receipt .live-receipt-heading h3 {
+	font: 400 23px/1.15 var(--display);
+	letter-spacing: -.045em;
+}
+.live-receipt-heading p {
+	margin-top: 6px;
+	max-width: 56ch;
+}
+.live-receipt .live-steps {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	margin: 0;
+	padding: 0 0 16px;
+	border-bottom: 1px solid var(--line);
+	gap: 8px 16px;
+}
+.live-receipt .live-steps li {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--subtle);
+	font-size: 12px;
+}
+.live-receipt .live-steps li::before {
+	content: '';
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: currentColor;
+}
+.live-receipt .live-steps li.active {
+	color: var(--light);
+}
+.live-receipt .live-steps li.active::before {
+	background: var(--live-accent);
+}
+.live-receipt .live-steps li[aria-current] {
+	color: var(--ink);
+	font-weight: 600;
+}
+.live-receipt.live-status p {
+	font-size: 13px;
+}
+.live-receipt p code {
+	font-size: 12px;
+	color: var(--light);
+}
+.live-receipt + .live-route {
+	border-top: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+	.live-receipt-heading:has(.app-art) {
+		flex-direction: column;
+		text-align: center;
+	}
+	.live-receipt .live-actions .live-btn {
+		min-height: 44px;
+		font-size: 13px;
+	}
+}

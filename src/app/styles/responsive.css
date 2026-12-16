@@ -2,19 +2,6 @@
 	:root {
 		--gutter: 30px;
 	}
-	.primary {
-		font-size: 13px;
-		gap: 15px;
-	}
-	.account {
-		gap: 9px;
-	}
-	.bar {
-		gap: 21px;
-	}
-	.search-open kbd {
-		display: none;
-	}
 	.event-head > .thumb {
 		width: 68px;
 		height: 68px;
@@ -42,22 +29,8 @@
 	html:has(.mobile-tray) {
 		scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
 	}
-	.primary,
 	.desktop-ticket {
 		display: none;
-	}
-	.bar {
-		gap: 16px;
-		height: 64px;
-	}
-	.menu-open {
-		display: inline-flex;
-	}
-	.category-nav {
-		width: 100%;
-		max-width: none;
-		gap: 23px;
-		padding: 0 var(--gutter);
 	}
 	.event-layout {
 		display: block;
@@ -82,7 +55,7 @@
 		bottom: 0;
 		left: 0;
 		right: 0;
-		background: rgb(12 14 18/0.97);
+		background: rgb(0 0 0/0.94);
 		backdrop-filter: blur(20px);
 		z-index: 3;
 		display: flex;
@@ -102,9 +75,9 @@
 	}
 	.mobile-tray button {
 		height: 48px;
-		border-radius: 11px;
-		background: var(--yes);
-		color: #021812;
+		border-radius: 8px;
+		background: var(--action);
+		color: #000;
 		font-weight: 650;
 		font-size: 17px;
 		padding-inline: 32px;
@@ -151,51 +124,6 @@
 		--gutter: 18px;
 		font-size: 16px;
 	}
-	.brand img {
-		width: 87px;
-	}
-	.bar {
-		gap: 11px;
-	}
-	.menu-open {
-		margin-right: -7px;
-	}
-	.search-open {
-		width: 32px;
-		justify-content: center;
-		flex: none;
-		padding: 0;
-		margin-left: auto;
-		background: transparent;
-		border: none;
-	}
-	.search-open svg,
-	.menu-open svg {
-		width: 21px;
-		height: 21px;
-	}
-	.search-open span {
-		position: absolute;
-		clip-path: inset(50%);
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-	}
-	.balance {
-		display: none;
-	}
-	.category-nav {
-		font-size: 14px;
-	}
-	.category-nav a {
-		height: 45px;
-	}
-	.account {
-		gap: 5px;
-	}
-	.account > svg {
-		display: none;
-	}
 	.event-layout {
 		margin-top: 20px;
 	}
@@ -239,11 +167,6 @@
 	}
 	.event-actions {
 		top: 4px;
-	}
-	.search-open,
-	.menu-open {
-		height: 44px;
-		width: 38px;
 	}
 	.legend {
 		gap: 15px;
@@ -378,9 +301,6 @@
 	.modal-body > p {
 		font-size: 16px;
 	}
-	.ticket-question {
-		max-width: 78%;
-	}
 	.shortcuts button {
 		min-height: 43px;
 		font-size: 14px;
@@ -443,19 +363,6 @@
 	.overview dd {
 		font-size: 20px;
 	}
-	.app-footer {
-		flex-wrap: wrap;
-		gap: 15px;
-	}
-	.app-footer span {
-		margin: 0;
-	}
-	.app-footer a:first-child {
-		margin-right: auto;
-	}
-	.app-footer a:first-child img {
-		width: 66px;
-	}
 	.modal-body {
 		padding: 18px;
 	}
@@ -482,9 +389,6 @@
 	}
 	.volume {
 		white-space: nowrap;
-	}
-	.category-nav {
-		gap: 19px;
 	}
 	.event-actions {
 		gap: 0;
@@ -520,12 +424,6 @@
 	.legend {
 		gap: 11px;
 		font-size: 12px;
-	}
-	.account .practice {
-		padding-inline: 7px;
-	}
-	.bar {
-		gap: 6px;
 	}
 	.overview {
 		padding-inline: 12px;

@@ -3,6 +3,8 @@ import { ArrowRight, Bookmark, ChevronRight, Search, X } from 'lucide-react';
 import { markets, urlFor, volume, categoryURL } from './catalog';
 import { number, contractURL } from './format';
 import type { Market } from './market';
+import { AppArt } from './AppArt';
+import { ModeSwitch } from './AppHeader';
 import { Change, Thumb } from './primitives';
 import type { Desk } from './useDesk';
 
@@ -48,6 +50,34 @@ export function SaveButton({ market, desk }: { market: Market; desk: Desk }) {
 export function Browse({ watchlist, category, desk }: { watchlist: boolean; category: string; desk: Desk }) {
 	const [query, setQuery] = useState('');
 	const [sort, setSort] = useState('volume');
+	const heading = (
+		<header className="title-line">
+			<h1>{watchlist ? 'Watchlist' : category || 'Trending markets'}</h1>
+			{watchlist && <ModeSwitch mode="practice" counterpart="markets" />}
+			{category && (
+				<a className="all-link" href="/app/markets/">
+					All markets <X size={16} />
+				</a>
+			)}
+		</header>
+	);
+	if (watchlist && !desk.saved.length) {
+		return (
+			<section className="directory watchlist-empty" aria-busy={!desk.ready}>
+				{heading}
+				{desk.ready ? (
+					<div className="empty-state">
+						<AppArt name="watchlist" />
+						<h2>Your watchlist is empty</h2>
+						<p>Bookmark a practice market to track its prices here.</p>
+						<a className="solid-btn" href="/app/markets/">
+							Explore markets <ArrowRight size={16} />
+						</a>
+					</div>
+				) : <p className="empty-copy">Loading watchlist…</p>}
+			</section>
+		);
+	}
 	const events = markets.filter(
 		(m) =>
 			(!watchlist || desk.saved.includes(m.slug)) &&
@@ -58,14 +88,7 @@ export function Browse({ watchlist, category, desk }: { watchlist: boolean; cate
 	events.sort((a, b) => (sort === 'volume' ? volume(b) - volume(a) : movement(b) - movement(a)));
 	return (
 		<section className="directory">
-			<header className="title-line">
-				<h1>{watchlist ? 'Watchlist' : category || 'Trending markets'}</h1>
-				{category && (
-					<a className="all-link" href="/app/markets/">
-						All markets <X size={16} />
-					</a>
-				)}
-			</header>
+			{heading}
 			<div className="filter-row">
 				<label className="search-field">
 					<Search size={17} />
@@ -84,24 +107,11 @@ export function Browse({ watchlist, category, desk }: { watchlist: boolean; cate
 			</div>
 			{!events.length ? (
 				<div className="empty-state">
-					{watchlist && !desk.saved.length ? (
-						<>
-							<Bookmark />
-							<h2>{desk.ready ? 'Your watchlist is empty' : 'Loading watchlist'}</h2>
-							<p>Save a market to track its prices here.</p>
-							<a className="solid-btn" href="/app/markets/">
-								Explore markets <ArrowRight size={16} />
-							</a>
-						</>
-					) : (
-						<>
-							<Search />
-							<h2>No matches</h2>
-							<button className="plain-btn" onClick={() => setQuery('')}>
-								Clear search
-							</button>
-						</>
-					)}
+					<Search />
+					<h2>No matches</h2>
+					<button className="plain-btn" onClick={() => setQuery('')}>
+						Clear search
+					</button>
 				</div>
 			) : (
 				<div className="market-grid">

@@ -21,15 +21,15 @@ import {
 import type { Market } from './market';
 
 const art = {
-	'bitcoin-150k': [Bitcoin, 'amber'],
-	'lunar-landing': [Moon, 'pearl'],
-	'apple-foldable': [Smartphone, 'smoke'],
-	'fed-rate-cut': [Landmark, 'blue'],
-	marathon: [Footprints, 'lime'],
-	'top-film': [Clapperboard, 'pink'],
-	'record-heat': [Sun, 'copper'],
-	'reusable-rocket': [Rocket, 'indigo'],
-	'ai-supercomputer': [Cpu, 'mint'],
+	'bitcoin-150k': Bitcoin,
+	'lunar-landing': Moon,
+	'apple-foldable': Smartphone,
+	'fed-rate-cut': Landmark,
+	marathon: Footprints,
+	'top-film': Clapperboard,
+	'record-heat': Sun,
+	'reusable-rocket': Rocket,
+	'ai-supercomputer': Cpu,
 } as const;
 
 export const categoryIcons: Record<string, typeof Bitcoin> = {
@@ -51,9 +51,9 @@ export function Thumb({ market }: { market: Market }) {
 			</span>
 		);
 	}
-	const [Icon, color] = art[market.slug as keyof typeof art] ?? [CalendarDays, 'pearl'];
+	const Icon = art[market.slug as keyof typeof art] ?? CalendarDays;
 	return (
-		<span className={`thumb ${color}`}>
+		<span className="thumb">
 			<Icon aria-hidden="true" />
 		</span>
 	);
