@@ -1,6 +1,6 @@
 # gazeprotocol.org
 
-![cover](http://gazeprotocol.org/gaze-og-image.png)
+![cover](https://gazeprotocol.org/gaze-og-image.png)
 
 Gaze is a prediction market protocol on Gno.land. This repository contains the [Gaze website](https://gazeprotocol.org/), the trading interface, and the [research blog](https://gazeprotocol.org/blog/).
 
