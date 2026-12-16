@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { Check } from 'lucide-react';
 
 type Side = 'yes' | 'no';
 type Direction = 'buy' | 'sell';
@@ -19,7 +20,7 @@ export function TradeDirectionTabs({ direction, onChange, disabled }: {
 	onChange: (direction: Direction) => void;
 	disabled?: (direction: Direction) => boolean;
 }) {
-	return <div className="trade-tabs" aria-label="Trade direction">{(['buy', 'sell'] as const).map(action => <button key={action} type="button" aria-pressed={direction === action} disabled={disabled?.(action)} onClick={() => onChange(action)}>{action === 'buy' ? 'Buy' : 'Sell'}</button>)}</div>;
+	return <div className="trade-tabs" role="group" aria-label="Trade direction">{(['buy', 'sell'] as const).map(action => <button key={action} type="button" aria-pressed={direction === action} disabled={disabled?.(action)} onClick={() => onChange(action)}>{action === 'buy' ? 'Buy' : 'Sell'}</button>)}</div>;
 }
 
 export function OutcomeSelector({ outcome, onChange, labels, prices, accessibleLabels }: {
@@ -29,7 +30,14 @@ export function OutcomeSelector({ outcome, onChange, labels, prices, accessibleL
 	prices?: Record<Side, ReactNode>;
 	accessibleLabels?: Record<Side, string>;
 }) {
-	return <div className="select-side" aria-label="Selected outcome">{(['yes', 'no'] as const).map(side => <button key={side} type="button" className={side} aria-label={accessibleLabels?.[side]} aria-pressed={side === outcome} onClick={() => onChange(side)}>{labels[side]}{prices && <> <b>{prices[side]}</b></>}</button>)}</div>;
+	return <div className="select-side" role="group" aria-label="Selected outcome">
+		{(['yes', 'no'] as const).map(side => (
+			<button key={side} type="button" className={side} aria-label={accessibleLabels?.[side]} aria-pressed={side === outcome} onClick={() => onChange(side)}>
+				{side === outcome && <Check size={15} strokeWidth={2.4} aria-hidden="true" />}
+				{labels[side]}{prices && <> <b>{prices[side]}</b></>}
+			</button>
+		))}
+	</div>;
 }
 
 export function QuickAmounts({ onChoose, disabled }: {

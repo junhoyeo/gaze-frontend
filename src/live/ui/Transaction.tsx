@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Check, Download, ExternalLink, LoaderCircle } from 'lucide-react';
+import { Download, ExternalLink, LoaderCircle } from 'lucide-react';
+import { AppArt } from '../../app/AppArt';
 import type { SigningAttempt } from '../core/transactions';
 import type { LiveDesk } from './useLive';
 import { amount, Dialog, External, Notice, Panel, timestamp } from './primitives';
 import { RouteGraph } from './RouteGraph';
 import { Payout } from './Payout';
 import { AccountHistory } from './History';
+import { WalletPrompt } from './WalletPrompt';
+import './receipt.css';
 
 const names: Record<string, string> = {
 	idle: 'Ready', review: 'Review', awaiting_wallet: 'Awaiting wallet', submitted: 'Submitted',
@@ -69,9 +72,16 @@ export function TransactionStatus({ desk }: { desk: LiveDesk }) {
 		const a = document.createElement('a'); a.href = url; a.download = `gaze-${state?.hash ?? 'transaction'}.json`; a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
-	return <Panel><div className="live-status" aria-live="polite">
-		<h3>{pending ? <LoaderCircle size={17} className="live-spin" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 8 }} /> : state.phase === 'confirmed' ? <Check size={17} style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 8, color: 'var(--yes)' }} /> : null}{names[state.phase]}</h3>
-		<ol className="live-steps" aria-label="Transaction progress">{stages.map((stage,i) => <li key={stage} className={active >= i ? 'active' : ''}>{names[stage]}</li>)}</ol>
+	return <Panel><div className="live-status live-receipt" aria-live="polite">
+		<div className="live-receipt-heading">
+			{pending && <LoaderCircle size={17} className="live-spin" aria-hidden="true" />}
+			{state.phase === 'confirmed' && <AppArt name="success" />}
+			<div>
+				<h3>{names[state.phase]}</h3>
+				{state.phase === 'confirmed' && <p>Successful execution was read from the node. Affected wallet and position data have been refreshed.</p>}
+			</div>
+		</div>
+		<ol className="live-steps" aria-label="Transaction progress">{stages.map((stage,i) => <li key={stage} aria-current={active === i ? 'step' : undefined} className={active >= i ? 'active' : ''}>{names[stage]}</li>)}</ol>
 		{state.hash && <p>Transaction <code>{state.hash}</code></p>}
 		{state.intent?.account && <p>Signing account <code>{state.intent.account}</code></p>}
 		{state.notice && <Notice>{state.notice}</Notice>}
@@ -79,19 +89,30 @@ export function TransactionStatus({ desk }: { desk: LiveDesk }) {
 		{state.execution?.feeRaw !== undefined && <p>Signed transaction fee: {amount(BigInt(state.execution.feeRaw), 'GNOT')}.</p>}
 		{state.error && <Notice error={state.phase === 'failed' || state.phase === 'rejected'}>{state.error}</Notice>}
 		{state.phase === 'unknown' && <p>The request remains saved. Check Adena’s activity and resolve it from Activity; an unknown result does not mean the transaction failed.</p>}
-		{state.phase === 'confirmed' && <p>Successful execution was read from the node. Affected wallet and position data have been refreshed.</p>}
 		<div className="live-actions">{(state.hash || state.signingAttempt) && <button className="live-btn small" onClick={download}><Download size={14} />Export transaction evidence</button>}{state.hash && desk.manifest?.explorerTxUrl && <External href={desk.manifest.explorerTxUrl.replace('{hash}', state.hash)}>View transaction</External>}</div>
 	</div>{desk.receipt && <><RouteGraph route={desk.receipt} market={desk.receiptMarket ?? undefined} />{desk.receiptMarket && <div className="live-pad"><Payout route={desk.receipt} market={desk.receiptMarket} gasFee={BigInt(state.execution?.feeRaw ?? desk.manifest?.gas.feeRaw ?? '0')} gasFeeIsActual={state.execution?.feeRaw !== undefined} /></div>}</>}</Panel>;
 }
 
 export function Activity({ desk }: { desk: LiveDesk }) {
-	return <div className="live-stack"><TransactionStatus desk={desk} />{desk.signingAttempts.length > 0 && <Panel title="Unresolved wallet requests"><div className="live-pad live-stack">{desk.signingAttempts.map(attempt => <UnresolvedRequest key={attempt.id} attempt={attempt} desk={desk} />)}</div></Panel>}<Panel title="Pending transactions"><div className="live-pad live-stack">
-		{!desk.account ? <p className="live-help">Connect Adena to recover this account’s transaction references.</p> : desk.pending.length === 0 ? <p className="live-help">No pending transaction references for this account and deployment.</p> : desk.pending.map(pending => <div className="live-status live-panel" key={pending.hash}>
+	const panels = <>
+		<TransactionStatus desk={desk} />
+		{desk.signingAttempts.length > 0 && <Panel title="Unresolved wallet requests"><div className="live-pad live-stack">
+			{desk.signingAttempts.map(attempt => <UnresolvedRequest key={attempt.id} attempt={attempt} desk={desk} />)}
+		</div></Panel>}
+		{(desk.account || desk.pending.length > 0) && <PendingTransactions desk={desk} />}
+	</>;
+	if (!desk.account) return <>{panels}<WalletPrompt desk={desk} activity /></>;
+	return <div className="live-stack">{panels}<AccountHistory desk={desk} /></div>;
+}
+
+function PendingTransactions({ desk }: { desk: LiveDesk }) {
+	return <Panel title="Pending transactions"><div className="live-pad live-stack">
+		{desk.pending.length === 0 ? <p className="live-help">No pending transaction references for this account and deployment.</p> : desk.pending.map(pending => <div className="live-status live-panel" key={pending.hash}>
 			<h3>{pending.label}</h3><p><code>{pending.hash}</code></p><p>Submitted {new Date(pending.submittedAt).toLocaleString()}. This reference is scoped to {pending.chainId} and the original deployment.</p>
 			<button className="live-btn" disabled={desk.busy && desk.transaction?.phase !== 'unknown'} onClick={() => void desk.recover(pending)}>Check execution and refresh</button>
 		</div>)}
 		<p className="live-help">Pending references are retained in this browser. Included transactions from other browsers and wallets appear in account history when indexed.</p>
-	</div></Panel><AccountHistory desk={desk} /></div>;
+	</div></Panel>;
 }
 
 function UnresolvedRequest({ attempt, desk }: { attempt: SigningAttempt; desk: LiveDesk }) {

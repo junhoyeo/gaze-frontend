@@ -1,10 +1,29 @@
 import { useState } from 'react';
 import { ArrowRight, BriefcaseBusiness, History, ListFilter, X } from 'lucide-react';
 import type { Desk } from './useDesk';
+import { AppArt } from './AppArt';
+import { ModeSwitch } from './AppHeader';
 import { Thumb } from './primitives';
 import { availableCash, availableShares, book, cancel, type Account } from './trading';
 import { money, contractURL, number, sideName, marketFor, tradeTime } from './format';
 import type { Outcome } from './market';
+
+function EmptyPortfolio({ art, title, children }: {
+	art: 'positions' | 'orders' | 'activity';
+	title: string;
+	children: string;
+}) {
+	return (
+		<div className="empty-state">
+			<AppArt name={art} />
+			<h2>{title}</h2>
+			<p>{children}</p>
+			<a className="solid-btn" href="/app/markets/">
+				Explore markets <ArrowRight size={16} />
+			</a>
+		</div>
+	);
+}
 
 function ContractName({ id, side }: { id: string; side: Outcome }) {
 	const { market, contract } = marketFor(id);
@@ -23,7 +42,10 @@ function ContractName({ id, side }: { id: string; side: Outcome }) {
 
 export function Activity({ account, ids }: { account: Account; ids?: string[] }) {
 	const fills = account.fills.filter((f) => !ids || ids.includes(f.contractId)).reverse();
-	if (!fills.length) return <p className="empty-copy">Your completed trades will appear here.</p>;
+	if (!fills.length) {
+		const copy = 'Your completed trades will appear here.';
+		return ids ? <p className="empty-copy">{copy}</p> : <EmptyPortfolio art="activity" title="No trades yet">{copy}</EmptyPortfolio>;
+	}
 	return (
 		<ul className="records">
 			{fills.map((f) => (
@@ -55,7 +77,10 @@ export function Activity({ account, ids }: { account: Account; ids?: string[] })
 
 export function OpenOrders({ desk, ids }: { desk: Desk; ids?: string[] }) {
 	const orders = desk.account.orders.filter((o) => !ids || ids.includes(o.contractId)).reverse();
-	if (!orders.length) return <p className="empty-copy">No open orders. Unfilled limit orders appear here.</p>;
+	if (!orders.length) {
+		const copy = 'Unfilled limit orders appear here.';
+		return ids ? <p className="empty-copy">No open orders. {copy}</p> : <EmptyPortfolio art="orders" title="No open orders">{copy}</EmptyPortfolio>;
+	}
 	return (
 		<ul className="records">
 			{orders.map((o) => (
@@ -95,14 +120,9 @@ function Holdings({ desk }: { desk: Desk }) {
 	const { account } = desk;
 	if (!account.positions.length)
 		return (
-			<div className="empty-state">
-				<BriefcaseBusiness />
-				<h2>No positions yet</h2>
-				<p>Buy a side in a practice market to track its value here.</p>
-				<a className="solid-btn" href="/app/markets/">
-					Explore markets <ArrowRight size={18} />
-				</a>
-			</div>
+			<EmptyPortfolio art="positions" title="No positions yet">
+				Buy YES or NO shares in a practice market to track their value here.
+			</EmptyPortfolio>
 		);
 	return (
 		<>
@@ -146,10 +166,17 @@ function Holdings({ desk }: { desk: Desk }) {
 export function Portfolio({ desk }: { desk: Desk }) {
 	const [tab, setTab] = useState('Positions');
 	const { account } = desk;
+	const heading = (
+		<header className="title-line">
+			<h1>Portfolio</h1>
+			<ModeSwitch mode="practice" counterpart="portfolio" />
+			<span className="eyebrow">Simulated GNOT</span>
+		</header>
+	);
 	if (!desk.ready)
 		return (
 			<section className="directory portfolio" aria-busy="true">
-				<h1>Portfolio</h1>
+				{heading}
 				<p className="empty-copy">Loading practice account…</p>
 			</section>
 		);
@@ -163,11 +190,8 @@ export function Portfolio({ desk }: { desk: Desk }) {
 	];
 	return (
 		<section className="directory portfolio">
-			<header className="title-line">
-				<h1>Portfolio</h1>
-				<span className="eyebrow">Practice · GNOT</span>
-			</header>
-			<dl className="overview">
+			{heading}
+			<dl className="overview" aria-label="Simulated balances in GNOT">
 				<div>
 					<dt>Portfolio value</dt>
 					<dd>{money(account.cash + marked)}</dd>

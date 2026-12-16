@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Wallet } from 'lucide-react';
+import { ArrowRight, ChevronDown, Settings2, Wallet } from 'lucide-react';
 import { OutcomeSelector, QuickAmounts, TradeCard, TradeDirectionTabs } from '../../app/TradeCard';
 import { parseUnits, formatUnits } from '../core/amounts';
 import * as actions from '../data/actions';
@@ -155,7 +155,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 			</div>
 			<div className="ticket-body live-trade-body">
 				<p className="ticket-question">{market.title}</p>
-				{!bookOnly && <div className="live-ticket-mode" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>}
+				{!bookOnly && <div className="live-ticket-mode" role="group" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>}
 				<OutcomeSelector outcome={buyYes ? 'yes' : 'no'} labels={{ yes: 'YES', no: 'NO' }} onChange={side => setBuyYes(side === 'yes')} />
 				{mode === 'buy-vault' && <p className="live-ticket-exposure">Receive {buyYes ? 'YES' : 'NO'} in the recipient’s wallet and own {buyYes ? 'NO' : 'YES'} in their vault. Both outcomes and the cooldown are shown before signing.</p>}
 				{limit && <div className="amount-input live-limit-input"><label htmlFor={`${amountId}-price`}>Limit price</label><input id={`${amountId}-price`} aria-label="Limit price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /><span>GNOT</span></div>}
@@ -178,7 +178,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 						<div className="payout"><dt>Gross winning payout</dt><dd>{quote ? amount(quote.desiredShares) : '—'} <span>GNOT</span></dd></div>
 					</>}
 				</dl>}
-				<details className="live-ticket-settings"><summary><span>Trade settings</span>{!limit && mode === 'trade' && <span className="live-ticket-slippage">{slippage || '—'}% slippage</span>}<ChevronDown size={15} /></summary><div>
+				<details className="live-ticket-settings"><summary><Settings2 size={15} aria-hidden="true" /><span>Trade settings</span>{!limit && mode === 'trade' && <span className="live-ticket-slippage">{slippage || '—'}% slippage</span>}<ChevronDown size={15} /></summary><div>
 					{!limit && mode === 'trade' && <><label className="live-field">Slippage tolerance · %<input inputMode="decimal" value={slippage} onChange={e => setSlippage(e.target.value)} /></label><label className="live-check"><input type="checkbox" checked={includeBook} onChange={e => setIncludeBook(e.target.checked)} />Include pooled orderbook liquidity</label>{includeBook && <label className="live-field">Book-only {sell ? 'minimum' : 'maximum'} price · GNOT/share<input inputMode="decimal" placeholder={sell ? '0.0001' : '0.9999'} value={bookPrice} onChange={e => setBookPrice(e.target.value)} /><small>The aggregate minimum output protects the whole route.</small></label>}{!sell && <label className="live-check"><input type="checkbox" checked={mintFallback} onChange={e => setMintFallback(e.target.checked)} />Allow mint-and-vault fallback for the remainder</label>}{!sell && mintFallback && <p className="live-help">Unfilled collateral mints a complete set after the other venues: acquired shares go to the wallet, opposite shares to the vault. The router refunds instead near market close or when the mint would leave one vault side more than twice the other.</p>}</>}
 					<label className="live-field">Recipient<input placeholder={desk.account || 'Your connected account'} value={recipient} onChange={e => setRecipient(e.target.value)} autoComplete="off" /></label>
 					{!sell && <p className="live-help">Max leaves a buffer for this action’s configured network and storage fees. Final estimates appear before signing.</p>}

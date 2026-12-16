@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, Minus, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, CircleHelp, Minus, Plus, X } from 'lucide-react';
+import { AppArt } from './AppArt';
 import { book, quote, availableCash, availableShares, place, type Draft, type Quote } from './trading';
 import type { Contract, Direction, Market, Outcome } from './market';
 import type { Desk } from './useDesk';
@@ -155,9 +156,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 		<TradeCard elementRef={panel} outcome={outcome}>
 			{receipt ? (
 				<div className="receipt">
-					<span className="success-icon">
-						<Check size={29} />
-					</span>
+					<AppArt name="success" />
 					<h3 tabIndex={-1}>{receiptTitle}</h3>
 					<div className="eyebrow">Practice trade</div>
 					<p>{market.title}</p>
@@ -402,7 +401,7 @@ export function TradeTicket({ market, contract: c, desk, intent, select, close, 
 							</p>
 						)}
 						{review && <p className="fineprint">Simulated trade only. No fees, wallet or real funds.</p>}
-						<button className="solid-btn trade-cta" type="submit" disabled={locked}>
+						<button className={review ? 'solid-btn trade-cta trade-confirm' : 'solid-btn trade-cta'} type="submit" disabled={locked}>
 							{review ? `Confirm practice ${direction}` : 'Review order'}
 							<ArrowRight size={18} />
 						</button>

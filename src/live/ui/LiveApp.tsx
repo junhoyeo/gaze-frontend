@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, Clock, GitFork, RefreshCw, Search, Settings2, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
-import { AppHeader, AppFooter } from '../../app/AppHeader';
+import { AppArt } from '../../app/AppArt';
+import { AppHeader, AppFooter, ModeSwitch } from '../../app/AppHeader';
 import type { BookLevel, LiveMarket, LivePosition, MarketPage } from '../data/types';
 import { formatBps } from '../data/pricing';
 import { useLive, type LiveDesk } from './useLive';
@@ -19,11 +20,14 @@ const marketStatus = (market: LiveMarket) => market.resolved ? `Resolved ${marke
 
 export function LiveApp({ view, manifestURL }: { view: string; manifestURL: string }) {
 	const desk = useLive(manifestURL);
-	const onyx = desk.manifest ? desk.manifest.chainId === 'onyx-1' : !manifestURL;
-	const liveLabel = onyx ? undefined : 'Live';
 	const [overlay, setOverlay] = useState<'settings' | 'search' | 'menu' | null>(null);
 	const [filter, setFilter] = useState<MarketFilter>('all');
 	const selected = view as View;
+	const directory = selected === 'portfolio' || selected === 'activity';
+	const counterpart = selected === 'portfolio' ? 'portfolio' : 'markets';
+	const network = desk.loading ? 'Connecting…' : desk.readiness
+		? desk.manifest?.chainId === 'onyx-1' ? 'Onyx testnet' : desk.manifest?.label || desk.manifest?.chainId
+		: 'Configure network';
 	const unresolved = desk.pending.length + desk.signingAttempts.length;
 	useEffect(() => {
 		const value = new URLSearchParams(location.search).get('status');
@@ -41,21 +45,52 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 	];
 	return <div className="live-app">
 		<a href="#live-main" className="skip-link">Skip to content</a>
-		<AppHeader mode="live" liveLabel={liveLabel} counterpart={selected === 'portfolio' ? 'portfolio' : 'markets'} links={links} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
-			<button className="account shell-wallet" onClick={() => desk.account ? setOverlay('settings') : void desk.connect()} disabled={desk.loading || (!desk.account && !desk.readiness)} aria-haspopup="dialog"><span className="balance">{desk.balance !== null ? amount(desk.balance, 'GNOT') : ''}</span><Wallet size={16} /><span className="wallet-address">{desk.account ? short(desk.account, 5) : 'Connect Adena'}</span><ChevronDown size={15} /></button>
-		} secondary={<><nav className="category-nav" aria-label="Live market filters">{(['all', 'open', 'resolved'] as const).map(value => <a key={value} href={'/app/live/markets/' + (value === 'all' ? '' : `?status=${value}`)} className={selected === 'markets' && filter === value ? 'current' : ''} aria-current={selected === 'markets' && filter === value ? 'page' : undefined}>{value === 'all' ? <TrendingUp /> : value === 'open' ? <ChartNoAxesCombined /> : <Check />}{value === 'all' ? 'All markets' : value === 'open' ? 'Open' : 'Resolved'}</a>)}</nav><button className="shell-status" onClick={() => setOverlay('settings')} disabled={desk.busy}><span className="status-dot" />{desk.loading ? 'Connecting…' : desk.readiness ? desk.manifest?.label ?? desk.manifest?.chainId : 'Configure network'}<Settings2 size={13} /></button></>} />
+		<AppHeader
+			mode="live" counterpart={counterpart} links={links}
+			modeInTitle={directory && !!desk.api && !desk.loading}
+			onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')}
+			network={
+				<button className="shell-status" onClick={() => setOverlay('settings')} disabled={desk.busy} aria-haspopup="dialog" title={network}>
+					<span className={desk.readiness ? 'status-dot ready' : 'status-dot'} />
+					<span className="network-label">{network}</span><ChevronDown size={14} />
+				</button>
+			}
+			account={(!directory || !!desk.account) && (
+				<button className="account shell-wallet" onClick={() => desk.account ? setOverlay('settings') : void desk.connect()}
+					disabled={desk.loading || (!desk.account && !desk.readiness)} aria-haspopup={desk.account ? 'dialog' : undefined}>
+					{desk.balance !== null && <span className="balance">{amount(desk.balance, 'GNOT')}</span>}
+					<Wallet size={16} /><span className="wallet-address">{desk.account ? short(desk.account, 5) : 'Connect Adena'}</span>
+					{desk.account && <ChevronDown size={15} />}
+				</button>
+			)}
+			secondary={selected === 'markets' && (
+				<nav className="category-nav" aria-label="Live market filters">
+					{(['all', 'open', 'resolved'] as const).map(value =>
+						<a key={value} href={'/app/live/markets/' + (value === 'all' ? '' : `?status=${value}`)}
+							className={filter === value ? 'current' : ''} aria-current={filter === value ? 'page' : undefined}>
+							{value === 'all' ? <TrendingUp /> : value === 'open' ? <ChartNoAxesCombined /> : <Check />}
+							{value === 'all' ? 'All markets' : value === 'open' ? 'Open' : 'Resolved'}
+						</a>
+					)}
+				</nav>
+			)}
+		/>
 		<main id="live-main" className="wrap" tabIndex={-1}>
 			{desk.error && <Notice error>{desk.error}</Notice>}
 			{desk.loading ? <Busy>Verifying network…</Busy> : !desk.api ? <Setup desk={desk} /> : <>
 				{!desk.readiness?.canSign && <Notice>{desk.readiness?.reason ?? 'Signing is unavailable until the deployment is verified.'}</Notice>}
 				{desk.wallet?.account && desk.manifest && (desk.wallet.account.chainId !== desk.manifest.chainId || desk.wallet.network?.rpcUrl !== desk.manifest.rpcUrl) && <Notice>Adena is using a different network. <button className="live-link" onClick={() => setOverlay('settings')}>Review network settings</button></Notice>}
 				{selected === 'markets' ? <MarketList desk={desk} filter={filter} /> : selected === 'market' ? <MarketDetail desk={desk} /> : <section className="directory live-directory">
-					<header className="title-line"><h1>{selected === 'portfolio' ? 'Portfolio' : 'Activity'}</h1><button className="plain-btn" onClick={() => void desk.refresh()}><RefreshCw size={14} />Refresh</button></header>
+					<header className="title-line">
+						<h1>{selected === 'portfolio' ? 'Portfolio' : 'Activity'}</h1>
+						<ModeSwitch mode="live" counterpart={counterpart} />
+						{selected === 'activity' && desk.account && <button aria-label="Refresh activity" className="plain-btn refresh-activity" onClick={() => void desk.refresh()}><RefreshCw size={14} /><span>Refresh</span></button>}
+					</header>
 					{selected === 'portfolio' ? <><TransactionStatus desk={desk} /><Portfolio desk={desk} /></> : <Activity desk={desk} />}
 				</section>}
 			</>}
 		</main>
-		<AppFooter actions={<><a href="/blog/">Research</a><button onClick={() => setOverlay('settings')} disabled={desk.busy}><Settings2 size={15} />Wallet & network</button></>}>Live markets · {desk.manifest?.label ?? desk.manifest?.chainId ?? 'Choose a network'}</AppFooter>
+		<AppFooter actions={<button onClick={() => setOverlay('settings')} disabled={desk.busy}><Settings2 size={15} />Wallet &amp; network</button>} />
 		{overlay === 'settings' && <Dialog title="Wallet and deployment" close={() => setOverlay(null)}><WalletSettings desk={desk} /><details className="live-disclosure"><summary>Deployment settings<ChevronDown size={16} /></summary><Setup desk={desk} compact /></details></Dialog>}
 		{overlay === 'search' && <MarketSearch desk={desk} close={() => setOverlay(null)} />}
 		{overlay === 'menu' && <Dialog title="Menu" close={() => setOverlay(null)}><nav className="live-menu" aria-label="Main">{links.map(link => <a key={link.href} href={link.href} aria-current={link.active ? 'page' : undefined}>{link.label}<ChevronRight size={16} /></a>)}</nav><button className="plain-btn" onClick={() => setOverlay('settings')}>Wallet and network</button></Dialog>}
@@ -97,7 +132,26 @@ function WalletSettings({ desk }: { desk: LiveDesk }) {
 		}
 		catch (e) { setError(errorText(e)); }
 	}
-	return <div className="live-stack"><dl className="live-definition"><div><dt>Wallet</dt><dd>{desk.account || 'Disconnected'}</dd></div><div><dt>Deployment</dt><dd>{desk.manifest?.deploymentId ?? 'Not configured'}</dd></div><div><dt>Chain</dt><dd>{desk.manifest?.chainId ?? '—'}</dd></div><div><dt>RPC</dt><dd>{desk.manifest?.rpcUrl ?? '—'}</dd></div><div><dt>Signing readiness</dt><dd>{desk.readiness?.canSign ? 'Node, API and deployment anchor verified' : 'Read-only until verified'}</dd></div></dl><div className="live-actions">{!desk.account && <button className="live-btn" disabled={!desk.readiness} onClick={() => void desk.connect()}>Connect Adena</button>}<button className="live-btn small" disabled={!desk.readiness || desk.busy} onClick={() => void network('add')}>Add network in Adena</button><button className="live-btn small" disabled={!desk.readiness || desk.busy} onClick={() => void network('switch')}>Switch Adena network</button>{desk.account && <button className="live-btn small" disabled={desk.busy} onClick={desk.disconnect}>Disconnect</button>}</div>{error && <Notice error>{error}</Notice>}</div>;
+	return (
+		<div className="live-stack wallet-settings">
+			<AppArt name="wallet" className="wallet-art" />
+			<dl className="live-definition">
+				<div><dt>Wallet</dt><dd>{desk.account || 'Disconnected'}</dd></div>
+				<div><dt>Deployment</dt><dd>{desk.manifest?.deploymentId ?? 'Not configured'}</dd></div>
+				<div><dt>Chain</dt><dd>{desk.manifest?.chainId ?? '—'}</dd></div>
+				<div><dt>RPC</dt><dd>{desk.manifest?.rpcUrl ?? '—'}</dd></div>
+				<div><dt>Signing readiness</dt><dd>{desk.readiness?.canSign ? 'Node, API and deployment anchor verified' : 'Read-only until verified'}</dd></div>
+			</dl>
+			<div className="live-actions">
+				{!desk.account && <button className="live-btn primary" disabled={!desk.readiness || desk.busy} onClick={() => void desk.connect()}>Connect Adena</button>}
+				<button className="live-btn small" disabled={!desk.readiness || desk.busy} onClick={() => void network('add')}>Add network in Adena</button>
+				<button className="live-btn small" disabled={!desk.readiness || desk.busy} onClick={() => void network('switch')}>Switch Adena network</button>
+				{desk.api && <button className="live-btn small" disabled={desk.busy} onClick={() => void desk.refresh()}>Refresh network</button>}
+				{desk.account && <button className="live-btn small" disabled={desk.busy} onClick={desk.disconnect}>Disconnect</button>}
+			</div>
+			{error && <Notice error>{error}</Notice>}
+		</div>
+	);
 }
 
 function useMarketDirectory(desk: LiveDesk) {
@@ -122,7 +176,7 @@ function MarketSearch({ desk, close }: { desk: LiveDesk; close: () => void }) {
 	const [query, setQuery] = useState('');
 	const matches = markets.filter(market => (market.title + ' ' + market.id).toLowerCase().includes(query.trim().toLowerCase()));
 	return <Dialog title="Search markets" close={close}><label className="search-field"><Search size={17} /><input type="search" data-focus aria-label="Search live markets" placeholder="Search live markets" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && matches[0]) location.assign(marketURL(matches[0].id)); }} /></label>
-		{!desk.api ? <p className="live-help">Choose a network to browse its markets.</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets.</p>}</div>
+		{!desk.api ? <p className="live-help">Choose a network to browse its markets.</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets. {query && <button className="live-link" onClick={() => setQuery('')}>Clear search</button>}</p>}</div>
 		{error && <Notice error>{error}</Notice>}{loading && <Busy />}{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}<p className="live-help">Searching {markets.length} of {page?.total ?? '—'} markets.</p></>}
 	</Dialog>;
 }
@@ -147,9 +201,9 @@ function MarketList({ desk, filter }: { desk: LiveDesk; filter: MarketFilter }) 
 		<div className="filter-row"><label className="search-field"><Search size={17} /><input type="search" aria-label="Search loaded markets" placeholder="Filter markets" value={query} onChange={event => setQuery(event.target.value)} /></label><select aria-label="Sort markets" value={sort} onChange={event => setSort(event.target.value)}><option value="listed">Listed order</option><option value="closing">Closing soon</option></select></div>
 		{error && <Notice error>{error}</Notice>}
 		<div className="market-grid live-market-grid">{filtered.map(market => <article className="market-card" key={market.id}><header><MarketMark manifest={desk.manifest} marketId={market.id} /><span className="eyebrow">{desk.manifest?.label ?? 'Live market'}</span><span className={'live-pill live-card-status ' + (market.open ? 'active' : '')}>{market.resolved ? 'Resolved' : market.open ? 'Open' : 'Closed'}</span></header><h2><a href={marketURL(market.id)}>{market.title}</a></h2>
-			<div className="card-price"><span style={{ backgroundColor: 'var(--yes)' }} />YES<b>{displayedPrice(market, 'yes', true)}</b></div><div className="card-price"><span style={{ backgroundColor: 'var(--no)' }} />NO<b>{displayedPrice(market, 'no', true)}</b></div>
+			<div className="card-price positive"><span />YES<b>{displayedPrice(market, 'yes', true)}</b></div><div className="card-price negative"><span />NO<b>{displayedPrice(market, 'no', true)}</b></div>
 			<footer><span>{market.bootstrapped ? 'AMM spot' : 'Best ask in GNOT'} · {market.resolved ? 'Settled' : 'Closes ' + new Date(Number(market.closeTime) * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><a href={marketURL(market.id)}>Trade<ArrowRight size={14} /></a></footer></article>)}</div>
-		{loading && <Busy />}{!loading && !error && !filtered.length && <Empty title={query || filter !== 'all' ? 'No matching loaded markets' : 'No markets in this deployment'} icon={<BookOpen size={28} />}><p>{query || filter !== 'all' ? 'Try another filter or load more markets.' : 'Markets will appear here when they are available on this network.'}</p></Empty>}
+		{loading && <Busy />}{!loading && !error && !filtered.length && <Empty title={query || filter !== 'all' ? 'No matching loaded markets' : 'No markets in this deployment'} icon={query ? <Search size={25} /> : <BookOpen size={25} />}><p>{query || filter !== 'all' ? 'Try another filter or load more markets.' : 'Markets will appear here when they are available on this network.'}</p>{query && <button className="live-btn" onClick={() => setQuery('')}>Clear search</button>}</Empty>}
 		<div className="live-directory-meta"><p className="live-help">{markets.length} of {page?.total ?? '—'} markets loaded. Prices show pool spot estimates or the best sell order on each side.</p>{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}</div>
 	</section>;
 }

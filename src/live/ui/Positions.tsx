@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, BriefcaseBusiness, ChevronDown, History, Layers3, ListFilter, LockKeyhole, RefreshCw } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, ChevronDown, History, ListFilter, LockKeyhole, RefreshCw } from 'lucide-react';
+import { AppArt } from '../../app/AppArt';
 import { parseUnits } from '../core/amounts';
 import type { MsgCall } from '../core/messages';
 import * as actions from '../data/actions';
@@ -7,7 +8,9 @@ import { outcomeValues } from '../data/pricing';
 import { valueLivePosition } from '../data/portfolio-value';
 import type { BookPosition, LiveMarket, LivePosition, PortfolioEntry, VaultAccounting } from '../data/types';
 import type { LiveDesk } from './useLive';
-import { amount, Busy, Empty, errorText, Metric, Notice, Panel, timestamp } from './primitives';
+import { amount, Busy, errorText, Metric, Notice, Panel, timestamp } from './primitives';
+import { WalletPrompt } from './WalletPrompt';
+import { MarketMark } from './MarketPresentation';
 import { PositionPerformance } from './History';
 import './positions.css';
 
@@ -63,7 +66,25 @@ export function PositionPanel({ desk, market, position }: { desk: LiveDesk; mark
 		{(['wallet', 'vault', 'orders', 'lifecycle'] as const).filter(value => !bookOnly || value !== 'vault').map(value => <button role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{value === 'wallet' ? 'Wallet' : value === 'vault' ? 'Vault' : value === 'orders' ? 'Limit positions' : 'Lifecycle'}</button>)}
 	</div><div className="live-pad live-stack" role="tabpanel">
 		{tab === 'wallet' && <><dl className="live-metrics"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl><p className="live-help">One displayed winning share has a gross redemption value of 1 GNOT. Cost basis and performance are available when the required history is complete.</p>{market.open && (position.walletYes > 0n || position.walletNo > 0n) && <div className="live-actions">{(['yes', 'no'] as const).filter(side => side === 'yes' ? position.walletYes > 0n : position.walletNo > 0n).map(side => <a className="plain-btn" href={`/app/live/market/?id=${encodeURIComponent(market.id)}&action=sell&outcome=${side}`} key={side}>{bookOnly ? 'Limit sell' : 'Sell'} {side.toUpperCase()}<ArrowRight size={14} /></a>)}</div>}{market.resolved && <button className="live-btn primary" disabled={!enabled || (market.outcome ? position.walletYes : position.walletNo) === 0n} onClick={() => run(() => lifecycleAction('redeem'))}>Redeem winning shares<ArrowRight size={15} /></button>}</>}
-		{tab === 'vault' && <><dl className="live-metrics"><Metric label="YES inventory" value={amount(position.vaultYes)} /><Metric label="NO inventory" value={amount(position.vaultNo)} /><Metric label="Claimable proceeds and rewards" value={amount(position.claimable, 'GNOT')} detail="Combined across both outcome sides. The claim action collects both categories." /><Metric label="Sale proceeds" value={amount(position.claimableProceeds, 'GNOT')} detail="Collateral received for inventory sold; includes the value of that inventory." /><Metric label="Funded rewards" value={amount(position.rewards, 'GNOT')} detail="Accrued incentives, separately accounted by the protocol." /><Metric label="Withdrawal and claim unlock" value={locked ? timestamp(position.unlockAt) : 'Unlocked'} /></dl>
+		{tab === 'vault' && <>
+			<div className="live-vault-summary">
+				<div>
+					<AppArt name="vault" />
+					<dl aria-label="Vault inventory">
+						<Metric label="YES inventory" value={amount(position.vaultYes)} />
+						<Metric label="NO inventory" value={amount(position.vaultNo)} />
+						<Metric label="Withdrawal and claim unlock" value={locked ? timestamp(position.unlockAt) : 'Unlocked'} />
+					</dl>
+				</div>
+				<div>
+					<AppArt name="claims" />
+					<dl aria-label="Vault claims">
+						<Metric label="Claimable proceeds and rewards" value={amount(position.claimable, 'GNOT')} detail="Claim both outcomes’ proceeds and rewards together." />
+						<Metric label="Sale proceeds" value={amount(position.claimableProceeds, 'GNOT')} detail="Includes the value of inventory sold." />
+						<Metric label="Funded rewards" value={amount(position.rewards, 'GNOT')} detail="Incentives accrued separately from sales." />
+					</dl>
+				</div>
+			</div>
 			{!position.accountingComplete && <Notice>Earlier pending collateral has no exact category attribution. The combined amount remains claimable under its cooldown; the app does not estimate a proceeds/rewards split.</Notice>}
 			<VaultBreakdown desk={desk} position={position} />
 			{position.hasUnrealizedReward && <Notice>Reward rights remain on this position, even if its current inventory is zero.</Notice>}
@@ -156,7 +177,16 @@ export function FullBookPositions({ desk, market }: { desk: LiveDesk; market?: L
 	return <div className="live-stack">
 		{heights && <p className="live-help">Maker positions observed {heights.first === heights.last ? `at block ${heights.last}` : `across blocks ${heights.first}–${heights.last}`}. {next ? 'More positions remain to be checked.' : 'All account pages have been checked.'} Positions can change while paging; refresh after fills or account activity.</p>}
 		{orders.map(order => { const source = market?.id === order.marketId ? market : markets[order.marketId]; return source ? <section key={order.poolId + ':' + order.isBid}>{!market && <div className="live-portfolio-title"><h3>{source.title}</h3><a href={'/app/live/market/?id=' + source.id}>Open market →</a></div>}<BookOrder desk={desk} market={source} order={order} /></section> : null; })}
-		{!orders.length && loaded && !loading && <p className="live-help">{next ? 'No matching positions in the pages checked. Continue loading to finish discovery.' : market ? 'No pooled maker positions for this market.' : 'No pooled maker positions for this account.'}</p>}
+		{!orders.length && loaded && !loading && !error && (next ? (
+			<p className="live-help">No matching positions in the pages checked. Continue loading to finish discovery.</p>
+		) : (
+			<div className="empty-state">
+				<AppArt name="orders" />
+				<h2>No open orders</h2>
+				<p>{market ? 'No pooled maker positions for this market.' : 'No pooled maker positions for this account.'}</p>
+				{!market && <a className="solid-btn" href="/app/live/markets/">Explore markets<ArrowRight size={16} /></a>}
+			</div>
+		))}
 		{error && <Notice error>{error}</Notice>}{loading && <Busy>Reading maker positions…</Busy>}
 		<div className="live-actions">{next && <button className="live-btn small" disabled={loading} onClick={() => void load(next)}>Load the next maker positions</button>}<button className="live-btn small" disabled={loading} onClick={() => { seenCursors.current.clear(); seenPositions.current.clear(); void load(); }}>Refresh maker positions</button></div>
 	</div>;
@@ -191,7 +221,7 @@ export function Portfolio({ desk }: { desk: LiveDesk }) {
 		finally { if (epoch === version.current) setLoading(false); }
 	}
 	useEffect(() => { setPositions([]); setSource(null); setNext(null); setScanned(0); setTotal(0); setBookTruncated(false); setLoaded(false); setError(''); if (desk.account) void load(0); return () => { version.current++; }; }, [desk.api, desk.account, desk.revision]);
-	if (!desk.account) return <Panel><Empty title="Your on-chain portfolio" icon={<BriefcaseBusiness size={29} />}><p>Connect Adena to read your wallet shares, vault inventory, pooled orders and claims.</p><button className="live-btn primary" onClick={() => void desk.connect()}>Connect Adena</button></Empty></Panel>;
+	if (!desk.account) return <WalletPrompt desk={desk} />;
 	const current = source?.api === desk.api && source?.account === desk.account;
 	const rows = current ? positions : [];
 	const complete = current && loaded && !loading && !error && next === null && scanned >= total && !bookTruncated;
@@ -219,7 +249,14 @@ export function Portfolio({ desk }: { desk: LiveDesk }) {
 		<section id={id + '-positions'} aria-label="Your positions" hidden={tab !== 'positions'}>
 			{rows.map(entry => <PortfolioRow key={desk.account + ':' + entry.market.id} desk={desk} entry={entry} />)}
 			{loading && <Busy>Reading wallet and vault balances…</Busy>}
-			{current && loaded && !loading && !rows.length && !error && <div className="empty-state"><BriefcaseBusiness aria-hidden="true" /><h2>{next === null ? 'No positions yet' : 'No positions in the markets checked'}</h2><p>Wallet shares, vault assets and limit positions appear here after execution. Open orders checks maker inventory separately.</p><a className="solid-btn" href="/app/live/markets/">Explore markets<ArrowRight size={18} /></a></div>}
+			{current && loaded && !loading && !rows.length && !error && (
+				<div className="empty-state">
+					<AppArt name="positions" />
+					<h2>{complete ? 'No positions yet' : 'No positions found so far'}</h2>
+					<p>Wallet shares and vault assets appear here after execution. Check Open orders for all limit positions.</p>
+					<a className="solid-btn" href="/app/live/markets/">Explore markets<ArrowRight size={16} /></a>
+				</div>
+			)}
 			{rows.length > 0 && <p className="detail-caption live-valuation-caption">Values use current AMM spot or gross winning redemption after resolution. They include vault assets and maker escrow; they exclude execution impact and future fees.</p>}
 			<PerformanceDisclosure desk={desk} />
 		</section><section className="live-portfolio-orders" id={id + '-orders'} aria-label="All maker positions" hidden={tab !== 'orders'}>{tab === 'orders' && <FullBookPositions desk={desk} />}</section>
@@ -235,7 +272,7 @@ function PortfolioRow({ desk, entry }: { desk: LiveDesk; entry: PortfolioEntry }
 	const sellSide = position.walletYes > 0n ? 'yes' : position.walletNo > 0n ? 'no' : null;
 	return <article className="live-holding">
 		<div className="live-holding-row">
-			<a className="contract-name" href={href}><span className="live-holding-mark" aria-hidden="true"><Layers3 size={22} /></span><div><strong>{market.title}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated ? ' · Limit positions' : ''}</span></div></a>
+			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} marketId={market.id} /><div><strong>{market.title}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated ? ' · Limit positions' : ''}</span></div></a>
 			<dl className="live-holding-shares"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl>
 			<div className="record-net"><strong>{amount(value.estimated, 'GNOT')}</strong><span>{value.estimated === null ? 'Value unavailable' : 'Estimated position value'}</span>{position.cooldownRemaining > 0n && <span className="live-holding-lock"><LockKeyhole size={12} />Vault locked</span>}</div>
 			<div className="live-holding-actions">{market.open && sellSide && <a className="plain-btn" href={`${href}&action=sell&outcome=${sellSide}`}>{market.bootstrapped === false ? 'Limit sell' : 'Sell'} {sellSide.toUpperCase()}<ArrowRight size={14} /></a>}<button className="plain-btn" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)} aria-label={`Manage positions in ${market.title}`}>Manage<ChevronDown size={15} className={expanded ? 'live-chevron-open' : ''} /></button></div>
