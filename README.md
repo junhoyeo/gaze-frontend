@@ -2,7 +2,7 @@
 
 The website of the Gaze protocol (formerly Gauge). Gaze is a prediction market protocol on gno.land. The site has a landing page at `/`, a practice trading app at `/app/`, a separate wallet-connected Live app at `/app/live/`, and the research blog at `/blog/`.
 
-It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page uses small scripts for the glass cards, proof selector, accordion and header.
+It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page ships one small script for its glass cards.
 
 ## Commands
 
@@ -30,8 +30,7 @@ To check the built app, run `bun run build` and `bun run preview`, then run the 
 
 ```sh
 bunx --no-install playwright install chromium  # once per browser version
-bun run test:browser http://localhost:4321
-bun tests/landing-browser.ts http://localhost:4321     # use the preview URL
+bun run test:browser http://localhost:4321     # use the preview URL
 ```
 
 The browser test uses a fresh profile to check the ticket, an order book side change, cancellation, a mobile sale and automated accessibility rules. Photo attribution is in `public/markets/credits.txt`.
@@ -79,9 +78,7 @@ Math uses KaTeX through remark-math and rehype-katex: `$...$` inline and `$$...$
 
 ## Landing page
 
-The hero in `src/pages/index.astro` keeps the Figma glass cards and cube artwork. The cards scroll to the oracle, economic primitives and app sections in `src/components/Protocol.astro`. The header links directly to Onyx Live, and the Practice preview links to the simulated market. Research shows the six most recent posts.
-
-The oracle comparison replays the two outcomes in [Which block decides the market?](src/content/posts/which-block-decides-the-market.md). It uses recorded examples and does not query a chain. See [landing artwork](scripts/landing/README.md) for the Blender generators and screenshot settings.
+`src/pages/index.astro` builds the Figma frame "MacBook Pro 16" - 2" (node 4:19) at 1:1 for a 1728 px wide viewport: a 1728 x 1429 composition centered on black. Every length in `src/styles/landing.css` is a multiple of `--u`, one design pixel. `--u` is 1px down to a 1464 px viewport and shrinks with the viewport below that, so the whole composition scales. Under 768 px the page is one column: the wordmark and tagline, the image, then the cards.
 
 - Font: Goldman Regular from google/fonts, self-hosted as WOFF2 in `public/fonts/goldman/` with its SIL Open Font License (`OFL.txt`).
 - Artwork: `public/landing/` holds the wordmark SVG and the cubes image as PNG and as a smaller AVIF.
