@@ -19,6 +19,8 @@ const marketStatus = (market: LiveMarket) => market.resolved ? `Resolved ${marke
 
 export function LiveApp({ view, manifestURL }: { view: string; manifestURL: string }) {
 	const desk = useLive(manifestURL);
+	const onyx = desk.manifest ? desk.manifest.chainId === 'onyx-1' : !manifestURL;
+	const liveLabel = onyx ? undefined : 'Live';
 	const [overlay, setOverlay] = useState<'settings' | 'search' | 'menu' | null>(null);
 	const [filter, setFilter] = useState<MarketFilter>('all');
 	const selected = view as View;
@@ -39,7 +41,7 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 	];
 	return <div className="live-app">
 		<a href="#live-main" className="skip-link">Skip to content</a>
-		<AppHeader mode="live" counterpart={selected === 'portfolio' ? 'portfolio' : 'markets'} links={links} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
+		<AppHeader mode="live" liveLabel={liveLabel} counterpart={selected === 'portfolio' ? 'portfolio' : 'markets'} links={links} onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')} account={
 			<button className="account shell-wallet" onClick={() => desk.account ? setOverlay('settings') : void desk.connect()} disabled={desk.loading || (!desk.account && !desk.readiness)} aria-haspopup="dialog"><span className="balance">{desk.balance !== null ? amount(desk.balance, 'GNOT') : ''}</span><Wallet size={16} /><span className="wallet-address">{desk.account ? short(desk.account, 5) : 'Connect Adena'}</span><ChevronDown size={15} /></button>
 		} secondary={<><nav className="category-nav" aria-label="Live market filters">{(['all', 'open', 'resolved'] as const).map(value => <a key={value} href={'/app/live/markets/' + (value === 'all' ? '' : `?status=${value}`)} className={selected === 'markets' && filter === value ? 'current' : ''} aria-current={selected === 'markets' && filter === value ? 'page' : undefined}>{value === 'all' ? <TrendingUp /> : value === 'open' ? <ChartNoAxesCombined /> : <Check />}{value === 'all' ? 'All markets' : value === 'open' ? 'Open' : 'Resolved'}</a>)}</nav><button className="shell-status" onClick={() => setOverlay('settings')} disabled={desk.busy}><span className="status-dot" />{desk.loading ? 'Connecting…' : desk.readiness ? desk.manifest?.label ?? desk.manifest?.chainId : 'Configure network'}<Settings2 size={13} /></button></>} />
 		<main id="live-main" className="wrap" tabIndex={-1}>

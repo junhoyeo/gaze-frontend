@@ -5,9 +5,9 @@ import './styles/shell.css';
 export interface AppLink { href: string; label: string; active?: boolean }
 
 /** Presentation only: each mode supplies its own account, navigation and search. */
-export function AppHeader({ mode, links, account, secondary, onSearch, onMenu, counterpart = 'markets' }: {
+export function AppHeader({ mode, links, account, secondary, onSearch, onMenu, counterpart = 'markets', liveLabel = 'Live (Onyx Testnet)' }: {
 	mode: 'practice' | 'live'; links: AppLink[]; account: ReactNode; secondary: ReactNode;
-	onSearch: () => void; onMenu: () => void; counterpart?: 'markets' | 'portfolio';
+	onSearch: () => void; onMenu: () => void; counterpart?: 'markets' | 'portfolio'; liveLabel?: string;
 }) {
 	return <header className="app-header">
 		<div className="bar wrap">
@@ -20,7 +20,7 @@ export function AppHeader({ mode, links, account, secondary, onSearch, onMenu, c
 		<div className="category-line"><div className="shell-secondary wrap">
 			<nav className="mode-switch" aria-label="Market mode">
 				<a href={`/app/${counterpart}/`} aria-current={mode === 'practice' ? 'page' : undefined}>Practice</a>
-				<a href={`/app/live/${counterpart}/`} aria-current={mode === 'live' ? 'page' : undefined}>Live</a>
+				<a href={`/app/live/${counterpart}/`} aria-current={mode === 'live' ? 'page' : undefined}>{liveLabel}</a>
 			</nav>
 			{secondary}
 		</div></div>

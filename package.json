@@ -22,7 +22,6 @@
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/react": "7.1.10",
     "@astrojs/rss": "^4.0.20",
-    "@fontsource-variable/geist": "^5.3.1",
     "@noble/curves": "2.5.0",
     "@noble/hashes": "2.5.0",
     "@pierre/highlights": "^0.7.0",
