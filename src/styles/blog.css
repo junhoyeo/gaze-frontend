@@ -11,31 +11,6 @@ body {
 	overflow-wrap: break-word;
 }
 
-body > header {
-	width: min(95.628%, 1400px);
-	margin: auto;
-	border-bottom: 1px solid #282828;
-}
-
-nav {
-	display: flex;
-	align-items: center;
-	gap: clamp(12px, 2vw, 28px);
-	padding: 27px 0;
-	font-size: 15px;
-}
-
-nav img { display: block; }
-nav a:first-child { margin-right: auto; }
-nav a { text-decoration: none; }
-nav a:hover { text-decoration: underline; }
-
-@media (width < 768px) {
-	body > header { width: calc(100% - 48px); }
-	nav { font-size: 14px; }
-	nav img { width: 72px; height: auto; }
-}
-
 .reading {
 	max-width: 42rem;
 	margin: auto;
