@@ -125,11 +125,11 @@ def engrave(lid):
     bpy.ops.object.convert(target='MESH')
     bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
 
-    # Orient the baseline along +Y on the square, independent of the camera.
+    # Orient the baseline along +X so the wordmark faces the left front edge.
     scale = 2.92 / tool.dimensions.x
     tool.scale = (scale, scale, 2 * DEPTH / tool.dimensions.z)
     tool.location = (0, 0, TOP)
-    tool.rotation_euler.z = math.pi / 2
+    tool.rotation_euler.z = 0
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
     # Weld the SVG's extruded sides to its caps before the solid subtraction.
