@@ -1,5 +1,7 @@
 ---
 import PageMeta from '../components/PageMeta.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import ResearchFonts from '../components/ResearchFonts.astro';
 import '../styles/blog.css';
 import { SITE_TITLE } from '../lib/posts';
@@ -25,17 +27,11 @@ const pageTitle = title ? `${title} | ${SITE_TITLE}` : SITE_TITLE;
 		<link rel="icon" href="/landing/gaze-icon.png" />
 		<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href="/blog/rss.xml" />
 	</head>
-	<body>
-		<header>
-			<nav>
-				<a href="/" aria-label="Gaze home"><img src="/landing/gaze-wordmark.svg" alt="Gaze" width="92" height="26" /></a>
-				{!archive && <a href="/blog/">Research</a>}
-				<a href="/blog/about/">About</a>
-				<a href="/blog/rss.xml">RSS</a>
-			</nav>
-		</header>
+	<body id="top">
+		<SiteHeader blog />
 		<main class:list={{ reading: !archive && !publishedTime }}>
 			<slot />
 		</main>
+		<SiteFooter />
 	</body>
 </html>

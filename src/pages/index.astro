@@ -2,6 +2,8 @@
 import PageMeta from '../components/PageMeta.astro';
 import Protocol from '../components/Protocol.astro';
 import '../styles/protocol.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import ResearchFonts from '../components/ResearchFonts.astro';
 import Research from '../components/Research.astro';
 import Glass from '../components/Glass.astro';
@@ -40,14 +42,7 @@ const cards = [
 				<path fill="none" stroke="currentColor" stroke-width="2" d="M5 19 19 5H6m13 0v13" />
 			</symbol>
 		</svg>
-		<header class="mast">
-			<nav aria-label="Main navigation">
-				<a class="home" aria-label="Gaze home" href="#top"><img src="/landing/gaze-wordmark.svg" width="91" height="26" alt="" /></a>
-				<a href="#research">Research</a>
-				<a class="repo" href="https://github.com/junhoyeo/gazeprotocol-frontend">GitHub</a>
-				<a class="action" href="/app/live/markets/">Open App <svg aria-hidden="true"><use href="#out" /></svg></a>
-			</nav>
-		</header>
+		<SiteHeader />
 		<main>
 			<div class="landing">
 				<picture class="cubes">
@@ -87,15 +82,6 @@ const cards = [
 			<Protocol />
 			<div id="research"><Research /></div>
 		</main>
-		<footer class="end">
-			<a href="#top" aria-label="Back to top"><img src="/landing/gaze-wordmark.svg" width="110" height="31" alt="" /></a>
-			<nav aria-label="Footer">
-				<a href="/blog/">Research</a>
-				<a href="/blog/about/">About</a>
-				<a href="https://github.com/junhoyeo/gazeprotocol-frontend">GitHub</a>
-				<a href="/blog/rss.xml">RSS</a>
-				<a href="/app/live/markets/">Live App <svg aria-hidden="true"><use href="#out" /></svg></a>
-			</nav>
-		</footer>
+		<SiteFooter />
 	</body>
 </html>
