@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -15,8 +16,8 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parents[2]
 VARIANTS = ('cap', 'plate', 'beacon')
 TOP = 0.135
-DEPTH = 0.066
-# Both the camera and the engraving use the same two diagonals of the square.
+DEPTH = 0.108
+# Camera and studio lights use the two diagonals of the square.
 RIGHT = Vector((1, 1, 0)).normalized()
 BACK = Vector((-1, 1, 0)).normalized()
 UP = Vector((0, 0, 1))
@@ -106,61 +107,74 @@ def plate(name, size, z, thickness, radius, face, rim):
     return obj
 
 
-def mesh_object(name, vertices, faces):
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    return obj
-
-
 def engrave(lid):
-    # Two closed cutting tools, each with a sloped faceted floor. Removing them
-    # creates the actual recess, including its side walls and a narrow lip.
+    """Subtract the site's actual wordmark from the lid, parallel to its edge."""
     bpy.context.view_layer.objects.active = lid
     for modifier in list(lid.modifiers):
         bpy.ops.object.modifier_apply(modifier=modifier.name)
 
-    lid.data.materials.append(metal('Honed recess', .084, .265, .06))
-    lid.data.materials.append(metal('Shadow wall', .029, .13))
-    lid.data.materials.append(metal('Angled facets', .012, .22))
-    lid.data.materials.append(metal('Diamond ridge', .42, .23, .14))
-    lid.data.materials.append(metal('Cut', .025, .26, .01))
-    # Counterclockwise contours viewed from above, in coordinates of the lid.
-    for contour, facets in [
-        ([(0, 1.25), (-.745, -.04), (0, -.49), (.745, -.04), (0, .30)],
-         [(0, 1, 4), (4, 1, 2), (4, 2, 3), (0, 4, 3)]),
-        ([(0, -.64), (-.745, -.19), (0, -1.25), (.745, -.19)],
-         [(0, 1, 2), (0, 2, 3)]),
-    ]:
-        bottom = [x * .886 * RIGHT + y * 1.13 * BACK + (TOP - DEPTH + (.036 if x == 0 else 0)) * UP
-                  for x, y in contour]
-        # The middle joint is lower than the ridge at the tip of the diamond.
-        if len(bottom) == 5:
-            bottom[4].z -= .048
-        verts = bottom + [point.xy.to_3d() + (TOP + .1) * UP for point in bottom[:4]]
-        n = len(bottom)
-        faces = [tuple(reversed(f)) for f in facets] + [tuple(range(n, n + 4))]
-        for i in range(4):
-            j = (i + 1) % 4
-            faces.append((i, j, n + j, n + i))
-        tool = mesh_object('Inset cutter', verts, faces)
-        for mat in lid.data.materials:
-            tool.data.materials.append(mat)
-        for p in tool.data.polygons:
-            if p.index < len(facets):
-                p.material_index = ([5, 6, 4, 2] if n == 5 else [5, 2])[p.index]
-            else:
-                p.material_index = 3
-        cut = lid.modifiers.new('Recess', 'BOOLEAN')
-        cut.operation = 'DIFFERENCE'
-        cut.solver = 'EXACT'
-        cut.object = tool
-        bpy.ops.object.modifier_apply(modifier=cut.name)
-        bpy.data.objects.remove(tool, do_unlink=True)
-    bevel(lid, .012, 4)
-    lid.modifiers.new('Facet normals', 'WEIGHTED_NORMAL')
+    # The SVG importer preserves the compound outline, including the hole in A.
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_curve.svg(filepath=str(ROOT / 'public/landing/gaze-wordmark.svg'))
+    tool, = set(bpy.context.scene.objects) - before
+    bpy.ops.object.select_all(action='DESELECT')
+    tool.select_set(True)
+    bpy.context.view_layer.objects.active = tool
+    tool.data.resolution_u = 5
+    tool.data.extrude = .005
+    bpy.ops.object.convert(target='MESH')
+    bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+
+    # Orient the baseline along +Y on the square, independent of the camera.
+    scale = 2.92 / tool.dimensions.x
+    tool.scale = (scale, scale, 2 * DEPTH / tool.dimensions.z)
+    tool.location = (0, 0, TOP)
+    tool.rotation_euler.z = math.pi / 2
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    # Weld the SVG's extruded sides to its caps before the solid subtraction.
+    mesh = bmesh.new()
+    mesh.from_mesh(tool.data)
+    bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=.0001)
+    bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
+    if not all(e.is_manifold for e in mesh.edges):
+        raise ValueError('The Gaze wordmark must form a closed cutter')
+    # Cut a short chamfer at the mouth of the letters. A normal bevel on the
+    # whole lid would be clamped by the tiny segments at the wordmark's tips.
+    bmesh.ops.bisect_plane(mesh, geom=list(mesh.verts) + list(mesh.edges) + list(mesh.faces),
+                          plane_co=(0, 0, -.008), plane_no=(0, 0, 1))
+    mesh.normal_update()
+    for vertex in mesh.verts:
+        if vertex.co.z <= 0:
+            continue
+        outward = sum((f.normal for f in vertex.link_faces if abs(f.normal.z) < .1), Vector())
+        vertex.co.xy = vertex.co.xy + outward.xy.normalized() * .005
+        vertex.co.z = .003
+    mesh.normal_update()
+    mesh.to_mesh(tool.data)
+    mesh.free()
+    tool.data.update()
+
+    lid.data.materials.append(metal('Satin floor', .28, .35, .20))
+    lid.data.materials.append(metal('Polished walls', .108, .25, .045))
+    tool.data.materials.clear()
+    for material in lid.data.materials:
+        tool.data.materials.append(material)
+    for face in tool.data.polygons:
+        face.use_smooth = False
+        z = abs(face.normal.z)
+        face.material_index = 2 if z > .95 else 3 if z < .1 else 1
+
+    bpy.context.view_layer.objects.active = lid
+    cut = lid.modifiers.new('Gaze engraving', 'BOOLEAN')
+    cut.operation = 'DIFFERENCE'
+    cut.solver = 'EXACT'
+    cut.object = tool
+    bpy.ops.object.modifier_apply(modifier=cut.name)
+    bpy.data.objects.remove(tool, do_unlink=True)
+    floors = [f for f in lid.data.polygons if f.material_index == 2]
+    if not floors or any(abs(lid.location.z + f.center.z - (TOP - DEPTH)) > 1e-4 for f in floors):
+        raise RuntimeError('The Gaze engraving did not reach its intended depth')
 
 
 def render(args):
