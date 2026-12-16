@@ -1,4 +1,5 @@
 ---
+import PageMeta from '../../../components/PageMeta.astro';
 import { LiveApp } from '../../../live/ui/LiveApp';
 import '@fontsource-variable/geist';
 import '../../../app/app.css';
@@ -9,6 +10,7 @@ export function getStaticPaths() {
 }
 const { view } = Astro.props;
 const title = view === 'market' ? 'Live market' : `Live ${view}`;
+const description = 'Explore Gaze prediction markets on Gno’s Onyx testnet. Connect Adena to trade and review your positions.';
 const manifestURL = import.meta.env.PUBLIC_GAZE_DEPLOYMENT_URL ?? '';
 ---
 <!doctype html>
@@ -16,8 +18,7 @@ const manifestURL = import.meta.env.PUBLIC_GAZE_DEPLOYMENT_URL ?? '';
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<title>{title} | Gaze</title>
-		<meta name="description" content="Trade Gaze prediction markets with Adena. Review the execution route and read your positions directly from Gno." />
+		<PageMeta title={`${title} | Gaze`} description={description} />
 		<meta name="robots" content="noindex,follow" />
 		<meta name="theme-color" content="#050608" />
 		<link rel="icon" type="image/png" href="/landing/gaze-icon.png" />
