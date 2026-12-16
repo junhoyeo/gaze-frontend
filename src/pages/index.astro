@@ -1,4 +1,5 @@
 ---
+import PageMeta from '../components/PageMeta.astro';
 import Protocol from '../components/Protocol.astro';
 import '../styles/protocol.css';
 import ResearchFonts from '../components/ResearchFonts.astro';
@@ -6,7 +7,7 @@ import Research from '../components/Research.astro';
 import Glass from '../components/Glass.astro';
 import '../styles/landing.css';
 
-const description = 'Predict the future. Verify the past.';
+const description = 'Prediction markets on gno.land. Trade on Onyx testnet, practice with simulated GNOT, and explore how Ethereum proofs settle markets.';
 
 // Figma's "Glass" effect on the cards (nodes 4:31, 4:34 and 4:41): light -20deg at 80%,
 // refraction 100, depth 100, dispersion 40, frost 2 and splay 100. Figma measures the
@@ -27,16 +28,8 @@ const cards = [
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Gaze</title>
-		<meta name="description" content={description} />
-		<meta property="og:title" content="Gaze" />
-		<meta property="og:description" content={description} />
+		<PageMeta title="Gaze | Prediction Markets on Gno" description={description} />
 		<meta name="theme-color" content="#000" />
-		<link rel="canonical" href={new URL('/', Astro.site)} />
-		<meta property="og:image" content={new URL('/landing/gaze-logo.png', Astro.site)} />
-		<meta property="og:image:width" content="1000" />
-		<meta property="og:image:height" content="1000" />
-		<meta property="og:image:alt" content="Gaze" />
 		<link rel="icon" type="image/png" href="/landing/gaze-icon.png" />
 		<link rel="apple-touch-icon" href="/landing/gaze-icon.png" />
 		<ResearchFonts />

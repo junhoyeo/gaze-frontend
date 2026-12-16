@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
+    { "source": "/app/live", "destination": "/app/live/markets/", "permanent": true },
+    { "source": "/app/live/", "destination": "/app/live/markets/", "permanent": true },
     { "source": "/posts/:slug", "destination": "/blog/:slug", "permanent": true },
     { "source": "/posts/:slug/", "destination": "/blog/:slug", "permanent": true },
     { "source": "/about", "destination": "/blog/about", "permanent": true },

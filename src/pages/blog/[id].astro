@@ -18,7 +18,7 @@ const { Content } = await render(post);
 const date = formatDate(post.data.pubDate);
 ---
 
-<BlogLayout title={post.data.title} description={post.data.description}>
+<BlogLayout title={post.data.title} description={post.data.description} publishedTime={post.data.pubDate}>
 	<article>
 		<h1>{post.data.title}</h1>
 		<p><time datetime={date}>{date}</time></p>
