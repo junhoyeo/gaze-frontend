@@ -7,7 +7,7 @@
 }
 :root {
 	color-scheme: dark;
-	font-family: 'Geist Variable', system-ui, sans-serif;
+	font-family: 'Google Sans', system-ui, sans-serif;
 	--bg: #050608;
 	--surface: #101114;
 	--raised: #191b20;
@@ -19,7 +19,7 @@
 	--yes: #56e8c3;
 	--no: #ff889d;
 	--light: #e3e6ed;
-	--display: Goldman, 'Geist Variable', sans-serif;
+	--display: Goldman, 'Google Sans', sans-serif;
 	--gutter: clamp(20px, 4.5vw, 80px);
 	background: var(--bg);
 	color: var(--ink);
@@ -341,7 +341,7 @@ kbd {
 	border-radius: 5px;
 	background: #1f2126;
 	font:
-		500 12px 'Geist Variable',
+		500 12px 'Google Sans',
 		sans-serif;
 	color: var(--muted);
 }

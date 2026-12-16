@@ -150,6 +150,7 @@ try {
   await page.waitForFunction(() => localStorage.getItem('gaze.live.deployment.v1'));
   await page.reload(); await ready();
   await button('Browser integration fixture').waitFor();
+  await page.getByRole('navigation', { name: 'Market mode' }).getByRole('link', { name: 'Live', exact: true }).waitFor();
   assert.equal(defaults, 1, 'A verified, saved local deployment takes precedence over the public default');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
   report.checks.push('First visit loads the default markets without Adena; a manual deployment survives reload without wallet access');

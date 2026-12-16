@@ -1,7 +1,7 @@
 ---
 import PageMeta from '../../../components/PageMeta.astro';
 import { LiveApp } from '../../../live/ui/LiveApp';
-import '@fontsource-variable/geist';
+import GoogleSans from '../../../components/GoogleSans.astro';
 import '../../../app/app.css';
 import '../../../live/ui/live.css';
 
@@ -16,6 +16,7 @@ const manifestURL = import.meta.env.PUBLIC_GAZE_DEPLOYMENT_URL ?? '';
 <!doctype html>
 <html lang="en">
 	<head>
+		<GoogleSans />
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<PageMeta title={`${title} | Gaze`} description={description} />
