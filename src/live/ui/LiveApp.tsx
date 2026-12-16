@@ -10,6 +10,7 @@ import { TradeSurface } from './TradeSurface';
 import { Portfolio, PositionPanel } from './Positions';
 import { Activity, TransactionReview, TransactionStatus } from './Transaction';
 import { MarketHistory, PositionPerformance } from './History';
+import { MarketMark, MarketResolution } from './MarketPresentation';
 
 type View = 'markets' | 'market' | 'portfolio' | 'activity';
 type MarketFilter = 'all' | 'open' | 'resolved';
@@ -114,16 +115,24 @@ function useMarketDirectory(desk: LiveDesk) {
 	return { markets, page, loading, error, load };
 }
 
-function MarketMark() { return <span className="thumb mint"><ChartNoAxesCombined aria-hidden="true" /></span>; }
-
 function MarketSearch({ desk, close }: { desk: LiveDesk; close: () => void }) {
 	const { markets, page, loading, error, load } = useMarketDirectory(desk);
 	const [query, setQuery] = useState('');
 	const matches = markets.filter(market => (market.title + ' ' + market.id).toLowerCase().includes(query.trim().toLowerCase()));
 	return <Dialog title="Search markets" close={close}><label className="search-field"><Search size={17} /><input type="search" data-focus aria-label="Search live markets" placeholder="Search live markets" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && matches[0]) location.assign(marketURL(matches[0].id)); }} /></label>
-		{!desk.api ? <p className="live-help">Choose a network to browse its markets.</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets.</p>}</div>
+		{!desk.api ? <p className="live-help">Choose a network to browse its markets.</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets.</p>}</div>
 		{error && <Notice error>{error}</Notice>}{loading && <Busy />}{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}<p className="live-help">Searching {markets.length} of {page?.total ?? '—'} markets.</p></>}
 	</Dialog>;
+}
+
+function displayedPrice(market: LiveMarket, side: 'yes' | 'no', card = false) {
+	if (!market.bootstrapped) {
+		const best = market.book[side].asks[0];
+		return best ? (best.priceBps / 10000).toFixed(4) : '—';
+	}
+	if (market.spotYesBps === null) return '—';
+	const bps = side === 'yes' ? market.spotYesBps : 10000 - market.spotYesBps;
+	return card ? formatBps(bps) : (bps / 10000).toFixed(2);
 }
 
 function MarketList({ desk, filter }: { desk: LiveDesk; filter: MarketFilter }) {
@@ -135,11 +144,11 @@ function MarketList({ desk, filter }: { desk: LiveDesk; filter: MarketFilter }) 
 	return <section className="directory"><header className="title-line"><h1>{filter === 'open' ? 'Open markets' : filter === 'resolved' ? 'Resolved markets' : 'Live markets'}</h1><button className="plain-btn" onClick={() => void desk.refresh()} disabled={loading}><RefreshCw size={14} />Refresh</button></header>
 		<div className="filter-row"><label className="search-field"><Search size={17} /><input type="search" aria-label="Search loaded markets" placeholder="Filter markets" value={query} onChange={event => setQuery(event.target.value)} /></label><select aria-label="Sort markets" value={sort} onChange={event => setSort(event.target.value)}><option value="listed">Listed order</option><option value="closing">Closing soon</option></select></div>
 		{error && <Notice error>{error}</Notice>}
-		<div className="market-grid live-market-grid">{filtered.map(market => <article className="market-card" key={market.id}><header><MarketMark /><span className="eyebrow">{desk.manifest?.label ?? 'Live market'}</span><span className={'live-pill live-card-status ' + (market.open ? 'active' : '')}>{market.resolved ? 'Resolved' : market.open ? 'Open' : 'Closed'}</span></header><h2><a href={marketURL(market.id)}>{market.title}</a></h2>
-			<div className="card-price"><span style={{ backgroundColor: 'var(--yes)' }} />YES<b>{market.spotYesBps === null ? '—' : formatBps(market.spotYesBps)}</b></div><div className="card-price"><span style={{ backgroundColor: 'var(--no)' }} />NO<b>{market.spotYesBps === null ? '—' : formatBps(10000 - market.spotYesBps)}</b></div>
-			<footer><span>AMM spot · {market.resolved ? 'Settled' : 'Closes ' + new Date(Number(market.closeTime) * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><a href={marketURL(market.id)}>Trade<ArrowRight size={14} /></a></footer></article>)}</div>
+		<div className="market-grid live-market-grid">{filtered.map(market => <article className="market-card" key={market.id}><header><MarketMark manifest={desk.manifest} marketId={market.id} /><span className="eyebrow">{desk.manifest?.label ?? 'Live market'}</span><span className={'live-pill live-card-status ' + (market.open ? 'active' : '')}>{market.resolved ? 'Resolved' : market.open ? 'Open' : 'Closed'}</span></header><h2><a href={marketURL(market.id)}>{market.title}</a></h2>
+			<div className="card-price"><span style={{ backgroundColor: 'var(--yes)' }} />YES<b>{displayedPrice(market, 'yes', true)}</b></div><div className="card-price"><span style={{ backgroundColor: 'var(--no)' }} />NO<b>{displayedPrice(market, 'no', true)}</b></div>
+			<footer><span>{market.bootstrapped ? 'AMM spot' : 'Best ask in GNOT'} · {market.resolved ? 'Settled' : 'Closes ' + new Date(Number(market.closeTime) * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><a href={marketURL(market.id)}>Trade<ArrowRight size={14} /></a></footer></article>)}</div>
 		{loading && <Busy />}{!loading && !error && !filtered.length && <Empty title={query || filter !== 'all' ? 'No matching loaded markets' : 'No markets in this deployment'} icon={<BookOpen size={28} />}><p>{query || filter !== 'all' ? 'Try another filter or load more markets.' : 'Markets will appear here when they are available on this network.'}</p></Empty>}
-		<div className="live-directory-meta"><p className="live-help">{markets.length} of {page?.total ?? '—'} markets loaded. Prices are AMM spot estimates; review a quote for your trade.</p>{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}</div>
+		<div className="live-directory-meta"><p className="live-help">{markets.length} of {page?.total ?? '—'} markets loaded. Prices show pool spot estimates or the best sell order on each side.</p>{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}</div>
 	</section>;
 }
 
@@ -170,11 +179,12 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 	if (!market) return <Panel><Empty title="Choose a live market"><p>Open a market from the current deployment’s market list.</p><a className="live-btn primary" href="/app/live/markets/">Browse markets</a></Empty></Panel>;
 	function selectOutcome(buyYes: boolean) { if (!desk.busy) { setIntent(previous => ({ key: (previous?.key ?? 0) + 1, buyYes })); setTicketOpen(true); } }
 	return <div className="event-layout live-market-layout"><article className="event live-market-content">
-		<header className="event-head"><MarketMark /><div className="event-lead"><div className="crumb"><a href="/app/live/markets/">Markets</a><ChevronRight size={13} /><a href="/app/live/markets/">{desk.manifest?.label ?? 'Live markets'}</a></div><h1>{market.title}</h1></div><div className="event-actions"><button className="icon-btn" aria-label="Refresh market" title="Refresh market" disabled={loading} onClick={() => void desk.refresh()}><RefreshCw size={17} /></button></div></header>
+		<header className="event-head"><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="event-lead"><div className="crumb"><a href="/app/live/markets/">Markets</a><ChevronRight size={13} /><a href="/app/live/markets/">{desk.manifest?.label ?? 'Live markets'}</a></div><h1>{market.title}</h1></div><div className="event-actions"><button className="icon-btn" aria-label="Refresh market" title="Refresh market" disabled={loading} onClick={() => void desk.refresh()}><RefreshCw size={17} /></button></div></header>
 		<div className="live-market-meta"><span className={'live-pill ' + (market.open ? 'active' : '')}>{marketStatus(market)}</span><span><Clock size={13} />Closes {timestamp(market.closeTime)}</span></div>
 		<TransactionStatus desk={desk} />
 		<MarketHistory desk={desk} marketId={market.id} />
-		<section className="live-outcome-market" aria-label="Market outcomes"><div className="live-outcome-label"><strong>Trade an outcome</strong><span>Indicative AMM spot</span></div><div className="contract-prices"><button className="yes" disabled={!market.open || desk.busy} onClick={() => selectOutcome(true)}>Buy YES <strong>{market.spotYesBps === null ? '—' : (market.spotYesBps / 10000).toFixed(2)}</strong></button><button className="no" disabled={!market.open || desk.busy} onClick={() => selectOutcome(false)}>Buy NO <strong>{market.spotYesBps === null ? '—' : ((10000 - market.spotYesBps) / 10000).toFixed(2)}</strong></button></div></section>
+		<section className="live-outcome-market" aria-label="Market outcomes"><div className="live-outcome-label"><strong>{market.bootstrapped ? 'Trade an outcome' : 'Place a limit order'}</strong><span>{market.bootstrapped ? 'Indicative AMM spot' : 'Best ask in GNOT'}</span></div><div className="contract-prices"><button className="yes" disabled={!market.open || desk.busy} onClick={() => selectOutcome(true)}>Buy YES <strong>{displayedPrice(market, 'yes')}</strong></button><button className="no" disabled={!market.open || desk.busy} onClick={() => selectOutcome(false)}>Buy NO <strong>{displayedPrice(market, 'no')}</strong></button></div></section>
+		<MarketResolution manifest={desk.manifest} marketId={market.id} />
 		<details className="live-disclosure live-market-section" open><summary><h2>Order book</h2><ChevronDown size={17} /></summary><Orderbook market={market} /></details>
 		<section className="live-market-section"><h2>Your position</h2>{position ? <PositionPanel desk={desk} market={market} position={position} /> : <div className="live-position-connect"><p>Connect your wallet to see your shares and orders.</p><button className="plain-btn" onClick={() => void desk.connect()}><Wallet size={15} />Connect Adena</button></div>}</section>
 		{position && <details className="live-disclosure live-market-section"><summary><h2>Position performance</h2><ChevronDown size={17} /></summary><PositionPerformance desk={desk} marketId={market.id} /></details>}

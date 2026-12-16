@@ -23,12 +23,12 @@ function initialTradeIntent(): { direction: 'buy' | 'sell'; buyYes: boolean } {
 export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk; market: LiveMarket; position: LivePosition | null; intent?: { key: number; buyYes: boolean } }) {
 	const amountId = useId();
 	const [initial] = useState(initialTradeIntent);
-	const [mode, setMode] = useState<'trade' | 'buy-vault'>('trade');
+	const [selectedMode, setMode] = useState<'trade' | 'buy-vault'>('trade');
 	const [direction, setDirection] = useState<'buy' | 'sell'>(initial.direction);
 	const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
 	const [buyYes, setBuyYes] = useState(initial.buyYes);
 	const [size, setSize] = useState('');
-	const [price, setPrice] = useState('0.50');
+	const [enteredPrice, setPrice] = useState<string | null>(null);
 	const [bookPrice, setBookPrice] = useState('');
 	const [includeBook, setIncludeBook] = useState(true);
 	const [mintFallback, setMintFallback] = useState(false);
@@ -39,19 +39,23 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	const [error, setError] = useState('');
 	const request = useRef(0);
 	const lastIntent = useRef<number | undefined>(undefined);
+	const bookOnly = market.bootstrapped === false;
+	const mode = bookOnly ? 'trade' : selectedMode;
+	const price = enteredPrice ?? (bookOnly ? '' : '0.50');
 	const sell = mode === 'trade' && direction === 'sell';
-	const limit = mode === 'trade' && orderType === 'limit';
+	const limit = bookOnly || (mode === 'trade' && orderType === 'limit');
 	const held = position ? buyYes ? position.walletYes : position.walletNo : null;
 	const canQuote = !!desk.api && !!desk.account && market.open && !desk.busy;
-	useEffect(() => { request.current++; setQuote(null); setLoading(false); setError(''); }, [mode, direction, orderType, buyYes, size, price, bookPrice, includeBook, slippage, recipient, mintFallback, desk.account, desk.revision, market.id]);
+	useEffect(() => { request.current++; setQuote(null); setLoading(false); setError(''); }, [mode, direction, limit, buyYes, size, price, bookPrice, includeBook, slippage, recipient, mintFallback, desk.account, desk.revision, market.id]);
 	useEffect(() => () => { request.current++; }, []);
 	useEffect(() => {
 		if (!intent || lastIntent.current === intent.key) return;
 		lastIntent.current = intent.key;
 		if (desk.busy || desk.review) return;
 		request.current++; setQuote(null); setLoading(false); setError('');
-		setMode('trade'); setDirection('buy'); setOrderType('market'); setBuyYes(intent.buyYes);
-	}, [intent?.key, intent?.buyYes]);
+		setMode('trade'); setDirection('buy'); setBuyYes(intent.buyYes);
+		if (!bookOnly) setOrderType('market');
+	}, [intent?.key, intent?.buyYes, bookOnly]);
 
 	function bps(value: string, scale: number, label: string): number {
 		const raw = parseUnits(value, scale);
@@ -82,7 +86,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	}
 
 	async function getQuote() {
-		if (!desk.api) return;
+		if (limit || !desk.api) return;
 		const epoch = ++request.current;
 		setLoading(true); setError(''); setQuote(null);
 		try {
@@ -121,7 +125,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	}
 
 	function reviewQuote() {
-		if (!quote) return;
+		if (limit || !quote) return;
 		try {
 			if (quote.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('This quote expired. Refresh it before continuing.');
 			const ctx = context();
@@ -147,11 +151,11 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 		<TradeCard outcome={buyYes ? 'yes' : 'no'} label="Live order entry" className="live-trade-card">
 			<div className="ticket-top">
 				<TradeDirectionTabs direction={mode === 'buy-vault' ? 'buy' : direction} onChange={setDirection} disabled={action => mode === 'buy-vault' && action === 'sell'} />
-				{mode === 'trade' ? <label className="picker"><select aria-label="Order type" value={orderType} onChange={e => setOrderType(e.target.value as 'market' | 'limit')}><option value="market">Market</option><option value="limit">Limit</option></select><ChevronDown size={14} /></label> : <span className="live-ticket-kind">Complete set</span>}
+				{bookOnly ? <span className="live-ticket-kind">Limit orders only</span> : mode === 'trade' ? <label className="picker"><select aria-label="Order type" value={orderType} onChange={e => setOrderType(e.target.value as 'market' | 'limit')}><option value="market">Market</option><option value="limit">Limit</option></select><ChevronDown size={14} /></label> : <span className="live-ticket-kind">Complete set</span>}
 			</div>
 			<div className="ticket-body live-trade-body">
 				<p className="ticket-question">{market.title}</p>
-				<div className="live-ticket-mode" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>
+				{!bookOnly && <div className="live-ticket-mode" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>}
 				<OutcomeSelector outcome={buyYes ? 'yes' : 'no'} labels={{ yes: 'YES', no: 'NO' }} onChange={side => setBuyYes(side === 'yes')} />
 				{mode === 'buy-vault' && <p className="live-ticket-exposure">Receive {buyYes ? 'YES' : 'NO'} in the recipient’s wallet and own {buyYes ? 'NO' : 'YES'} in their vault. Both outcomes and the cooldown are shown before signing.</p>}
 				{limit && <div className="amount-input live-limit-input"><label htmlFor={`${amountId}-price`}>Limit price</label><input id={`${amountId}-price`} aria-label="Limit price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /><span>GNOT</span></div>}
@@ -182,12 +186,12 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 				{error && <Notice error>{error}</Notice>}
 				{!market.open && <Notice>This market is closed for new trades. Review settlement and redemption in your portfolio.</Notice>}
 				{!desk.account ? <button className="solid-btn trade-cta" type="button" onClick={() => void desk.connect()}><Wallet size={17} />Connect Adena</button>
-					: loading ? <Busy>Calculating the route…</Busy>
+					: !limit && loading ? <Busy>Calculating the route…</Busy>
 					: <button className="solid-btn trade-cta" type="button" disabled={!canQuote || !size} onClick={limit ? reviewLimit : quote ? reviewQuote : () => void getQuote()}>{limit ? 'Review limit order' : quote ? 'Review transaction' : 'Get quote'}<ArrowRight size={16} /></button>}
-				{quote && <button className="reset-link" type="button" onClick={() => void getQuote()}>Refresh quote</button>}
+				{!limit && quote && <button className="reset-link" type="button" onClick={() => void getQuote()}>Refresh quote</button>}
 				<p className="live-ticket-footnote">{limit ? 'Your order joins a shared price level. Manage fills and remaining inventory in Portfolio.' : mode === 'trade' ? mintFallback && !sell ? 'The mint-and-vault fallback mints only the unfilled remainder. Its opposite shares enter the recipient’s vault.' : 'Automatic vault mint is off. Review the quote before signing with Adena.' : 'Vault withdrawals and proceeds claims unlock after the cooldown shown in your review.'}</p>
 			</div>
 		</TradeCard>
-		{quote && <><Panel className="live-ticket-route"><RouteGraph route={quote} market={market} /></Panel><Panel title="Recipient position preview" className="live-ticket-preview"><div className="live-pad"><Payout route={quote} market={market} gasFee={BigInt(desk.manifest?.gas.feeRaw ?? '0')} /></div></Panel></>}
+		{!limit && quote && <><Panel className="live-ticket-route"><RouteGraph route={quote} market={market} /></Panel><Panel title="Recipient position preview" className="live-ticket-preview"><div className="live-pad"><Payout route={quote} market={market} gasFee={BigInt(desk.manifest?.gas.feeRaw ?? '0')} /></div></Panel></>}
 	</div>;
 }
