@@ -1,5 +1,7 @@
 # gazeprotocol.org
 
+![cover](http://gazeprotocol.org/gaze-og-image.png)
+
 Gaze is a prediction market protocol on Gno.land. This repository contains the [website](https://gazeprotocol.org/), the trading interface and [Gaze's research blog](https://gazeprotocol.org/blog/). The [protocol repository](https://github.com/junhoyeo/gaze) contains the Gno libraries and realms.
 
 - [Live markets](https://gazeprotocol.org/app/live/markets/) show Onyx testnet data using the [deployment manifest](public/deployments/onyx.json). Browsing does not require a wallet. Connect Adena to trade with testnet GNOT.
