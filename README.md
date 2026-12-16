@@ -1,6 +1,9 @@
 # gazeprotocol.org
 
-The website of the Gaze protocol (formerly Gauge). Gaze is a prediction market protocol on gno.land. The site has a landing page at `/`, a practice trading app at `/app/`, a separate wallet-connected Live app at `/app/live/`, and the research blog at `/blog/`.
+Gaze is a prediction market protocol on Gno.land. This repository contains the [website](https://gazeprotocol.org/), the trading interface and [Gaze Research](https://gazeprotocol.org/blog/). The [protocol repository](https://github.com/junhoyeo/gaze) contains the Gno libraries and realms.
+
+- [Live markets](https://gazeprotocol.org/app/live/markets/) show Onyx testnet data using the [deployment manifest](public/deployments/onyx.json). Browsing does not require a wallet. Connect Adena to trade with testnet GNOT.
+- [Practice](https://gazeprotocol.org/app/) uses a simulated balance in your browser. Practice orders never reach the network.
 
 It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page uses small scripts for the glass cards, proof selector, accordion and header.
 
