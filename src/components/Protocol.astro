@@ -1,7 +1,7 @@
 ---
 const blocks = [
-	{ height: '26,603,408', outcome: 'NO', layer: 2 },
-	{ height: '26,603,418', outcome: 'YES', layer: 6 },
+	{ height: '26,603,408', outcome: 'NO', detail: 'Below target', layer: 2 },
+	{ height: '26,603,418', outcome: 'YES', detail: 'Target met', layer: 6 },
 ];
 const layers = Array.from({ length: 9 }, (_, i) => ({
 	texture: i === 8 ? 'cap' : i === blocks[0].layer ? 'beacon' : 'plate',
@@ -30,14 +30,16 @@ const mechanisms = [
 
 <section class="feature oracle" id="oracle" aria-labelledby="oracle-title">
 	<div class="story">
-		<div class="eyebrow"><span>01</span> Trustless Oracle</div>
+		<div class="eyebrow"><span>01</span> Trustless Oracle <small>Single-block markets</small></div>
 		<h2 id="oracle-title">Verify the past.</h2>
-		<p>Gaze checks a storage proof against the Ethereum block specified by the market. Ten blocks apart, two valid proofs can give opposite answers.</p>
-		<div class="proofs" role="group" aria-label="Compare recorded proofs for the USDC/WETH contract">
-			{blocks.map(({ height, outcome, layer }, index) => (
-				<button type="button" data-height={height} data-layer={layer} aria-pressed={index === 0 ? 'true' : 'false'}>
+		<p>Every market defines exactly which Ethereum block decides the outcome. Gaze verifies the result cryptographically, so no one can cherry-pick a more favorable moment.</p>
+		<div class="proofs" role="group" aria-labelledby="proof-question">
+			<div id="proof-question">Did the USDC/WETH cumulative price reach the target?</div>
+			{blocks.map(({ height, outcome, detail, layer }, index) => (
+				<button type="button" data-height={height} data-outcome={outcome} data-layer={layer} aria-pressed={index === 0 ? 'true' : 'false'}>
 					<span class="radio" aria-hidden="true"></span>
 					<span>Block {height}</span>
+					<span class="proof-detail">{detail}</span>
 					<strong>{outcome}</strong>
 				</button>
 			))}
@@ -59,7 +61,7 @@ const mechanisms = [
 			))}
 		</div>
 		<div class="gauge"><span></span></div>
-		<div class="reading-label">ETH&nbsp; / &nbsp;<span>{blocks[0].height}</span></div>
+		<div class="reading-label">ETH&nbsp; / &nbsp;<span>{blocks[0].height}</span> · <strong>{blocks[0].outcome}</strong></div>
 	</div>
 </section>
 
@@ -108,6 +110,7 @@ const mechanisms = [
 	const stack = Array.from(oracle.querySelectorAll<HTMLImageElement>('.stack img'));
 	const proofButtons = Array.from(oracle.querySelectorAll<HTMLButtonElement>('.proofs button'));
 	const label = oracle.querySelector<HTMLElement>('.reading-label span')!;
+	const outcome = oracle.querySelector<HTMLElement>('.reading-label strong')!;
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 	// The cap and all plates share an orthographic projection. Open a gap
 	// above and below the selected layer without rotating its engraving.
@@ -115,6 +118,7 @@ const mechanisms = [
 		const position = Number(button.dataset.layer);
 		proofButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
 		label.textContent = button.dataset.height ?? '';
+		outcome.textContent = button.dataset.outcome ?? '';
 		stack.forEach((layer, i) => {
 			layer.style.setProperty('--side', String(Math.sign(position - i)));
 			if (layer.classList.contains('lit') === (i === position)) return;
