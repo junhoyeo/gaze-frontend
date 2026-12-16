@@ -2,6 +2,8 @@
 import 'katex/dist/katex.min.css';
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogLayout from '../../layouts/BlogLayout.astro';
+import Research from '../../components/Research.astro';
+import { findCover } from '../../lib/research-covers';
 import { formatDate } from '../../lib/posts';
 
 interface Props {
@@ -16,12 +18,35 @@ export async function getStaticPaths() {
 const { post } = Astro.props;
 const { Content } = await render(post);
 const date = formatDate(post.data.pubDate);
+const cover = findCover(post.id);
 ---
 
 <BlogLayout title={post.data.title} description={post.data.description} publishedTime={post.data.pubDate}>
 	<article>
-		<h1>{post.data.title}</h1>
-		<p><time datetime={date}>{date}</time></p>
-		<Content />
+		{cover && <img class="article-cover" src={`/research/${cover.art}.webp`} alt="" width="960" height="580" fetchpriority="high" />}
+		<div class="reading">
+			<h1>{post.data.title}</h1>
+			<p><time datetime={date}>{date}</time></p>
+			<Content />
+		</div>
 	</article>
+	<Research relatedTo={post.id} />
 </BlogLayout>
+
+<style>
+	.article-cover {
+		display: block;
+		width: min(95.628%, 1400px);
+		height: clamp(200px, 24vw, 300px);
+		margin: clamp(24px, 4vw, 56px) auto 0;
+		border-radius: 9px;
+		background: #111;
+		object-fit: contain;
+	}
+
+	.article-cover + .reading { padding-top: clamp(32px, 4vw, 56px); }
+
+	@media (width < 768px) {
+		.article-cover { width: calc(100% - 48px); }
+	}
+</style>

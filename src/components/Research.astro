@@ -1,42 +1,26 @@
 ---
 import { formatDate, getPosts } from '../lib/posts';
+import { covers, findCover } from '../lib/research-covers';
 
 interface Props {
 	archive?: boolean;
+	relatedTo?: string;
 }
 
-const { archive = false } = Astro.props;
+const { archive = false, relatedTo } = Astro.props;
 const all = await getPosts();
-const posts = archive ? all : all.slice(0, 6);
+const topic = relatedTo ? findCover(relatedTo)?.topic : undefined;
+const others = relatedTo ? all.filter((post) => post.id !== relatedTo) : [];
+const related = topic ? [
+	...others.filter((post) => findCover(post.id)?.topic === topic),
+	...others.filter((post) => findCover(post.id)?.topic !== topic),
+] : others;
+const posts = archive ? all : relatedTo ? related.slice(0, 3) : all.slice(0, 6);
 const Heading = archive ? 'h1' : 'h2';
 const CardTitle = archive ? 'h2' : 'h3';
-const covers = [
-	{ id: 'vault-offers-and-share-time', art: 'discs', topic: 'Vaults' },
-	{ id: 'which-block-decides-the-market', art: 'blocks', topic: 'Oracles' },
-	{ id: 'what-the-next-share-costs', art: 'steps', topic: 'Pricing' },
-	{ id: 'vault-prices-in-a-moving-market', art: 'wave', topic: 'Pricing' },
-	{ id: 'what-a-wallet-sends', art: 'messages', topic: 'Wallets' },
-	{ id: 'when-a-vault-position-can-disappear', art: 'rings', topic: 'Vaults' },
-	{ id: 'lp-vault-last-one-out', art: 'coins', topic: 'Vaults' },
-	{ id: 'best-amm-sale-split', art: 'split', topic: 'Pricing' },
-	{ id: 'porting-fullmath-muldiv', art: 'lattice', topic: 'Math' },
-	{ id: 'multicall-ran-as-the-router', art: 'relay', topic: 'Routing' },
-	{ id: 'vault-redesign-decisions', art: 'twist', topic: 'Vaults' },
-	{ id: 'storage-proof-settlement', art: 'proof', topic: 'Oracles' },
-	{ id: 'polymarket-payouts-conditional-tokens', art: 'twins', topic: 'Settlement' },
-	{ id: 'production-lp-accounting', art: 'columns', topic: 'Liquidity' },
-	{ id: 'liquity-stability-pool-check', art: 'pool', topic: 'Liquidity' },
-	{ id: 'claiming-early-changed-lp-payouts', art: 'orbit', topic: 'Liquidity' },
-	{ id: 'the-cost-of-publishing-on-onyx', art: 'strata', topic: 'Deployment' },
-	{ id: 'when-a-buy-creates-a-second-position', art: 'fork', topic: 'Routing' },
-	{ id: 'what-a-vault-claim-pays', art: 'balance', topic: 'Vaults' },
-	{ id: 'reconstructing-a-position-from-events', art: 'sequence', topic: 'Accounting' },
-	{ id: 'what-a-trade-simulation-can-tell-you', art: 'trace', topic: 'Wallets' },
-	{ id: 'one-header-many-markets', art: 'fan', topic: 'Oracles' },
-];
 const unused = covers.filter((cover) => !posts.some((post) => post.id === cover.id));
 const cards = posts.map((post, index) => {
-	const match = covers.find((cover) => cover.id === post.id);
+	const match = findCover(post.id);
 	const art = match?.art ?? unused.shift()?.art ?? covers[index % covers.length].art;
 	return { post, art, topic: match?.topic ?? 'Research' };
 });
@@ -48,10 +32,10 @@ const date = new Intl.DateTimeFormat('en-US', {
 {cards.length > 0 && (
 	<section aria-labelledby="research-heading">
 		<header class:list={{ archive }}>
-			<Heading id="research-heading">Research</Heading>
+			<Heading id="research-heading">{relatedTo ? 'Read more' : 'Research'}</Heading>
 			{!archive && <a href="/blog/">View all posts &nbsp;<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19 19 5H6m13 0v13" /></svg></a>}
 		</header>
-		<div class="grid">
+		<div class:list={['grid', { related: relatedTo }]}>
 			{cards.map(({ post, art, topic }) => (
 				<a href={`/blog/${post.id}/`}>
 					<div class="cover">
@@ -156,7 +140,7 @@ const date = new Intl.DateTimeFormat('en-US', {
 	}
 
 	@media (768px <= width < 1024px) {
-		.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.grid:not(.related) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	}
 
 	@media (width < 768px) {
