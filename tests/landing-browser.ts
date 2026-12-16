@@ -19,7 +19,7 @@ try {
 		await page.evaluate(async () => { await document.fonts.ready; });
 
 		const badge = page.getByRole('link', { name: 'Proudly built for the Gno.land Hackathon' });
-		assert.equal(await badge.getAttribute('href'), 'https://dorahacks.io/hackathon/gnome-tavern/detail');
+		assert.equal(await badge.getAttribute('href'), 'https://dorahacks.io/build/54752');
 		await badge.locator('img').evaluate(img => (img as HTMLImageElement).decode());
 		const badgeBox = (await badge.boundingBox())!;
 		const tagline = (await page.locator('.tagline').boundingBox())!;
