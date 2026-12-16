@@ -14,7 +14,7 @@ The check records consent. It does not decide legal questions or grant rights by
 - A renamed account keeps its signature. A new account that reuses a signed login does not inherit it.
 - A commit author that GitHub cannot link to an account fails the check. A signed committer or pull request author does not replace the unidentified author.
 - GitHub bot accounts (type `Bot`, or the reserved `[bot]` login suffix) are skipped. A git author name alone never makes someone a bot.
-- Consent is only an entire comment equal to `I have read the CLA Document and I hereby sign the CLA`, posted on the pull request by the person who signs. Quotes, blockquotes, refusals, added lines, other casing and leading or trailing whitespace do not count. `recheck` asks for a new evaluation; it is not consent.
+- Consent is only an entire comment equal to `I have read the CLA Document and I hereby sign the CLA`, posted on the pull request by the person who signs. Quotes, blockquotes, refusals, added lines, other casing and other whitespace do not count. Trailing line breaks are ignored when matching and preserved in the stored comment body. `recheck` asks for a new evaluation; it is not consent.
 - The workflow never signs for anyone. It comments only to ask for missing signatures and later edits that same comment. Its own comment is never counted as consent.
 
 ## Rollout
