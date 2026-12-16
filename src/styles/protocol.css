@@ -11,52 +11,24 @@
 @media (prefers-reduced-motion: no-preference) {
 	:root { scroll-behavior: smooth; }
 }
-.mast, .feature, .product, .end {
+.feature, .product {
 	color: var(--ink);
 	font-family: var(--ui);
 }
-:is(.mast, .feature, .product, .end) a {
+:is(.feature, .product) a {
 	color: inherit;
 	text-decoration: none;
 }
-:is(.mast, .feature, .product, .end) svg {
+:is(.feature, .product) svg {
 	width: 17px;
 	height: 17px;
 	vertical-align: middle;
 }
-:is(.mast, .feature, .product, .end) :focus-visible {
+:is(.feature, .product) :focus-visible {
 	outline: 2px solid #fff;
 	outline-offset: 5px;
 }
-.mast {
-	position: fixed;
-	z-index: 15;
-	inset: 0 0 auto;
-	transition: background-color .22s, backdrop-filter .22s;
-}
-.mast.scrolled {
-	backdrop-filter: blur(22px);
-	-webkit-backdrop-filter: blur(22px);
-	background: #000b;
-	border-bottom: 1px solid #ffffff15;
-}
-.mast nav, .end, .end nav {
-	display: flex;
-	align-items: center;
-	gap: clamp(20px, 2.4vw, 36px);
-	font-weight: 500;
-	font-size: 15px;
-	letter-spacing: -.025em;
-}
-.mast nav, .end {
-	width: var(--frame);
-	margin-inline: auto;
-}
-.mast nav { height: var(--mast); }
-.mast .home, .end > a { margin-right: auto; }
-.mast img, .end img { display: block; }
-.mast a:not(.action):hover, .end nav a:hover { color: #b6b6ba; }
-.mast .action, .product .action {
+.product .action {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -71,7 +43,7 @@
 	background: #fff;
 	transition: background .2s;
 }
-.mast .action:hover, .product .action:hover { background: #ddd; }
+.product .action:hover { background: #ddd; }
 .landing .card { transition: background .3s; }
 .landing .card:hover { background-color: #ffffff09; }
 .feature, .product {
@@ -336,21 +308,12 @@
 	border-radius: 2.3cqw;
 	box-shadow: 0 0 0 5px #121317,0 0 0 6px #595a64,12px 20px 64px #000c;
 }
-.end {
-	border-top: 1px solid var(--rule);
-	padding: 45px 0 75px;
-	color: #bdbdc4;
-}
 @media (width <= 1050px) {
 	.feature .story { padding-inline: 2% 3%; }
 	.proofs button { font-size: 13px; }
 }
 @media (width < 768px) {
 	:root { --mast: 65px; --frame: calc(100% - 48px); }
-	.mast nav { font-size: 14px; gap: 18px; }
-	.mast .action { padding: 0 12px; height: 34px; gap: 6px; }
-	.mast .repo { display: none; }
-	.mast .home img { width: 68px; height: auto; }
 	.landing { padding-top: max(99px, calc(120 * var(--u))); }
 	.feature {
 		grid-template-columns: 100%;
@@ -375,12 +338,8 @@
 	.showcase { width: 98%; margin-top: 52px; padding-bottom: 18%; }
 	.showcase .desktop-preview { width: 92%; border-radius: 6px; box-shadow: 0 0 0 2px #242428; }
 	.showcase .mobile-preview { width: 35%; border-radius: 3.6vw; box-shadow: 0 0 0 2px #3a3a40,5px 10px 26px #000c; }
-	.end { flex-direction: column; align-items: start; padding: 36px 0 55px; gap: 28px; }
-	.end nav { flex-wrap: wrap; gap: 17px; font-size: 14px; }
 }
 @media (width < 396px) {
-	.mast nav { gap: 10px; font-size: 13px; }
-	.mast .home img { width: 58px; }
 	.product .action { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
