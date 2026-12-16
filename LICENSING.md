@@ -12,6 +12,7 @@ The Gaze frontend in this repository is licensed under the **GNU Affero General 
 
 - `src/components/Glass.astro` and `src/lib/figma-glass.ts` are ported from [Holybasil/figma-glass-effect](https://github.com/Holybasil/figma-glass-effect) (commit 3a04533). That repository has no license. These two files are **not** licensed under the AGPL or any other license from this repository. Their attribution comments do not give permission to reuse them. See [issue #18](https://github.com/junhoyeo/gazeprotocol-frontend/issues/18).
 - `public/fonts/goldman/`: Goldman, Copyright 2018 The Goldman Project Authors, under the SIL Open Font License 1.1 in `OFL.txt` next to the font.
+- `public/landing/gno-symbol.svg`: the symbol from [Gno by Example](https://github.com/gnolang/gno-by-example/blob/f531fabb096889dc198806d29897c3f34a1f4483/src/assets/img/gno-white-logo.svg), with the lettering removed and the viewBox cropped. See [Apache License 2.0](./public/landing/gno-symbol-LICENSE.txt). The mark identifies the hackathon organizer.
 - `public/markets/sam-altman.webp`: a cropped photo by Steve Jurvetson, CC BY 2.0. The source, the changes and the credit line are in `public/markets/credits.txt`. The license covers copyright only. It gives no publicity rights and implies no endorsement.
 
 Other third-party material is not stored in this repository:

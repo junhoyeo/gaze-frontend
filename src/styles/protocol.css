@@ -134,11 +134,26 @@
 	border: none;
 	text-align: left;
 }
+.oracle .story { container-type: inline-size; }
+.oracle .eyebrow small {
+	padding-left: 16px;
+	border-left: 1px solid #49494e;
+	font: 400 12px/1.4 var(--ui);
+	letter-spacing: normal;
+	text-transform: none;
+}
 .proofs {
 	display: grid;
 	gap: 8px;
-	max-width: 410px;
-	margin: 36px 0 28px;
+	max-width: 430px;
+	margin: 32px 0 24px;
+}
+#proof-question {
+	margin-bottom: 5px;
+	text-wrap: balance;
+	font-size: 15px;
+	line-height: 1.4;
+	letter-spacing: -.015em;
 }
 .proofs button {
 	display: flex;
@@ -174,7 +189,12 @@
 	border-radius: 50%;
 	background: #fff;
 }
-.proofs strong { margin-left: auto; font-weight: 600; }
+.proof-detail {
+	margin-left: auto;
+	font: 400 14px/1.4 var(--ui);
+	color: #aaaab1;
+}
+.proofs strong { min-width: 3ch; text-align: right; font-weight: 600; }
 .feature .read {
 	display: inline-flex;
 	align-items: center;
@@ -236,6 +256,30 @@
 	color: #aaa;
 	font: 12px/1.5 'SFMono-Regular', Consolas, monospace;
 	letter-spacing: .015em;
+}
+.reading-label strong {
+	display: inline-block;
+	min-width: 3ch;
+	color: #fff;
+}
+@media (width <= 1200px) {
+	.instrument { margin-bottom: 48px; }
+	.reading-label { bottom: -44px; inset-inline: 0; text-align: center; }
+}
+@container (width < 380px) {
+	.oracle .eyebrow { gap: 8px; }
+	.oracle .eyebrow small { padding-left: 9px; }
+	.oracle .eyebrow span::after { width: 16px; }
+	.proofs button { gap: 9px; }
+	.proof-detail { font-size: 13px; }
+}
+@container (width < 324px) {
+	.oracle .eyebrow { letter-spacing: .02em; }
+	.oracle .eyebrow span::after { display: none; }
+	.proofs button { display: grid; grid-template-columns: auto 1fr auto; row-gap: 1px; }
+	.proof-detail { grid-column: 2; margin-left: 0; }
+	.proofs .radio, .proofs strong { grid-row: 1 / 3; }
+	.proofs strong { grid-column: 3; }
 }
 .economics .story { grid-column: 2; grid-row: 1; }
 .economics h2 { font-size: clamp(31px,3.68vw,56px); }
@@ -351,7 +395,6 @@
 	.mast .action { padding: 0 12px; height: 34px; gap: 6px; }
 	.mast .repo { display: none; }
 	.mast .home img { width: 68px; height: auto; }
-	.landing { padding-top: max(99px, calc(120 * var(--u))); }
 	.feature {
 		grid-template-columns: 100%;
 		row-gap: 30px;
@@ -359,6 +402,7 @@
 	}
 	.eyebrow { font-size: 11px; gap: 12px; }
 	.feature .story { padding: 0; }
+	.oracle { padding-top: 42px; row-gap: 18px; }
 	.feature h2, .product h2 { font-size: clamp(29px,8vw,48px); margin: 23px 0 16px; }
 	.feature p, .product p { font-size: 16px; }
 	.proofs { margin: 26px 0 16px; max-width: none; }

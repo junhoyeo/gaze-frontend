@@ -24,7 +24,10 @@ body {
 	/* Full size down to 1464 px, the 1400 px row of cards plus 32 px on each side; smaller below. */
 	--u: min(1px, 100cqi / 1464);
 	position: relative;
-	height: calc(1020 * var(--u));
+	/* Reserve room for the badge and keep the wordmark clear of the fixed nav. */
+	--intro-top: max(96px, 108 * var(--u));
+	--art-offset: calc(var(--intro-top) - 120 * var(--u) + 44px);
+	height: calc(1020 * var(--u) + var(--art-offset));
 	color: #fff;
 	font-family: Goldman, sans-serif;
 	font-weight: 400;
@@ -32,7 +35,7 @@ body {
 
 .cubes {
 	position: absolute;
-	top: calc(250 * var(--u));
+	top: calc(250 * var(--u) + var(--art-offset));
 	left: calc(50% - 0.5 * var(--u));
 	width: calc(843 * var(--u));
 	height: calc(674.4 * var(--u));
@@ -48,13 +51,13 @@ body {
 
 .intro {
 	position: absolute;
-	top: calc(120 * var(--u));
+	top: var(--intro-top);
 	left: 50%;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: calc(20 * var(--u));
-	width: calc(306 * var(--u));
+	gap: max(12px, 16 * var(--u));
+	width: min(100%, 310px);
 	transform: translateX(-50%);
 }
 
@@ -68,10 +71,47 @@ body {
 	height: calc(81.06 * var(--u));
 }
 
+.hackathon {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 5px 11px;
+	border: 1px solid #363639;
+	border-radius: 999px;
+	background: linear-gradient(#171719, #0b0b0c);
+	font: 400 12px/1.3 var(--ui);
+	letter-spacing: -.015em;
+	max-width: 100%;
+	box-sizing: border-box;
+	text-align: center;
+	color: #b9b9bf;
+	text-decoration: none;
+}
+
+.hackathon strong {
+	color: #f5f5f6;
+	font-weight: 500;
+}
+
+.hackathon svg {
+	flex: none;
+	width: 12px;
+	height: 12px;
+}
+
+.hackathon:hover {
+	border-color: #77777c;
+}
+
+.hackathon:focus-visible {
+	outline: 2px solid white;
+	outline-offset: 4px;
+}
+
 .tagline {
 	width: 100%;
 	margin: 0;
-	font-size: calc(32 * var(--u));
+	font-size: max(20px, 32 * var(--u));
 	line-height: 0.9;
 	letter-spacing: -0.04em;
 	text-align: center;
@@ -79,7 +119,7 @@ body {
 
 .cards {
 	position: absolute;
-	top: calc(670 * var(--u));
+	top: calc(670 * var(--u) + var(--art-offset));
 	left: 50%;
 	display: flex;
 	align-items: center;
@@ -156,7 +196,7 @@ body {
 		flex-direction: column;
 		align-items: center;
 		height: auto;
-		padding: calc(120 * var(--u)) 0;
+		padding: max(99px, 120 * var(--u)) 0 calc(120 * var(--u));
 	}
 
 	.cubes,

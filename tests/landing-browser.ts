@@ -18,6 +18,13 @@ try {
 		assert.equal(await page.locator('#app .showcase').getAttribute('href'), '/app/');
 		await page.evaluate(async () => { await document.fonts.ready; });
 
+		const badge = page.getByRole('link', { name: 'Proudly built for the Gno.land Hackathon' });
+		assert.equal(await badge.getAttribute('href'), 'https://dorahacks.io/hackathon/gnome-tavern/detail');
+		await badge.locator('img').evaluate(img => (img as HTMLImageElement).decode());
+		const badgeBox = (await badge.boundingBox())!;
+		const tagline = (await page.locator('.tagline').boundingBox())!;
+		assert(badgeBox.y + badgeBox.height <= tagline.y, 'Hackathon badge must sit above the tagline');
+
 		for (const [index, id] of ['oracle', 'economics', 'app'].entries()) {
 			await page.evaluate(() => window.scrollTo(0, 0));
 			await page.locator('.landing .cards a').nth(index).click();
@@ -33,6 +40,9 @@ try {
 			assert.equal(await proof.getAttribute('aria-pressed'), 'true');
 			assert.equal(await page.locator('#oracle [aria-pressed=true]').count(), 1);
 			assert.equal(await page.locator('.reading-label span').textContent(), height);
+			const result = height === '26,603,418' ? 'YES' : 'NO';
+			assert.equal(await proof.locator('strong').textContent(), result);
+			assert.equal(await page.locator('.reading-label strong').textContent(), result);
 			const selected = page.locator('#oracle .stack .lit');
 			assert.equal(await selected.count(), 1);
 			assert.equal(await selected.getAttribute('src'), '/landing/features/beacon.webp');
