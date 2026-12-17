@@ -623,7 +623,15 @@ try {
   await button('Open orders').click();
   await button('Cancel order').waitFor();
   await page.getByText('Edit order', { exact: true }).click();
-  await page.getByLabel('Order total · GNOT').fill('4');
+  // An edit opens at the order's per-share price, so changing the size alone keeps the limit and shows no warning.
+  const editPrice = page.getByLabel('Limit price · GNOT/share');
+  assert.equal(await editPrice.inputValue(), '0.4');
+  assert.equal(await page.getByLabel('YES shares').inputValue(), '8');
+  await page.getByLabel('YES shares').fill('10');
+  assert.equal(await page.getByText(/changes the limit price/).count(), 0);
+  await editPrice.fill('0.5');
+  await page.getByText(/changes the limit price from ≈ 0.400000 GNOT \/ share to ≈ 0.500000 GNOT \/ share/).waitFor();
+  await editPrice.fill('0.4');
   await screenshot('15-order-replacement-mobile.png');
   await audit('Individual orders on mobile');
   await page.setViewportSize({ width: 1440, height: 1040 });

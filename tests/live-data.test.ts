@@ -9,7 +9,7 @@ import {
 } from '../src/live/data/actions';
 import { LiveApi, type LiveRpc } from '../src/live/data/api';
 import {
-  conditionalBidShares, formatRatio, maxSpendable, minimumOutput, outcomeValues,
+  bestAsk, conditionalBidShares, formatRatio, maxSpendable, minimumOutput, outcomeValues,
   payoutPreview, quoteOutcomeValues, routePercentages,
 } from '../src/live/data/pricing';
 import { decodeMarket, decodePosition, decodeReceipts, decodeRouteQuote, receiptForTransaction, receiptFromEvents } from '../src/live/data/schema';
@@ -152,6 +152,42 @@ describe('verified unified execution', () => {
     expect(() => decodeRouteQuote({ ...wire, bookFills: wire.bookFills.slice(1) })).toThrow(/reconcile/);
     reply(buyWire()); await expect(api.quoteBuy(buy)).rejects.toThrow(/ABI/);
   });
+  test('pooled liquidity precedes an individual order at the same price and never the reverse', () => {
+    const wire = unifiedBuy();
+    const [pooled, individual] = wire.bookFills;
+    const equal = { ...individual!, priceSharesRaw: pooled!.priceSharesRaw, priceCollateralRaw: pooled!.priceCollateralRaw };
+    expect(decodeRouteQuote({ ...wire, bookFills: [pooled, equal] }).bookFills?.map(fill => fill.venue)).toEqual(['book', 'orders']);
+    expect(() => decodeRouteQuote({ ...wire, bookFills: [equal, pooled] })).toThrow(/priority/);
+    // A better individual price may go first.
+    const better = { ...individual!, priceSharesRaw: '10000', priceCollateralRaw: '3000' };
+    expect(decodeRouteQuote({ ...wire, bookFills: [better, pooled] }).bookFills?.map(fill => fill.venue)).toEqual(['orders', 'book']);
+  });
+  test('a unified receipt without book fills is rejected for a unified trade', () => {
+    const wire = unifiedBuy();
+    const { bookFills: _fills, bookTruncated: _truncated, ...stripped } = wire;
+    // Unified venues without their fills cannot be decoded at all.
+    expect(() => receiptFromEvents([event({ ...stripped, kind: 'receipt' })], { ...binding, unified: true })).toThrow(/bounded array/);
+    // A legacy-shaped receipt never satisfies a unified trade, and a unified one never satisfies a legacy trade.
+    const legacy = { ...buyWire(), kind: 'receipt' };
+    expect(() => receiptFromEvents([event(legacy)], { ...binding, unified: true })).toThrow(/unique/);
+    expect(() => receiptFromEvents([event({ ...wire, kind: 'receipt' })], { ...binding, unified: false })).toThrow(/unique/);
+    expect(receiptFromEvents([event(legacy)], { ...binding, unified: false }).bookFills).toBeUndefined();
+    // Recovery after a reload applies the same rule through the stored expectation.
+    const expected = { action: 'buy', buyYes: true, inputRaw: '100000000', allowVaultMint: false, unified: true, minimumOutputRaw: '0', bookLimitBps: 9999, deadline: EXPIRY.toString() } satisfies ReceiptExpectation;
+    const intent = { account: ACCOUNT, recipient: RECIPIENT, marketId: ID, expectsReceipt: true, receiptExpectation: expected };
+    expect(() => receiptForTransaction([event(legacy)], intent, ROUTER)).toThrow(/unique/);
+    expect(receiptForTransaction([event({ ...wire, kind: 'receipt' })], intent, ROUTER)?.bookFills).toHaveLength(2);
+  });
+  test('a market card labels an individual best ask as indicative because the depth view floors its price', () => {
+    const base = decodeMarket({ ...marketWire(), bootstrapped: false });
+    const level = (priceBps: number) => ({ priceBps, depth: 1n });
+    const market = { ...base, book: { ...base.book, yes: { asks: [level(4100)], bids: [] } } };
+    expect(bestAsk(market, 'yes')).toEqual({ priceBps: 4100, indicative: false });
+    const fifo = { registered: true, truncated: false, yes: { asks: [level(4000)], bids: [] }, no: { asks: [], bids: [] } };
+    expect(bestAsk({ ...market, fifo }, 'yes')).toEqual({ priceBps: 4000, indicative: true });
+    expect(bestAsk({ ...market, fifo: { ...fifo, yes: { asks: [level(4100)], bids: [] } } }, 'yes')).toEqual({ priceBps: 4100, indicative: false });
+    expect(bestAsk(market, 'no')).toBeNull();
+  });
   test('unified sale sorts higher bids first and preserves returned shares', async () => {
     const { api, ctx, reads, reply } = setup(); await api.version();
     const sell = { ...buy, sellYes: true, input: 100n, bookLimitBps: 1 };
@@ -181,17 +217,68 @@ describe('verified unified execution', () => {
     let orderReads = 0;
     const api = new LiveApi({ getBalance: async () => 0n, evaluateJSON: async <T>(_path: string, expression: string) => {
       const method = expression.split('(')[0]!;
-      if (method === 'FrontendOrdersJSON') orderReads++;
+      if (method === 'FrontendOrdersJSON') {
+        orderReads++;
+        const [, , offset, limit] = expression.slice(expression.indexOf('(') + 1, -1).split(', ');
+        return history(1001, Number(offset), Number(limit)) as T;
+      }
       return responses[method] as T;
     } }, next);
     await api.version();
     const page = await api.portfolio(ACCOUNT);
     expect(page.positions[0]?.market.fifo).toMatchObject({ registered: true, yes: { bids: [{ priceBps: 4000, depth: 30n }] } });
-    expect(page.positions[0]?.position.orders?.[0]?.claimable).toBe(25n);
-    expect(page.bookTruncated).toBe(false);
-    responses.FrontendOrdersJSON = { ...orders, total: 101, orders: Array.from({ length: 100 }, (_, i) => ({ ...order, hash: i.toString(16).padStart(64, '0') })) };
-    expect((await api.portfolio(ACCOUNT)).bookTruncated).toBe(true);
-    expect(orderReads).toBe(2);
+    expect(page.positions[0]?.position.orders).toHaveLength(1000);
+    expect(page.positions[0]?.position.ordersTruncated).toBe(true);
+    expect(page.bookTruncated).toBe(true);
+    expect(orderReads).toBe(10);
+  });
+  const hashOf = (index: number) => index.toString(16).padStart(64, '0');
+  /** The account's newest-first order history, as the router serves it. */
+  function history(total: number, offset: number, limit: number) {
+    const rows = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => ({ ...order, hash: hashOf(total - 1 - offset - i), escrowCollateral: '0', claimableShares: '0', sharesFilled: '100', collateralFilled: '40', active: false, fillable: false }));
+    return { ...orders, offset, total, orders: rows };
+  }
+  /** A verified unified API whose order views come from `serve(offset, limit)`. */
+  async function ordersApi(serve: (offset: number, limit: number, height?: string) => unknown) {
+    const next = structuredClone(manifest); next.realms.pmrouter = pmrouter;
+    const api = new LiveApi({ getBalance: async () => 0n, evaluateJSON: async <T>(_path: string, expression: string, height?: string) => {
+      if (expression.startsWith('FrontendVersionJSON')) return { ...version, unifiedExecution: true, pmrouterPath: pmrouter } as T;
+      const [, , offset, limit] = expression.slice(expression.indexOf('(') + 1, -1).split(', ');
+      return serve(Number(offset), Number(limit), height) as T;
+    } }, next);
+    await api.version();
+    return api;
+  }
+  test('valuation pages through every order of a market, de-duplicates by hash and restarts when new orders arrive', async () => {
+    const served: Array<[number, string | undefined]> = [];
+    const api = await ordersApi((offset, limit, height) => {
+      served.push([offset, height]);
+      return history(served.length > 1 ? 251 : 250, offset, limit); // the owner places an order after the first page
+    });
+    const snapshot = await api.allOrders(ACCOUNT, ID, '77');
+    expect(snapshot.complete).toBe(true);
+    expect(snapshot.orders).toHaveLength(251);
+    expect(new Set(snapshot.orders.map(row => row.id)).size).toBe(251);
+    expect(served.map(([offset]) => offset)).toEqual([0, 100, 0, 100, 200]);
+    expect(served.every(([, height]) => height === '77')).toBe(true);
+  });
+  test('an order budget that runs out reports an incomplete read instead of dropping rows', async () => {
+    const api = await ordersApi((offset, limit) => history(450, offset, limit));
+    const snapshot = await api.allOrders(ACCOUNT, ID, undefined, 3);
+    expect(snapshot.complete).toBe(false);
+    expect(snapshot.orders).toHaveLength(300);
+    expect((await api.allOrders(ACCOUNT, ID, undefined, 5)).complete).toBe(true);
+    await expect(api.allOrders(ACCOUNT, ID, undefined, 0)).rejects.toThrow(/budget/);
+  });
+  test('replacing an ask binds the share escrow, and a bid binds the collateral escrow', async () => {
+    const { api, ctx, reply } = setup(); await api.version();
+    reply({ ...orders, orders: [{ ...order, isBuy: false, escrowShares: '75', escrowCollateral: '0', claimableShares: '0', claimableColl: '10' }] });
+    const ask = (await api.orders(ACCOUNT, 0, 100, ID)).orders[0]!;
+    expect(ask).toMatchObject({ isBid: false, remaining: 75n, claimable: 10n });
+    expect(replaceOrder(ctx, { ...maker, order: ask }).value).toMatchObject({ func: 'ReplaceOrder', send: '', args: [hash, '100', '40', String(EXPIRY), 'true', '75'] });
+    reply(orders);
+    const bid = (await api.orders(ACCOUNT, 0, 100, ID)).orders[0]!;
+    expect(replaceOrder(ctx, { ...maker, order: bid }).value.args.at(-1)).toBe('30');
   });
   test('validates bounded maker discovery, collateral delta, expiry, claims and custody', async () => {
     const { api, ctx, reply, reads } = setup(); await api.version(); reply(orders);
