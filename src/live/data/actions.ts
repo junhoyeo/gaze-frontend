@@ -62,8 +62,8 @@ interface OrderTerms {
 function orderTerms(params: OrderTerms, isBid: boolean): string[] {
   const scaled = params.collateral * 10_000n;
   if (isBid ? scaled < params.shares : scaled > 9_999n * params.shares) {
-    throw new Error(isBid ? 'A bid below 0.0001 GNOT per share cannot fill through the router.'
-      : 'An ask above 0.9999 GNOT per share cannot fill through the router.');
+    throw new Error(isBid ? 'A bid below 0.0001 GNOT per share cannot fill through the router. Rounding to whole units can push a price on the edge below it; use a larger size.'
+      : 'An ask above 0.9999 GNOT per share cannot fill through the router. Rounding to whole units can push a price on the edge above it; use a larger size.');
   }
   if (params.shares <= params.collateral) throw new Error('The order price must be below one GNOT per share.');
   return [int64Amount(params.shares), int64Amount(params.collateral), deadline(params.expiresAt), boolean(params.partialFill)];
