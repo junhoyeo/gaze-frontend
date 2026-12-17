@@ -45,16 +45,11 @@ try {
         }
         const orderReads: { observedHeight: string; observedAt: string }[] = [];
         if (api.unifiedOrders) {
-          position.orders = [];
-          for (let page = 0, offset = 0; page < 1000; page++) {
-            const orders = await api.orders(account, offset, 100, indexed.marketId);
-            position.orders.push(...orders.orders);
-            orderReads.push({ observedHeight: orders.observedHeight.toString(), observedAt: orders.observedAt.toString() });
-            if (orders.nextOffset === null) break;
-            if (orders.nextOffset <= offset) throw new Error('Order cursor failed to advance.');
-            if (page === 999) throw new Error('Verification order budget exceeded.');
-            offset = orders.nextOffset;
-          }
+          // Page by hash through a changing list; a read that cannot finish must not produce a snapshot.
+          const snapshot = await api.allOrders(account, indexed.marketId, undefined, 1000);
+          if (!snapshot.complete) throw new Error('Individual order snapshot is incomplete; catch up and verify again.');
+          position.orders = snapshot.orders;
+          orderReads.push(...snapshot.reads.map(read => ({ observedHeight: read.observedHeight.toString(), observedAt: read.observedAt.toString() })));
         }
         const current = makeSnapshot(position, vault, book);
         if (indexed.reasons.some(reason => /Indexed economic|custody deltas|disposal exceeds/.test(reason))) throw new Error('Native accounting has an unexplained gap: ' + indexed.reasons.join(' '));

@@ -5,7 +5,7 @@ import { bookLimit, deadline, marketId } from './actions';
 import { hasPosition } from './pricing';
 import { decodeOrderDepth, decodeOrderPage, decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote, decodeVaultAccounting, decodeBookPositionPage } from './schema';
 import type {
-  OrderPage, BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
+  IndividualOrder, OrderPage, OrderSnapshot, BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
   PortfolioPage, RouteQuote, SellQuoteRequest, VaultAccounting, BookPositionPage,
 } from './types';
 
@@ -51,17 +51,28 @@ export class LiveApi {
     return result;
   }
 
+  private async readPosition(expected: string, account: string, height?: string): Promise<LivePosition> {
+    const result = decodePosition(await this.read(`FrontendPositionJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
+    if (result.marketId !== expected || result.account !== account) throw new Error('Position view returned a different owner or market.');
+    return result;
+  }
+
   async position(id: string, account: string, height?: string): Promise<LivePosition> {
     const expected = marketId(id);
     assertGnoAddress(account);
-    const result = decodePosition(await this.read(`FrontendPositionJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
-    if (result.marketId !== expected || result.account !== account) throw new Error('Position view returned a different owner or market.');
+    const result = await this.readPosition(expected, account, height);
     if (this.unifiedOrders) {
-      const page = await this.orders(account, 0, 100, expected, height);
-      result.orders = page.orders;
-      result.ordersTruncated = page.nextOffset !== null;
+      const snapshot = await this.allOrders(account, expected, height);
+      result.orders = snapshot.orders;
+      result.ordersTruncated = !snapshot.complete;
     }
     return result;
+  }
+
+  /** Wallet outcome shares only, for checking an order edit without paging the order history. */
+  async walletShares(id: string, account: string, height?: string): Promise<{ yes: bigint; no: bigint }> {
+    const position = await this.readPosition(marketId(id), assertGnoAddress(account), height);
+    return { yes: position.walletYes, no: position.walletNo };
   }
 
   async orders(account: string, offset = 0, count = 100, market = '', height?: string): Promise<OrderPage> {
@@ -70,6 +81,34 @@ export class LiveApi {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 1 || count > 100) throw new Error('Invalid order page window.');
     const expression = `FrontendOrdersJSON(address(${gnoString(account)}), ${gnoString(market)}, ${offset}, ${count})`;
     return decodeOrderPage(await this.readOrders(expression, height), account, market, offset, count);
+  }
+
+  /**
+   * Read every individual order of one market, newest first, including closed history. Escrow and
+   * claims can sit on any row and the order of rows says nothing about them, so no page can be
+   * skipped; the page budget is a hard bound and an exhausted budget reports an incomplete read.
+   * The list only grows, so a new order shifts later rows to higher offsets: rows are keyed by
+   * hash, and a changed total restarts the read from the newest page (at most three attempts).
+   */
+  async allOrders(account: string, market: string, height?: string, maxPages = 10): Promise<OrderSnapshot> {
+    if (!Number.isSafeInteger(maxPages) || maxPages < 1) throw new Error('Invalid order page budget.');
+    let last: OrderSnapshot = { orders: [], complete: false, reads: [] };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rows = new Map<string, IndividualOrder>(), reads: OrderSnapshot['reads'] = [];
+      let offset = 0, total: number | null = null, finished = false, moved = false;
+      for (let index = 0; index < maxPages && !finished && !moved; index++) {
+        const page = await this.orders(account, offset, 100, market, height);
+        reads.push({ observedHeight: page.observedHeight, observedAt: page.observedAt });
+        moved = total !== null && page.total !== total;
+        if (moved) break;
+        total = page.total;
+        for (const order of page.orders) rows.set(order.id, order);
+        if (page.nextOffset === null) finished = true; else offset = page.nextOffset;
+      }
+      last = { orders: [...rows.values()], complete: finished && rows.size === total, reads };
+      if (!moved) return last;
+    }
+    return last;
   }
 
   private readOrders(expression: string, height?: string): Promise<unknown> {

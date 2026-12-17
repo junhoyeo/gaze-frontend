@@ -53,6 +53,14 @@ export interface OrderPage {
   observedHeight: bigint;
 }
 
+/** One account's individual orders for a market, read across every page the budget allowed. */
+export interface OrderSnapshot {
+  orders: IndividualOrder[];
+  /** False when the page budget ran out or new orders kept moving the window. The rows are partial. */
+  complete: boolean;
+  reads: Array<{ observedHeight: bigint; observedAt: bigint }>;
+}
+
 export interface LiveMarket {
   id: string;
   yesId: string;
