@@ -238,11 +238,11 @@ export function useLive(defaultManifestURL: string) {
 		try {
 			if (!preview?.result.success || preview.expiresAt <= Date.now()) throw new Error('Run a successful, current transaction simulation before signing.');
 			if (account !== intent.account) throw new Error('Account changed. Review the transaction again.');
-			if (intent.deadline && intent.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error('Quote expired. Request a fresh quote.');
+			if (intent.deadline && intent.deadline <= BigInt(Math.floor(Date.now() / 1000))) throw new Error(intent.route ? 'Quote expired. Request a fresh quote.' : 'Deadline passed. Review the transaction again.');
 			const route = intent.route;
 			if (route && route.minimumOutput === null) throw new Error('The reviewed trade is missing its minimum output. Request a new quote.');
 			const receiptExpectation: ReceiptExpectation | undefined = route ? {
-				action: route.action, buyYes: route.buyYes, allowVaultMint: route.allowVaultMint,
+				action: route.action, unified: !!route.bookFills, buyYes: route.buyYes, allowVaultMint: route.allowVaultMint,
 				inputRaw: route.inputAmount.toString(), minimumOutputRaw: route.minimumOutput!.toString(),
 				bookLimitBps: route.bookLimitBps, deadline: route.deadline.toString(),
 			} : undefined;

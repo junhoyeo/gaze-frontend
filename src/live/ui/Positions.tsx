@@ -12,6 +12,7 @@ import { amount, Busy, errorText, Metric, Notice, Panel, timestamp } from './pri
 import { WalletPrompt } from './WalletPrompt';
 import { MarketMark } from './MarketPresentation';
 import { PositionPerformance } from './History';
+import { IndividualOrders } from './IndividualOrders';
 import './positions.css';
 
 export function PositionPanel({ desk, market, position }: { desk: LiveDesk; market: LiveMarket; position: LivePosition }) {
@@ -175,6 +176,10 @@ export function FullBookPositions({ desk, market }: { desk: LiveDesk; market?: L
 	}
 	useEffect(() => { setOrders([]); setMarkets({}); setNext(null); setHeights(null); setLoaded(false); seenCursors.current.clear(); seenPositions.current.clear(); void load(); return () => { version.current++; }; }, [desk.api, desk.account, desk.revision, market?.id]);
 	return <div className="live-stack">
+		{desk.api?.unifiedOrders && <>
+			<IndividualOrders key={`${desk.account}:${market?.id}:${desk.revision}`} desk={desk} market={market} />
+			<div className="live-separator" /><h3>Pooled liquidity</h3>
+		</>}
 		{heights && <p className="live-help">Maker positions observed {heights.first === heights.last ? `at block ${heights.last}` : `across blocks ${heights.first}–${heights.last}`}. {next ? 'More positions remain to be checked.' : 'All account pages have been checked.'} Positions can change while paging; refresh after fills or account activity.</p>}
 		{orders.map(order => { const source = market?.id === order.marketId ? market : markets[order.marketId]; return source ? <section key={order.poolId + ':' + order.isBid}>{!market && <div className="live-portfolio-title"><h3>{source.title}</h3><a href={'/app/live/market/?id=' + source.id}>Open market →</a></div>}<BookOrder desk={desk} market={source} order={order} /></section> : null; })}
 		{!orders.length && loaded && !loading && !error && (next ? (
@@ -182,7 +187,7 @@ export function FullBookPositions({ desk, market }: { desk: LiveDesk; market?: L
 		) : (
 			<div className="empty-state">
 				<AppArt name="orders" />
-				<h2>No open orders</h2>
+				<h2>{desk.api?.unifiedOrders ? 'No pooled positions' : 'No open orders'}</h2>
 				<p>{market ? 'No pooled maker positions for this market.' : 'No pooled maker positions for this account.'}</p>
 				{!market && <a className="solid-btn" href="/app/live/markets/">Explore markets<ArrowRight size={16} /></a>}
 			</div>
@@ -272,7 +277,7 @@ function PortfolioRow({ desk, entry }: { desk: LiveDesk; entry: PortfolioEntry }
 	const sellSide = position.walletYes > 0n ? 'yes' : position.walletNo > 0n ? 'no' : null;
 	return <article className="live-holding">
 		<div className="live-holding-row">
-			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} marketId={market.id} /><div><strong>{market.title}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated ? ' · Limit positions' : ''}</span></div></a>
+			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} marketId={market.id} /><div><strong>{market.title}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated || !!position.orders?.length || position.ordersTruncated ? ' · Limit positions' : ''}</span></div></a>
 			<dl className="live-holding-shares"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl>
 			<div className="record-net"><strong>{amount(value.estimated, 'GNOT')}</strong><span>{value.estimated === null ? 'Value unavailable' : 'Estimated position value'}</span>{position.cooldownRemaining > 0n && <span className="live-holding-lock"><LockKeyhole size={12} />Vault locked</span>}</div>
 			<div className="live-holding-actions">{market.open && sellSide && <a className="plain-btn" href={`${href}&action=sell&outcome=${sellSide}`}>{market.bootstrapped === false ? 'Limit sell' : 'Sell'} {sellSide.toUpperCase()}<ArrowRight size={14} /></a>}<button className="plain-btn" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)} aria-label={`Manage positions in ${market.title}`}>Manage<ChevronDown size={15} className={expanded ? 'live-chevron-open' : ''} /></button></div>

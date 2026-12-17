@@ -13,6 +13,7 @@ export const LIVE_MARKET = 'a'.repeat(64);
 export const LIVE_NO_ID = 'b'.repeat(64);
 export const LIVE_CHAIN_ID = 'gaze-browser-test';
 const ROUTER = 'gno.land/r/gaze/router';
+const PMROUTER = 'gno.land/r/gaze/pmrouter';
 const ANCHOR = 'E'.repeat(64);
 
 interface Assets { balance: bigint; yes: bigint; no: bigint; vaultYes: bigint; vaultNo: bigint; unlockAt: bigint }
@@ -28,6 +29,8 @@ export class LiveNodeFixture {
   vaultRewards = 0n;
   makerPositions: Wire[] = [];
   makerPageSize = 100;
+  unified = false;
+  registered = true;
   readonly reads: Array<{ method: string; query?: string; height?: string }> = [];
   readonly errors: string[] = [];
   height = 42n;
@@ -43,7 +46,7 @@ export class LiveNodeFixture {
       schemaVersion: 1, deploymentId: 'browser-test-generation-1', chainId: LIVE_CHAIN_ID, rpcUrl: this.rpcUrl,
       label: 'Browser integration fixture', protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40),
       coinDenom: 'ugnot', shareDecimals: 6,
-      realms: { router: ROUTER, pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
+      realms: { router: ROUTER, pmrouter: PMROUTER, pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
       gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000' },
       capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: ANCHOR },
       historyUrl: origin + '/__test/history',
@@ -100,8 +103,9 @@ export class LiveNodeFixture {
         const bytes = Buffer.alloc(8); bytes.writeBigInt64LE(1n);
         return envelope(this.abciData(JSON.stringify([{ T: { '@type': '/gno.PrimitiveType', value: '1024' }, N: bytes.toString('base64') }])));
       }
-      if (!query.startsWith(`${ROUTER}.`)) throw new Error('Unconfigured realm queried');
-      const match = /^([A-Za-z]+)\((.*)\)$/.exec(query.slice(ROUTER.length + 1));
+      const realm = this.unified && query.startsWith(`${PMROUTER}.`) ? PMROUTER : ROUTER;
+      if (!query.startsWith(`${realm}.`)) throw new Error('Unconfigured realm queried');
+      const match = /^([A-Za-z]+)\((.*)\)$/.exec(query.slice(realm.length + 1));
       if (!match) throw new Error(`Unsupported fixture expression ${query}`);
       const args = match[2] ? match[2].split(',').map(value => argument(value.trim())) : [];
       const value = this.evaluate(match[1]!, args);
@@ -127,7 +131,7 @@ export class LiveNodeFixture {
     const args = message.value.args;
     if (args[0] !== LIVE_MARKET) throw new Error('Unknown market');
     let receipt: Wire;
-    if (message.value.func === 'BuyWithPolicy') {
+    if (message.value.func === (this.unified ? 'BuyUnified' : 'BuyWithPolicy')) {
       const input = BigInt(args[2]!);
       const buyYes = args[1] === 'true';
       const to = args[5]!;
@@ -139,7 +143,7 @@ export class LiveNodeFixture {
       receiver[buyYes ? 'yes' : 'no'] += BigInt(String(receipt.desiredSharesRaw));
       owner.balance -= input;
       receipt.minimumOutputRaw = args[3];
-    } else if (message.value.func === 'SellWithSweep') {
+    } else if (message.value.func === (this.unified ? 'SellUnified' : 'SellWithSweep')) {
       if (message.value.send !== '') throw new Error('Sale attached unexpected coins');
       const input = BigInt(args[2]!);
       const sellYes = args[1] === 'true';
@@ -178,7 +182,21 @@ export class LiveNodeFixture {
 
   private evaluate(fn: string, args: string[]): unknown {
     switch (fn) {
-      case 'FrontendVersionJSON': return { schemaVersion: 1, abi: 'gauge-live-v1', chainId: LIVE_CHAIN_ID, coinDenom: 'ugnot', shareDecimals: 6 };
+      case 'FrontendVersionJSON': return { ...(this.unified ? { unifiedExecution: true, pmrouterPath: PMROUTER } : {}), schemaVersion: 1, abi: 'gauge-live-v1', chainId: LIVE_CHAIN_ID, coinDenom: 'ugnot', shareDecimals: 6 };
+      case 'FrontendDepthJSON': return {
+        schemaVersion: 1, marketId: args[0], observedHeight: String(this.height), observedAt: String(this.now), registered: this.registered, truncated: false,
+        yes: { bids: [], asks: this.registered ? [{ priceBps: '4000', shares: '10000000', collateral: '4000000', count: 1 }] : [] }, no: { bids: [], asks: [] },
+      };
+      case 'FrontendOrdersJSON': {
+        const orders = [false, true].map(expired => ({
+          hash: (expired ? 'e' : 'c').repeat(64), owner: LIVE_ACCOUNT, marketId: LIVE_MARKET, isYes: true, isBuy: true, shares: '10000000', collateral: '4000000',
+          sharesFilled: '2000000', collateralFilled: '800000', deadline: String(this.now + (expired ? -3600n : 3600n)), partialFill: true, active: true,
+          escrowShares: '0', escrowCollateral: '3200000', claimableShares: expired ? '0' : '2000000', claimableColl: '0', expired, fillable: !expired,
+        }));
+        const offset = Number(args[2]);
+        return { schemaVersion: 1, account: args[0], marketId: args[1], observedHeight: String(this.height), observedAt: String(this.now), offset,
+          total: orders.length, orders: orders.slice(offset, offset + Number(args[3])) };
+      }
       case 'FrontendMarketsJSON': return { schemaVersion: 1, offset: Number(args[0]), count: args[0] === '0' ? 1 : 0, total: 1, markets: args[0] === '0' ? [this.market()] : [] };
       case 'FrontendMarketJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market'); return this.market();
       case 'FrontendPositionJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test position'); return this.position(args[1]!);
@@ -196,8 +214,10 @@ export class LiveNodeFixture {
         return { schemaVersion: 1, account: args[0], positions, hasMore, nextCursor: hasMore ? `cursor-${start + count}` : null,
           observedHeight: this.height.toString(), observedAt: this.now.toString() };
       }
+      case 'QuoteBuyUnifiedJSON':
       case 'QuoteBuyWithPolicyJSON': return this.buy(BigInt(args[2]!), args[1] === 'true', args[4]!, args[5]!, Number(args[3]), args[6] === 'true', args[7]!);
       case 'QuoteMintAndVaultJSON': return this.mint(BigInt(args[1]!), args[2] === 'true', args[3]!, args[4]!, args[5]!);
+      case 'QuoteSellUnifiedJSON':
       case 'QuoteSellWithPolicyJSON': return this.sell(BigInt(args[2]!), args[1] === 'true', args[4]!, args[5]!, Number(args[3]), args[6]!);
       default: throw new Error(`Unsupported fixture function ${fn}`);
     }
@@ -239,6 +259,15 @@ export class LiveNodeFixture {
     };
   }
 
+  private bookRoutes(collateral: bigint, shares: bigint, rest: Wire[]): Wire {
+    if (!this.unified) return { routes: [route('book', collateral, shares), ...rest] };
+    const orders = route('orders', collateral / 2n, shares / 2n);
+    const pooled = route('book', collateral - collateral / 2n, shares - shares / 2n);
+    return { routes: [pooled, orders, ...rest], bookTruncated: false,
+      bookFills: [pooled, orders].filter(row => row.sharesRaw !== '0').map(row => ({ ...row, orderHash: row.venue === 'orders' ? 'd'.repeat(64) : '',
+        priceSharesRaw: '10000', priceCollateralRaw: '4000' })) };
+  }
+
   private buy(input: bigint, buyYes: boolean, account: string, recipient: string, bookLimit: number, allowVaultMint: boolean, deadline: string): Wire {
     const book = bookLimit ? input * 2n / 5n : 0n;
     const remainder = input - book;
@@ -251,7 +280,7 @@ export class LiveNodeFixture {
       ...this.base('buy', input, buyYes, account, recipient, bookLimit, deadline), allowVaultMint,
       desiredSharesRaw: (bookShares + ammShares + mint).toString(),
       oppositeVaultSharesRaw: mint.toString(),
-      routes: [route('book', book, bookShares), route('vault', 0n, 0n), route('amm', amm, ammShares), route('mint', mint, mint)],
+      ...this.bookRoutes(book, bookShares, [route('vault', 0n, 0n), route('amm', amm, ammShares), route('mint', mint, mint)]),
       unavailableReasons: [{ venue: 'vault', reason: 'history-not-ready' }, ...(allowVaultMint ? [] : [{ venue: 'mint', reason: 'disabled-by-policy' }])],
       vault: this.vaultPreview(mint, buyYes, recipient),
     };
@@ -276,7 +305,7 @@ export class LiveNodeFixture {
       ...this.base('sell', input, sellYes, account, recipient, bookLimit, deadline), inputSharesRaw: input.toString(),
       collateralOutRaw: (bookOut + ammOut).toString(),
       returnedYesRaw: (sellYes ? returnedSelected : returnedOpposite).toString(), returnedNoRaw: (sellYes ? returnedOpposite : returnedSelected).toString(),
-      routes: [route('book', bookOut, book), route('amm', ammOut, amm)],
+      ...this.bookRoutes(bookOut, book, [route('amm', ammOut, amm)]),
     };
   }
 

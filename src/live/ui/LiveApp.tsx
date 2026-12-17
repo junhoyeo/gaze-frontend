@@ -183,7 +183,7 @@ function MarketSearch({ desk, close }: { desk: LiveDesk; close: () => void }) {
 
 function displayedPrice(market: LiveMarket, side: 'yes' | 'no', card = false) {
 	if (!market.bootstrapped) {
-		const best = market.book[side].asks[0];
+		const best = [...market.book[side].asks, ...(market.fifo?.[side].asks ?? [])].sort((a, b) => a.priceBps - b.priceBps)[0];
 		return best ? (best.priceBps / 10000).toFixed(4) : '—';
 	}
 	if (market.spotYesBps === null) return '—';
@@ -248,13 +248,20 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 	</article><TradeSurface open={ticketOpen} onOpenChange={setTicketOpen} reviewing={!!desk.review} summary={market.spotYesBps === null ? marketStatus(market) : `YES ${formatBps(market.spotYesBps)}`}><TradePanel key={market.id} desk={desk} market={market} position={position} intent={intent} /></TradeSurface></div>;
 }
 
-function BookSide({ levels, bids }: { levels: BookLevel[]; bids: boolean }) {
+function BookSide({ levels, bids }: { levels: Array<BookLevel & { source?: string }>; bids: boolean }) {
 	const max = levels.reduce((largest, level) => level.depth > largest ? level.depth : largest, 1n);
-	return <section className={bids ? 'live-depth-bids' : 'live-depth-asks'}><h3>{bids ? 'Buy orders' : 'Sell orders'}<span>{bids ? 'GNOT escrow' : 'Shares'}</span></h3><div className="live-depth-head"><span>Price · GNOT</span><span>Remaining</span></div><div className="live-depth-levels">{levels.map(level => <div className="live-depth-row" key={level.priceBps}><span className="live-depth-bar" style={{ width: `${Number(level.depth * 10000n / max) / 100}%` }} aria-hidden="true" /><span>{(level.priceBps / 10000).toFixed(4)}</span><strong>{amount(level.depth)}</strong></div>)}{!levels.length && <p className="live-help">No orders</p>}</div></section>;
+	return <section className={bids ? 'live-depth-bids' : 'live-depth-asks'}><h3>{bids ? 'Buy orders' : 'Sell orders'}<span>{bids ? 'GNOT escrow' : 'Shares'}</span></h3><div className="live-depth-head"><span>Price · GNOT</span><span>Remaining</span></div><div className="live-depth-levels">{levels.map((level, index) => <div className="live-depth-row" key={`${level.priceBps}:${index}`}><span className="live-depth-bar" style={{ width: `${Number(level.depth * 10000n / max) / 100}%` }} aria-hidden="true" /><span>{(level.priceBps / 10000).toFixed(4)}{level.source && <small>{level.source}</small>}</span><strong>{amount(level.depth)}</strong></div>)}{!levels.length && <p className="live-help">No orders</p>}</div></section>;
 }
 
 function Orderbook({ market }: { market: LiveMarket }) {
 	const [yes, setYes] = useState(true);
-	const book = yes ? market.book.yes : market.book.no;
-	return <div className="live-orderbook"><div className="live-book-toolbar"><div className="live-segment live-outcomes"><button className="yes" aria-pressed={yes} onClick={() => setYes(true)}>YES</button><button className="no" aria-pressed={!yes} onClick={() => setYes(false)}>NO</button></div><span className="live-help">Pooled liquidity</span></div><div className="depth-grid live-depth-grid" aria-label={`${yes ? 'YES' : 'NO'} pooled book`}><BookSide levels={book.bids} bids /><BookSide levels={book.asks} bids={false} /></div><p className="live-help">Buy orders hold collateral; sell orders hold shares. Depth is shown in each side’s own unit.</p></div>;
+	const outcome = yes ? 'yes' : 'no';
+	const pooled = market.book[outcome];
+	const individual = market.fifo?.registered ? market.fifo[outcome] : null;
+	function levels(side: 'asks' | 'bids') {
+		if (!individual) return pooled[side];
+		return [...pooled[side].map(row => ({ ...row, source: 'Pooled' })), ...individual[side].map(row => ({ ...row, source: 'Individual' }))]
+			.sort((a, b) => side === 'asks' ? a.priceBps - b.priceBps : b.priceBps - a.priceBps);
+	}
+	return <div className="live-orderbook"><div className="live-book-toolbar"><div className="live-segment live-outcomes"><button className="yes" aria-pressed={yes} onClick={() => setYes(true)}>YES</button><button className="no" aria-pressed={!yes} onClick={() => setYes(false)}>NO</button></div><span className="live-help">{individual ? 'Pooled + individual' : 'Pooled liquidity'}</span></div><div className="depth-grid live-depth-grid" aria-label={`${yes ? 'YES' : 'NO'} ${individual ? 'combined' : 'pooled'} book`}><BookSide levels={levels('bids')} bids /><BookSide levels={levels('asks')} bids={false} /></div><p className="live-help">Buy orders hold collateral; sell orders hold shares. Depth is shown in each side’s own unit.{individual && ' Individual prices are indicative. The router compares exact prices, then fills pooled liquidity first on ties.'}{market.fifo?.truncated && ' Additional individual orders may not be shown.'}</p></div>;
 }
