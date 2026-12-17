@@ -1,7 +1,8 @@
 import { record } from '../core/encoding';
 import type { DeploymentManifest } from '../core/manifest';
 import type { LiveMarket } from '../data/types';
-import { emptySnapshot, type AccountSnapshot, type Side } from './accounting';
+import { emptySnapshot, type AccountSnapshot, type Container, type Side } from './accounting';
+import { applyOrderChange, orderChange } from './orders';
 import { bookPosition, vaultPosition, type BookPool, type BookCycle, type BookStake, type VaultSide, type VaultStake } from './pool-math';
 import type { HistoryTransaction } from './types';
 import { raw, isAddress } from './wire';
@@ -9,7 +10,7 @@ interface ReplayBook extends BookPool { isYes: boolean; isBid: boolean }
 interface ReplayVaultSide extends VaultSide { ownedTime: bigint; unowned: bigint; awarded: boolean; pot: bigint }
 interface ReplayVault { budget: Record<string, unknown>; yes: ReplayVaultSide; no: ReplayVaultSide; positions: Record<string, { yes: VaultStake | null; no: VaultStake | null }>; initialized: boolean }
 export interface ReplayState {
-  version: 1; wallets: Record<string, { yes: bigint; no: bigint }>;
+  version: 1; wallets: Record<string, { yes: bigint; no: bigint; orders?: Record<string, Container> }>;
   books: Record<string, ReplayBook>; vault: ReplayVault | null;
   pools: Record<string, { attributes: Record<string, string>; height: string }>; selectedPool: string | null;
   marketObserved: boolean; priceHeight: string | null; complete: boolean; reasons: string[];
@@ -77,6 +78,10 @@ export function replayTransactions(state: ReplayState, market: LiveMarket, trans
         if (external(a.from)) { const w = wallet(a.from); if (w[side] < quantity) { uncertain(state, 'Share events begin after the source account opening balance.'); w[side] = 0n; } else w[side] -= quantity; }
         if (external(a.to)) wallet(a.to)[side] += quantity;
       }
+      if (event.packagePath === manifest.realms.pmrouter && a.marketId === market.id) {
+        const change = orderChange(event);
+        if (change && external(change.owner)) applyOrderChange(wallet(change.owner).orders ??= {}, event, change);
+      }
       if (event.packagePath === manifest.realms.orderbook && bookIds.has(a.poolId ?? '') && ['BookAccountingSnapshot', 'BookCycleSnapshot', 'BookPositionSnapshot'].includes(event.type)) {
         if (a.version !== '1') throw new Error('Unsupported book checkpoint version.');
         const id = a.poolId!; const pool = state.books[id] ??= blankBook();
@@ -106,6 +111,11 @@ export function replayTransactions(state: ReplayState, market: LiveMarket, trans
 export function replayOwners(state: ReplayState): string[] { return [...new Set([...Object.keys(state.wallets), ...Object.values(state.books).flatMap(p => Object.keys(p.positions)), ...Object.keys(state.vault?.positions ?? {})])]; }
 export function replaySnapshot(state: ReplayState, marketId: string, account: string, height: string): AccountSnapshot {
   const snapshot = emptySnapshot(account, marketId, height), wallet = state.wallets[account]; snapshot.yes = wallet?.yes ?? 0n; snapshot.no = wallet?.no ?? 0n;
+  for (const [id, bucket] of Object.entries(wallet?.orders ?? {})) {
+    snapshot.containers[id] = { ...bucket };
+    snapshot[bucket.side] += bucket.bid ? bucket.pending : bucket.inventory;
+    snapshot.collateral += bucket.bid ? bucket.inventory : bucket.pending;
+  }
   for (const [poolId, pool] of Object.entries(state.books)) {
     const stake = pool.positions[account]; if (!stake) continue;
     const { remaining, pending } = bookPosition(pool, stake), side = pool.isYes ? 'yes' : 'no';

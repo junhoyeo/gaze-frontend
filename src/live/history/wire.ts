@@ -94,13 +94,15 @@ export async function decodeIndexedTransaction(encoded: string, resultValue: unk
       if (typeof attr.key !== 'string' || typeof attr.value !== 'string' || Object.hasOwn(attributes, attr.key)) throw new Error('Malformed or duplicate event attribute.');
       attributes[attr.key] = attr.value;
     }
+    if (e.pkg_path === manifest.realms.pmrouter && ['OrderPlaced', 'OrderFilled', 'OrderCancelled', 'ProceedsClaimed'].includes(e.type)
+      && !/^[a-f0-9]{64}$/.test(attributes.marketId ?? '')) throw new Error('Individual order event lacks market identity.');
     actions.push({ packagePath: e.pkg_path, type: e.type, attributes });
   }
   const callers = [...new Set(native.calls.flatMap(x => x.caller ? [x.caller] : []))];
   const accounts = new Set(callers), marketIds = new Set<string>();
   for (const action of actions) {
     for (const [key, value] of Object.entries(action.attributes)) {
-      if (['user', 'account', 'caller', 'owner', 'creator', 'recipient', 'to', 'from', 'sender', 'receiver'].includes(key) && isAddress(value)) accounts.add(value);
+      if (['user', 'account', 'caller', 'taker', 'owner', 'creator', 'recipient', 'to', 'from', 'sender', 'receiver'].includes(key) && isAddress(value)) accounts.add(value);
       if (key === 'marketId' && /^[a-f0-9]{64}$/.test(value)) marketIds.add(value);
     }
     if (action.type === 'TradeReceipt' && action.packagePath === manifest.realms.router) {

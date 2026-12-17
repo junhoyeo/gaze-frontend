@@ -8,6 +8,7 @@ import { gnoString, normalizeTxHash, txHashToBase64 } from '../../src/live/core/
 import { decodePosition, decodeVaultAccounting, decodeBookPositionPage, decodeMarket } from '../../src/live/data/schema';
 import { makeSnapshot, encodeCheckpoint } from '../../src/live/history/accounting';
 import { HistoryClient } from '../../src/live/history/client';
+import { LiveApi } from '../../src/live/data/api';
 import { HistoryStore } from './store';
 import { historyHandler } from './server';
 
@@ -23,6 +24,7 @@ try {
   if (!status.coverage.continuous) throw new Error('Cannot accept a history index with gaps.');
   const height = status.coverage.throughHeight;
   await rpc.verifyDeployment(manifest);
+  const api = new LiveApi(rpc, manifest);
   const read = (expression: string) => rpc.evaluateJSON(manifest.realms.router, expression);
   evidence.reconciliationStart = await rpc.status();
   for (const account of accounts) {
@@ -41,6 +43,19 @@ try {
           if (!b.hasMore) break; if (!b.nextCursor || b.nextCursor === cursor) throw new Error('Maker cursor failed to advance.'); cursor = b.nextCursor;
           if (page === 999) throw new Error('Verification maker budget exceeded.');
         }
+        const orderReads: { observedHeight: string; observedAt: string }[] = [];
+        if (api.unifiedOrders) {
+          position.orders = [];
+          for (let page = 0, offset = 0; page < 1000; page++) {
+            const orders = await api.orders(account, offset, 100, indexed.marketId);
+            position.orders.push(...orders.orders);
+            orderReads.push({ observedHeight: orders.observedHeight.toString(), observedAt: orders.observedAt.toString() });
+            if (orders.nextOffset === null) break;
+            if (orders.nextOffset <= offset) throw new Error('Order cursor failed to advance.');
+            if (page === 999) throw new Error('Verification order budget exceeded.');
+            offset = orders.nextOffset;
+          }
+        }
         const current = makeSnapshot(position, vault, book);
         if (indexed.reasons.some(reason => /Indexed economic|custody deltas|disposal exceeds/.test(reason))) throw new Error('Native accounting has an unexplained gap: ' + indexed.reasons.join(' '));
         if (indexed.yesRaw !== current.yes.toString() || indexed.noRaw !== current.no.toString() || indexed.collateralRaw !== current.collateral.toString()) throw new Error(`Indexed economic position differs from native state: ${account}/${indexed.marketId}`);
@@ -49,7 +64,7 @@ try {
         const walletNo = await rpc.evaluate(manifest.realms.shares, `BalanceOf(address(${gnoString(account)}), ${gnoString(market.noId)}).String()`);
         if (walletYes !== position.walletYes.toString() || walletNo !== position.walletNo.toString()) throw new Error('Independent token balance differs from router portfolio view.');
         const chart = await client.market(indexed.marketId);
-        checks.push({ kind: 'position', account, marketId: indexed.marketId, indexedThroughHeight: height, observedCurrentReads: { position: { height: position.observedHeight.toString(), time: position.observedAt.toString() }, vault: { height: vault.observedHeight.toString(), time: vault.observedAt.toString() }, book: bookReads }, indexed, authoritative: { yes: current.yes.toString(), no: current.no.toString(), collateral: current.collateral.toString(), walletYes, walletNo, snapshot: JSON.parse(encodeCheckpoint(current)) }, historicalPoints: chart.points.length, actualReceipts: chart.trades.length });
+        checks.push({ kind: 'position', account, marketId: indexed.marketId, indexedThroughHeight: height, observedCurrentReads: { position: { height: position.observedHeight.toString(), time: position.observedAt.toString() }, vault: { height: vault.observedHeight.toString(), time: vault.observedAt.toString() }, book: bookReads, orders: orderReads }, indexed, authoritative: { yes: current.yes.toString(), no: current.no.toString(), collateral: current.collateral.toString(), walletYes, walletNo, snapshot: JSON.parse(encodeCheckpoint(current)) }, historicalPoints: chart.points.length, actualReceipts: chart.trades.length });
       }
       positionsCursor = page.positionsNextCursor ?? undefined;
     } while (positionsCursor);

@@ -25,6 +25,9 @@ export class HistoryScanner {
       if (status.chainId !== this.manifest.chainId || status.catchingUp) throw new Error('Node identity or synchronization is unsuitable for history indexing.');
       if (!this.manifest.anchor || BigInt(status.height) < BigInt(this.manifest.anchor.height) || await this.rpc.blockHash(this.manifest.anchor.height) !== this.manifest.anchor.blockHash.toUpperCase()) throw new Error('Deployment anchor mismatch: node reset or different deployment. Existing index was preserved.');
       if (!this.initialized) {
+        // The router binds the pmrouter package; never replay a unified
+        // deployment with a missing or unrelated individual custody realm.
+        await this.rpc.verifyDeployment(this.manifest);
         const paths = new Set(Object.values(this.manifest.realms)); paths.add(this.manifest.realms.amm ?? this.manifest.realms.pamm.replace(/\/pamm$/, '/amm'));
         this.realms = new Set(await Promise.all([...paths].map(realmAddress))); this.initialized = true;
       }
