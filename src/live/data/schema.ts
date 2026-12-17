@@ -195,7 +195,7 @@ export function decodeRouteQuote(value: unknown): RouteQuote {
   };
   if (amount(input, 'oppositeVaultSharesRaw') !== vault.oppositeShares) throw new Error('Opposite vault shares do not match the position preview.');
   if (input.bookFills !== undefined || input.bookTruncated !== undefined || allocations.some(a => a.venue === 'orders')) {
-    route.bookFills = array(input.bookFills, 'Book fills', 16).map(decodeFill);
+    route.bookFills = array(input.bookFills, 'Book fills', 8).map(decodeFill);
     route.bookTruncated = bool(input, 'bookTruncated');
     verifyBookFills(route, route.bookFills);
   }

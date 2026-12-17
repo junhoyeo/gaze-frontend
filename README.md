@@ -53,7 +53,7 @@ The public manifest is `public/deployments/onyx.json`. To use another deployment
 
 On the public Onyx v2 deployment, ordinary **Trade** calls `BuyWithPolicy` with `allowVaultMint=false`. **Buy + vault** explicitly splits a complete set and shows the selected wallet shares, opposite vault inventory and claim/withdrawal cooldown. Estimated routes come from one policy-aware quote; executed routes come from the verified transaction’s `TradeReceipt` event. Gas and storage caps are separate from route allocations.
 
-On a deployment that advertises unified execution, **Market** compares individual orders with pooled liquidity before the vault and AMM fallback. Better posted prices go first. Pooled levels win ties; equal individual orders fill in arrival order. A quote can stop after 16 fills across the two books, so review the route and the aggregate minimum output before signing.
+On a deployment that advertises unified execution, **Market** compares individual orders with pooled liquidity before the vault and AMM fallback. Better posted prices go first. Pooled levels win ties; equal individual orders fill in arrival order. A quote can stop after eight fills across the two books, so review the route and the aggregate minimum output before signing.
 
 Under **Limit**, choose **Individual** for a separate order ID, expiry and partial-fill policy, or **Provide liquidity** for a pooled position. In Portfolio, replacing an individual order creates a new ID and resets priority. Claim prior fills on the old ID. Expiry stops fills but does not return escrow; cancel to reclaim the unfilled amount.
 
