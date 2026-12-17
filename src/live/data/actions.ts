@@ -62,8 +62,10 @@ interface OrderTerms {
 function orderTerms(params: OrderTerms, isBid: boolean): string[] {
   const scaled = params.collateral * 10_000n;
   if (isBid ? scaled < params.shares : scaled > 9_999n * params.shares) {
-    throw new Error(isBid ? 'A bid below 0.0001 GNOT per share cannot fill through the router. Rounding to whole units can push a price on the edge below it; use a larger size.'
-      : 'An ask above 0.9999 GNOT per share cannot fill through the router. Rounding to whole units can push a price on the edge above it; use a larger size.');
+    // One raw unit fewer of an ask (or more of a bid) would be routable when whole-unit rounding caused this.
+    const rounding = isBid ? (params.collateral + 1n) * 10_000n >= params.shares : (params.collateral - 1n) * 10_000n <= 9_999n * params.shares;
+    const edge = isBid ? 'A bid below 0.0001 GNOT per share cannot fill through the router.' : 'An ask above 0.9999 GNOT per share cannot fill through the router.';
+    throw new Error(rounding ? `${edge} Rounding to whole units pushed this price past the edge; use a larger size.` : `${edge} The price is outside the routable range.`);
   }
   if (params.shares <= params.collateral) throw new Error('The order price must be below one GNOT per share.');
   return [int64Amount(params.shares), int64Amount(params.collateral), deadline(params.expiresAt), boolean(params.partialFill)];
