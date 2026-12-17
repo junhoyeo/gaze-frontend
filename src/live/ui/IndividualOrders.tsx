@@ -29,6 +29,9 @@ export function orderAmounts(size: string, price: string, byTotal: boolean, isBi
 		const inside = isBid ? (shares + 9_999n) / 10_000n : shares * 9_999n / 10_000n;
 		if (inside > 0n && (isBid ? collateral < inside : collateral > inside)) { collateral = inside; adjusted = true; }
 	}
+	// An ask total rounds up, so a routable price on a tiny size can reach 1 GNOT per share. Any size of at
+	// least 0.01 shares keeps a price of 0.9999 or lower below it.
+	if (!byTotal && shares > 0n && collateral >= shares && value > 0n && value <= 999_900n) throw new Error('Size too small for this price; use at least 0.01 shares.');
 	if (shares <= 0n || collateral <= 0n || collateral >= shares) throw new Error('Choose a size and price that yield a positive total below 1 GNOT per share.');
 	return { shares, collateral, adjusted };
 }
@@ -93,7 +96,8 @@ export function OrderForm({ desk, market, isYes, isBid, order, walletShares }: {
 		<label className="live-field">Expiry · local time<input type="datetime-local" value={expiry} onChange={e => setExpiry(e.target.value)} /><small>{order ? 'Leave blank to keep expiry' : 'Leave blank for market close'} · {timestamp(defaultExpiry)}</small></label>
 		<label className="live-check"><input type="checkbox" checked={partialFill} onChange={e => setPartialFill(e.target.checked)} />Allow partial fills</label>
 		<dl className="summary live-ticket-summary" aria-live="polite">
-			{available != null && <div><dt>Wallet balance</dt><dd>{amount(available, unit)}</dd></div>}
+			{available != null ? <div><dt>Wallet balance</dt><dd>{amount(available, unit)}</dd></div>
+				: order && !isBid && walletShares === null && <div><dt>Wallet balance</dt><dd>Unavailable<small>The chain checks your shares when the replacement runs.</small></dd></div>}
 			<div><dt>Effective limit</dt><dd>{preview ? priceText(preview) : '—'}{preview?.adjusted && <small> Rounded to stay routable</small>}</dd></div>
 			<div><dt>Escrow</dt><dd>{preview ? amount(isBid ? preview.collateral : preview.shares, unit) : '—'}</dd></div>
 			<div><dt>If fully filled</dt><dd>{preview ? amount(isBid ? preview.shares : preview.collateral, isBid ? side : 'GNOT') : '—'}</dd></div>
@@ -152,7 +156,7 @@ export function IndividualOrders({ desk, market }: { desk: LiveDesk; market?: Li
 	const [refresh, setRefresh] = useState(0);
 	const [page, setPage] = useState<OrderPage | null>(null);
 	const [markets, setMarkets] = useState(new Map<string, LiveMarket>());
-	const [wallets, setWallets] = useState(new Map<string, { yes: bigint; no: bigint }>());
+	const [wallets, setWallets] = useState(new Map<string, { yes: bigint; no: bigint } | null>());
 	const [notice, setNotice] = useState('');
 	const [error, setError] = useState('');
 	const total = useRef<number | null>(null);
@@ -173,9 +177,10 @@ export function IndividualOrders({ desk, market }: { desk: LiveDesk; market?: Li
 			const editable = new Set(result.orders.filter(order => order.fillable && !order.isBid).map(order => order.marketId));
 			const [sources, held] = await Promise.all([
 				market?.fifo ? [market] : Promise.all([...ids].map(id => api.market(id))),
-				Promise.all([...editable].map(async id => [id, await api.walletShares(id, account).catch(() => null)] as const)),
+				// Read at the page's block; a failed read stays visible as an unavailable balance, never as a passed check.
+				Promise.all([...editable].map(async id => [id, await api.walletShares(id, account, result.observedHeight.toString()).catch(() => null)] as const)),
 			]);
-			if (valid) { setMarkets(new Map(sources.map(row => [row.id, row]))); setWallets(new Map(held.flatMap(([id, shares]) => shares ? [[id, shares] as const] : []))); setPage(result); }
+			if (valid) { setMarkets(new Map(sources.map(row => [row.id, row]))); setWallets(new Map(held)); setPage(result); }
 		}).catch(reason => { if (valid) setError(errorText(reason)); });
 		return () => { valid = false; };
 	}, [desk.api, desk.account, market, offset, refresh]);
@@ -188,7 +193,7 @@ export function IndividualOrders({ desk, market }: { desk: LiveDesk; market?: Li
 				const source = markets.get(order.marketId), held = wallets.get(order.marketId);
 				return source && <section key={order.id}>
 					{!market && <div className="live-portfolio-title"><h3>{source.title}</h3><a href={'/app/live/market/?id=' + encodeURIComponent(source.id)}>Open market →</a></div>}
-					<OrderCard desk={desk} market={source} order={order} walletShares={held && (order.isYes ? held.yes : held.no)} />
+					<OrderCard desk={desk} market={source} order={order} walletShares={held === undefined ? undefined : held && (order.isYes ? held.yes : held.no)} />
 				</section>;
 			})}
 		</>}
