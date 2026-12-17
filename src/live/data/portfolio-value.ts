@@ -8,13 +8,13 @@ import type { PortfolioEntry } from './types';
 export function valueLivePosition({ market, position }: Pick<PortfolioEntry, 'market' | 'position'>) {
 	let yes = position.walletYes + position.vaultYes, no = position.walletNo + position.vaultNo;
 	let reserved = 0n, claimable = position.claimable;
-	for (const order of position.book) {
+	for (const order of [...position.book, ...position.orders ?? []]) {
 		const shares = order.isBid ? order.claimable : order.remaining;
 		if (order.isYes) yes += shares; else no += shares;
 		if (order.isBid) reserved += order.remaining; else claimable += order.claimable;
 	}
 	const bps = market.resolved ? market.outcome === null ? null : market.outcome ? 10_000 : 0 : market.spotYesBps;
-	const estimated = position.bookTruncated || (bps === null && yes + no > 0n) ? null
+	const estimated = position.bookTruncated || position.ordersTruncated || (bps === null && yes + no > 0n) ? null
 		: claimable + reserved + (bps === null ? 0n : (yes * BigInt(bps) + no * BigInt(10_000 - bps)) / 10_000n);
 	return { estimated, reserved, claimable };
 }

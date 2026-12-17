@@ -1,6 +1,6 @@
 import { int64Amount, rawAmount } from './amounts';
 import { assertGnoAddress, normalizeTxHash, record } from './encoding';
-import { deploymentKey, type DeploymentManifest } from './manifest';
+import { deploymentKey, unifiedOrders, type DeploymentManifest } from './manifest';
 import { makeTransaction, type MsgCall, type WalletTransactionRequest } from './messages';
 import { assertNativeTransactionMatches, readNativeCall } from './native-transaction';
 import type { RpcClient, TransactionResult } from './rpc';
@@ -14,6 +14,7 @@ export interface ReceiptExpectation {
   buyYes: boolean;
   inputRaw: string;
   allowVaultMint: boolean;
+  unified?: boolean;
   minimumOutputRaw: string;
   bookLimitBps: number;
   deadline: string;
@@ -121,6 +122,12 @@ export class TransactionController {
       if (this.listPending(reviewed.account).length || this.listSigningAttempts(reviewed.account).length) throw new Error('Resolve the existing transaction or signing request in Activity before signing another transaction.');
       const readiness = await this.options.rpc.verifyDeployment(this.manifest, this.abort.signal);
       if (!readiness.canSign || !this.manifest.anchor) throw new Error(readiness.reason ?? 'The deployment is not ready for signing.');
+      const unifiedTrade = reviewed.messages.some(({ value }) => value.pkg_path === this.manifest.realms.router
+        && ['BuyUnified', 'SellUnified'].includes(value.func));
+      if (unifiedTrade !== !!reviewed.receiptExpectation?.unified) throw new Error('The reviewed route ABI differs from the signed call.');
+      if (!unifiedOrders(this.manifest) && (unifiedTrade || reviewed.messages.some(({ value }) => value.pkg_path === this.manifest.realms.pmrouter))) {
+        throw new Error('Unified execution is not available on this deployment. Refresh and review again.');
+      }
       if (reviewed.deadline) {
         const nodeSeconds = BigInt(Math.floor(Date.parse(readiness.status.time) / 1000));
         const localSeconds = BigInt(Math.floor(Date.now() / 1000));
@@ -484,7 +491,9 @@ function readReceiptExpectation(value: unknown): ReceiptExpectation {
   if (typeof expected.buyYes !== 'boolean' || typeof expected.allowVaultMint !== 'boolean') throw new Error('Reviewed trade outcome and mint policy must be explicit.');
   if (typeof expected.inputRaw !== 'string' || typeof expected.minimumOutputRaw !== 'string' || typeof expected.deadline !== 'string') throw new Error('Reviewed trade quantities must be exact strings.');
   if (typeof expected.bookLimitBps !== 'number' || !Number.isSafeInteger(expected.bookLimitBps) || expected.bookLimitBps < 0 || expected.bookLimitBps >= 10_000) throw new Error('Invalid reviewed book limit.');
+  if (expected.unified !== undefined && typeof expected.unified !== 'boolean') throw new Error('Invalid reviewed route ABI.');
   return { action: expected.action, buyYes: expected.buyYes, allowVaultMint: expected.allowVaultMint,
+    ...(expected.unified === undefined ? {} : { unified: expected.unified }),
     inputRaw: int64Amount(expected.inputRaw), minimumOutputRaw: int64Amount(expected.minimumOutputRaw),
     deadline: int64Amount(expected.deadline), bookLimitBps: expected.bookLimitBps };
 }

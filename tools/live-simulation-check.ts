@@ -10,6 +10,8 @@ import { RpcClient } from '../src/live/core/rpc';
 import { decodeSimulationResult, encodeSimulationTransaction, readSimulationPublicKey, simulateNativeTransaction, verifySimulationBeforeSigning } from '../src/live/core/simulation';
 import { newSigningMemo } from '../src/live/core/transactions';
 import { LiveApi } from '../src/live/data/api';
+import { buyTrade, createOrder, sellTrade } from '../src/live/data/actions';
+import { decodeReceipts } from '../src/live/data/schema';
 
 const [manifestPath, outputPath] = process.argv.slice(2);
 if (!manifestPath || !outputPath) throw new Error('Usage: bun tools/live-simulation-check.ts <manifest.json> <evidence-directory>');
@@ -22,6 +24,7 @@ await mkdir(outputPath, { recursive: true });
 const account = 'g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5';
 const marketId = wire.fixtureMarkets[0];
 const api = new LiveApi(rpc, manifest);
+assert((await rpc.verifyDeployment(manifest)).anchorVerified, 'Expected a verified local fixture.');
 const json = (value: unknown) => JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? item.toString() : item, 2);
 const save = async (name: string, value: unknown) => writeFile(join(outputPath, `${name}.json`), json(value) + '\n');
 const state = async () => ({ balance: (await rpc.getBalance(account)).toString(), position: await api.position(marketId, account),
@@ -68,6 +71,34 @@ if (before.position.walletYes > 1n) {
   const sale = await simulateNativeTransaction(rpc, manifest, makeTransaction(manifest, [sell], newSigningMemo()), key);
   await save('sell-preview', sale);
   assert.equal(sale.result.success, true, sale.result.error);
+}
+if (api.unifiedOrders) {
+  assert(before.market.fifo?.registered, 'The seeded market must accept individual orders.');
+  const context = { account, manifest };
+  const terms = { marketId, deadline: BigInt(deadline) };
+  const buyParams = { ...terms, buyYes: true, input: 1_000_000n, bookLimitBps: 9999 };
+  const quote = await api.quoteBuy({ account, ...buyParams });
+  const calls = [
+    buyTrade(context, { ...buyParams, minOutput: quote.desiredShares }),
+    createOrder(context, { marketId, isYes: true, isBid: true, shares: 1_000_000n, collateral: 450_000n,
+      partialFill: true, expiresAt: terms.deadline }),
+  ];
+  if (before.position.walletYes > 1n) {
+    const sellParams = { ...terms, sellYes: true, input: before.position.walletYes / 2n, bookLimitBps: 1 };
+    const sale = await api.quoteSell({ account, ...sellParams });
+    calls.push(sellTrade(context, { ...sellParams, minOutput: sale.collateralOut }));
+  }
+  for (const call of calls) {
+    const request = makeTransaction(manifest, applyActionBudgets(manifest, [call]), newSigningMemo());
+    const result = await simulateNativeTransaction(rpc, manifest, request, key);
+    await save(`unified-${call.value.func}`, result);
+    assert.equal(result.result.success, true, result.result.error);
+    if (call.value.func !== 'MakeOrder') {
+      const receipts = decodeReceipts(result.result.events, manifest.realms.router);
+      assert.equal(receipts.length, 1);
+      assert.ok(receipts[0]!.bookFills, 'Expected a unified execution receipt.');
+    }
+  }
 }
 const after = await state();
 await save('after', after);

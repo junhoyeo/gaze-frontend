@@ -588,6 +588,16 @@ describe('retained included native call identity', () => {
 });
 
 describe('transaction lifecycle and recovery', () => {
+  test('stops unified calls before signing when the quote or refreshed router no longer supports them', async () => {
+    let sent = false;
+    const tx = controller({ wallet: { send: async () => { sent = true; throw new Error('Unexpected wallet request'); } } });
+    const reviewed = tradeIntent();
+    reviewed.receiptExpectation!.unified = true;
+    expect((await tx.submit(reviewed)).error).toContain('route ABI');
+    reviewed.messages[0]!.value.func = 'BuyUnified';
+    expect((await tx.submit(reviewed)).error).toContain('Unified execution');
+    expect(sent).toBe(false);
+  });
   test('waits for execution and position refresh before confirming', async () => {
     const phases: string[] = [];
     const tx = controller();

@@ -1,7 +1,8 @@
 import { int64Amount } from '../core/amounts';
 import { assertGnoAddress } from '../core/encoding';
-import type { DeploymentManifest } from '../core/manifest';
+import { unifiedOrders, type DeploymentManifest } from '../core/manifest';
 import { makeCall, type MsgCall } from '../core/messages';
+import type { IndividualOrder } from './types';
 
 export interface ActionContext {
   manifest: DeploymentManifest;
@@ -30,7 +31,7 @@ export function buyTrade(context: ActionContext, params: BuyParams & { allowVaul
 
 /** Advanced route policy, requiring a separate explicit confirmation in the UI. */
 export function buyWithPolicy(context: ActionContext, params: BuyParams & { allowVaultMint: boolean }): MsgCall {
-  return call(context, 'router', 'BuyWithPolicy', [
+  return call(context, 'router', unifiedOrders(context.manifest) ? 'BuyUnified' : 'BuyWithPolicy', [
     marketId(params.marketId), boolean(params.buyYes), int64Amount(params.input),
     int64Amount(params.minOutput), bookLimit(params.bookLimitBps), recipient(context),
     boolean(params.allowVaultMint), deadline(params.deadline),
@@ -38,7 +39,7 @@ export function buyWithPolicy(context: ActionContext, params: BuyParams & { allo
 }
 
 export function sellTrade(context: ActionContext, params: SellParams): MsgCall {
-  return call(context, 'router', 'SellWithSweep', [
+  return call(context, 'router', unifiedOrders(context.manifest) ? 'SellUnified' : 'SellWithSweep', [
     marketId(params.marketId), boolean(params.sellYes), int64Amount(params.input),
     int64Amount(params.minOutput), bookLimit(params.bookLimitBps), recipient(context), deadline(params.deadline),
   ]);
@@ -49,6 +50,44 @@ export function mintAndVault(context: ActionContext, params: MintParams): MsgCal
   return call(context, 'router', 'MintAndVaultWithDeadline', [
     marketId(params.marketId), int64Amount(params.input), boolean(params.keepYes), recipient(context), deadline(params.deadline),
   ], params.input);
+}
+
+interface OrderTerms {
+  shares: bigint;
+  collateral: bigint;
+  expiresAt: bigint;
+  partialFill: boolean;
+}
+
+function orderTerms(params: OrderTerms): string[] {
+  if (params.shares <= params.collateral) throw new Error('The order price must be below one GNOT per share.');
+  return [int64Amount(params.shares), int64Amount(params.collateral), deadline(params.expiresAt), boolean(params.partialFill)];
+}
+
+function orderId(id: string): string {
+  if (!/^[a-f0-9]{64}$/.test(id)) throw new Error('Invalid individual order hash.');
+  return id;
+}
+
+export function createOrder(context: ActionContext, params: OrderTerms & MarketAction & { isYes: boolean; isBid: boolean }): MsgCall {
+  return call(context, 'pmrouter', 'MakeOrder', [marketId(params.marketId), boolean(params.isYes), boolean(params.isBid),
+    ...orderTerms(params), recipient(context)], params.isBid ? params.collateral : 0n);
+}
+
+/** Replacement loses queue priority. Already earned proceeds stay on the old order. */
+export function replaceOrder(context: ActionContext, params: OrderTerms & { order: IndividualOrder }): MsgCall {
+  const { order } = params;
+  if (order.account !== context.account || !order.fillable || recipient(context) !== order.account) throw new Error('Only the owner can replace an active order.');
+  const extra = order.isBid && params.collateral > order.remaining ? params.collateral - order.remaining : 0n;
+  return call(context, 'pmrouter', 'ReplaceOrder', [orderId(order.id), ...orderTerms(params)], extra);
+}
+
+export function claimOrder(context: ActionContext, params: { id: string }): MsgCall {
+  return call(context, 'pmrouter', 'ClaimProceeds', [orderId(params.id), recipient(context)]);
+}
+
+export function cancelOrder(context: ActionContext, params: { id: string }): MsgCall {
+  return call(context, 'pmrouter', 'CancelOrder', [orderId(params.id), recipient(context)]);
 }
 
 /** Deposit owned shares into the pooled ask level. This creates no new pair. */
@@ -171,10 +210,11 @@ function recipient(context: ActionContext): string {
   return assertGnoAddress(context.recipient ?? context.account);
 }
 
-function call(context: ActionContext, realm: 'router' | 'pamm' | 'orderbook', functionName: string, args: string[], sendRaw = 0n): MsgCall {
+function call(context: ActionContext, realm: 'router' | 'pamm' | 'orderbook' | 'pmrouter', functionName: string, args: string[], sendRaw = 0n): MsgCall {
+  if (realm === 'pmrouter' && !unifiedOrders(context.manifest)) throw new Error('This deployment has not verified individual order support.');
   return makeCall({
     caller: context.account,
-    packagePath: context.manifest.realms[realm], functionName, args, sendRaw,
+    packagePath: context.manifest.realms[realm]!, functionName, args, sendRaw,
     maxDepositRaw: context.manifest.gas.maxDepositRaw,
   });
 }

@@ -4,7 +4,7 @@ import { decodeText } from '../src/live/core/encoding';
 import { decodeEvalResponse, decodeTransactionResult } from '../src/live/core/rpc';
 import type { DeploymentManifest } from '../src/live/core/manifest';
 import {
-  buyTrade, buyWithPolicy, claimBook, depositVault, limitAsk, limitBid, mintAndVault, redeem,
+  createOrder, replaceOrder, claimOrder, cancelOrder, buyTrade, buyWithPolicy, claimBook, depositVault, limitAsk, limitBid, mintAndVault, redeem,
   sellTrade, withdrawBook, withdrawVault,
 } from '../src/live/data/actions';
 import { LiveApi, type LiveRpc } from '../src/live/data/api';
@@ -14,6 +14,7 @@ import {
 } from '../src/live/data/pricing';
 import { decodeMarket, decodePosition, decodeReceipts, decodeRouteQuote, receiptForTransaction, receiptFromEvents } from '../src/live/data/schema';
 import type { ReceiptExpectation } from '../src/live/core/transactions';
+import { valueLivePosition } from '../src/live/data/portfolio-value';
 import type { ReceiptBinding } from '../src/live/data/types';
 
 // Canonical addresses from the protocol's native-node fixture. No secrets.
@@ -93,6 +94,129 @@ function sellWire() {
 
 function event(receipt: unknown, path = ROUTER) { return { '@type': '/gno.Event', type: 'TradeReceipt', pkg_path: path, attrs: [{ key: 'receipt', value: JSON.stringify(receipt) }] }; }
 const binding: ReceiptBinding = { action: 'buy', marketId: ID, account: ACCOUNT, recipient: RECIPIENT, buyYes: true, input: 100_000_000n, allowVaultMint: false, deadline: EXPIRY, routerPath: ROUTER };
+
+describe('verified unified execution', () => {
+  const pmrouter = 'gno.land/r/gaze/pmrouter';
+  const hash = 'c'.repeat(64);
+  const version = { schemaVersion: 1, chainId: 'dev', abi: 'gauge-live-v1', coinDenom: 'ugnot', shareDecimals: 6 };
+  const maker = { marketId: ID, isYes: true, isBid: true, shares: 100n, collateral: 40n, expiresAt: EXPIRY, partialFill: true };
+  const buy = { marketId: ID, account: ACCOUNT, recipient: RECIPIENT, buyYes: true, input: 100000000n, bookLimitBps: 9999, deadline: EXPIRY, minOutput: 1n };
+  function setup() {
+    const next = structuredClone(manifest);
+    next.realms.pmrouter = pmrouter;
+    const ctx = { manifest: next, account: ACCOUNT };
+    const reads: string[] = [];
+    let response: unknown = { ...version, unifiedExecution: true, pmrouterPath: pmrouter };
+    const api = new LiveApi({ getBalance: async () => 0n, evaluateJSON: async <T>(path: string, expression: string) => {
+      reads.push(`${path}.${expression}`);
+      return response as T;
+    } }, next);
+    return { api, ctx, reads, reply: (value: unknown) => { response = value; } };
+  }
+  const order = { hash, owner: ACCOUNT, marketId: ID, isYes: true, isBuy: true, partialFill: true, active: true, expired: false, fillable: true,
+    deadline: EXPIRY.toString(), shares: '100', collateral: '40', sharesFilled: '25', collateralFilled: '10', escrowShares: '0', escrowCollateral: '30', claimableColl: '0', claimableShares: '25' };
+  const orders = { schemaVersion: 1, marketId: ID, account: ACCOUNT, offset: 0, total: 1, observedHeight: '1', observedAt: '2000000000', orders: [order] };
+  function unifiedBuy() {
+    const wire = buyWire();
+    wire.routes[0] = { venue: 'book', sharesRaw: '50000000', collateralRaw: '20000000' };
+    wire.routes.splice(1, 0, { venue: 'orders', sharesRaw: '50000000', collateralRaw: '20000000' });
+    return { ...wire, bookTruncated: false, bookFills: [
+      { ...wire.routes[0]!, priceSharesRaw: '10000', priceCollateralRaw: '4000', orderHash: '' },
+      { ...wire.routes[1]!, priceSharesRaw: '5', priceCollateralRaw: '2', orderHash: hash },
+    ] };
+  }
+  test('a manifest alone cannot opt into writes and a different path invalidates verification', async () => {
+    const { api, ctx, reply } = setup();
+    expect(() => createOrder(ctx, maker)).toThrow(/verified/);
+    await api.version();
+    expect(api.unifiedOrders).toBe(true);
+    expect(() => createOrder(structuredClone(ctx), maker)).toThrow(/verified/);
+    ctx.manifest.realms.pmrouter = 'gno.land/r/gaze/elsewhere';
+    expect(api.unifiedOrders).toBe(false);
+    await expect(api.version()).rejects.toThrow(/pmrouter/);
+    reply(version); await api.version();
+    expect(buyTrade(ctx, buy).value.func).toBe('BuyWithPolicy');
+    await expect(api.orders(ACCOUNT)).rejects.toThrow(/verified/);
+  });
+  test('quotes, signing and a transaction-bound receipt use the same ABI; invalid price order and fill sums fail', async () => {
+    const { api, ctx, reads, reply } = setup(); await api.version();
+    const wire = unifiedBuy(); reply(wire);
+    const quote = await api.quoteBuy(buy);
+    expect(reads.at(-1)).toContain('QuoteBuyUnifiedJSON(');
+    expect(buyTrade(ctx, buy).value.func).toBe('BuyUnified');
+    expect(routePercentages(quote).find(r => r.venue === 'orders')?.bps).toBe(2000);
+    expect(receiptFromEvents([event({ ...wire, kind: 'receipt' })], { ...binding, unified: true }).bookFills).toEqual(quote.bookFills);
+    expect(() => receiptFromEvents([event({ ...buyWire(), kind: 'receipt' })], { ...binding, unified: true })).toThrow(/unique/);
+    expect(() => decodeRouteQuote({ ...wire, bookFills: wire.bookFills.toReversed() })).toThrow(/priority/);
+    expect(() => decodeRouteQuote({ ...wire, bookLimitBps: 3999 })).toThrow(/limit/);
+    expect(() => decodeRouteQuote({ ...wire, bookFills: wire.bookFills.slice(1) })).toThrow(/reconcile/);
+    reply(buyWire()); await expect(api.quoteBuy(buy)).rejects.toThrow(/ABI/);
+  });
+  test('unified sale sorts higher bids first and preserves returned shares', async () => {
+    const { api, ctx, reads, reply } = setup(); await api.version();
+    const sell = { ...buy, sellYes: true, input: 100n, bookLimitBps: 1 };
+    const wire = sellWire();
+    wire.routes[0] = { venue: 'book', sharesRaw: '20', collateralRaw: '8' };
+    wire.routes.splice(1, 0, { venue: 'orders', sharesRaw: '20', collateralRaw: '12' });
+    reply({ ...wire, bookTruncated: true, bookFills: [
+      { ...wire.routes[1], orderHash: hash, priceSharesRaw: '20', priceCollateralRaw: '12' },
+      { ...wire.routes[0], orderHash: '', priceSharesRaw: '10000', priceCollateralRaw: '4000' },
+    ] });
+    expect(await api.quoteSell(sell)).toMatchObject({ bookTruncated: true, returnedYes: 1n, collateralOut: 50n });
+    expect(reads.at(-1)).toContain('QuoteSellUnifiedJSON(');
+    expect(sellTrade(ctx, sell).value.func).toBe('SellUnified');
+  });
+  test('discovers order-only accounts, checks registration and marks incomplete previews without extra scans', async () => {
+    const next = structuredClone(manifest);
+    next.realms.pmrouter = pmrouter;
+    const market = { ...marketWire(), bootstrapped: false };
+    const responses: Record<string, unknown> = {
+      FrontendVersionJSON: { ...version, unifiedExecution: true, pmrouterPath: pmrouter },
+      FrontendMarketsJSON: { schemaVersion: 1, total: 1, count: 1, offset: 0, markets: [market] },
+      FrontendDepthJSON: { schemaVersion: 1, marketId: ID, registered: true, truncated: false,
+        yes: { bids: [{ priceBps: '4000', collateral: '30', shares: '0' }], asks: [] }, no: { asks: [], bids: [] } },
+      FrontendPositionJSON: { ...positionWire(), walletYesRaw: '0', walletNoRaw: '0' },
+      FrontendOrdersJSON: orders,
+    };
+    let orderReads = 0;
+    const api = new LiveApi({ getBalance: async () => 0n, evaluateJSON: async <T>(_path: string, expression: string) => {
+      const method = expression.split('(')[0]!;
+      if (method === 'FrontendOrdersJSON') orderReads++;
+      return responses[method] as T;
+    } }, next);
+    await api.version();
+    const page = await api.portfolio(ACCOUNT);
+    expect(page.positions[0]?.market.fifo).toMatchObject({ registered: true, yes: { bids: [{ priceBps: 4000, depth: 30n }] } });
+    expect(page.positions[0]?.position.orders?.[0]?.claimable).toBe(25n);
+    expect(page.bookTruncated).toBe(false);
+    responses.FrontendOrdersJSON = { ...orders, total: 101, orders: Array.from({ length: 100 }, (_, i) => ({ ...order, hash: i.toString(16).padStart(64, '0') })) };
+    expect((await api.portfolio(ACCOUNT)).bookTruncated).toBe(true);
+    expect(orderReads).toBe(2);
+  });
+  test('validates bounded maker discovery, collateral delta, expiry, claims and custody', async () => {
+    const { api, ctx, reply, reads } = setup(); await api.version(); reply(orders);
+    const page = await api.orders(ACCOUNT, 0, 100, ID);
+    expect(reads.at(-1)).toContain(`${pmrouter}.FrontendOrdersJSON(address("${ACCOUNT}"), "${ID}", 0, 100)`);
+    const current = page.orders[0]!;
+    expect(createOrder(ctx, maker).value).toMatchObject({ func: 'MakeOrder', send: '40ugnot', args: [ID, 'true', 'true', '100', '40', String(EXPIRY), 'true', ACCOUNT] });
+    expect(createOrder(ctx, { ...maker, isBid: false }).value.send).toBe('');
+    expect(replaceOrder(ctx, { ...maker, order: current }).value).toMatchObject({ func: 'ReplaceOrder', send: '10ugnot', args: [hash, '100', '40', String(EXPIRY), 'true'] });
+    expect(replaceOrder(ctx, { ...maker, order: current, collateral: 20n }).value.send).toBe('');
+    expect(cancelOrder(ctx, { id: hash }).value).toMatchObject({ func: 'CancelOrder', args: [hash, ACCOUNT] });
+    expect(claimOrder(ctx, { id: hash }).value).toMatchObject({ func: 'ClaimProceeds', args: [hash, ACCOUNT] });
+    const position = { ...decodePosition(positionWire()), walletYes: 0n, walletNo: 0n, orders: page.orders };
+    expect(valueLivePosition({ position, market: decodeMarket(marketWire()) })).toEqual({ estimated: 40n, reserved: 30n, claimable: 0n });
+    expect(valueLivePosition({ position: { ...position, ordersTruncated: true }, market: decodeMarket(marketWire()) }).estimated).toBeNull();
+    reply({ ...orders, observedAt: String(EXPIRY + 1n), orders: [{ ...order, expired: true, fillable: false }] });
+    const expired = (await api.orders(ACCOUNT, 0, 100, ID)).orders[0]!;
+    expect(expired.remaining).toBe(30n);
+    expect(() => replaceOrder(ctx, { ...maker, order: expired })).toThrow(/active/);
+    reply({ ...orders, orders: [{ ...order, escrowCollateral: '31' }] });
+    await expect(api.orders(ACCOUNT, 0, 100, ID)).rejects.toThrow(/escrow/);
+    await expect(api.orders(ACCOUNT, 0, 101)).rejects.toThrow(/window/);
+    await expect(api.orders(RECIPIENT)).rejects.toThrow(/account/);
+  });
+});
 
 describe('exact live views and route accounting', () => {
   test('retains large raw balances, pool depth units, and unavailable accounting as null', () => {

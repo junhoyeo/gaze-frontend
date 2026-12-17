@@ -1,6 +1,6 @@
 /** Live values are chain-derived. All asset quantities remain raw bigint. */
 export type Outcome = 'yes' | 'no';
-export type Venue = 'book' | 'vault' | 'amm' | 'mint';
+export type Venue = 'book' | 'orders' | 'vault' | 'amm' | 'mint';
 export type TradeAction = 'buy' | 'mint-vault' | 'sell';
 
 export interface BookLevel {
@@ -12,6 +12,45 @@ export interface BookLevel {
 export interface OutcomeBook {
   asks: BookLevel[];
   bids: BookLevel[];
+}
+
+export interface OrderDepth {
+  registered: boolean;
+  truncated: boolean;
+  yes: OutcomeBook;
+  no: OutcomeBook;
+}
+
+export interface IndividualOrder {
+  id: string;
+  marketId: string;
+  account: string;
+  isYes: boolean;
+  isBid: boolean;
+  /** Indicative only. Null if outside the display range. */
+  priceBps: number | null;
+  shares: bigint;
+  collateral: bigint;
+  sharesFilled: bigint;
+  collateralFilled: bigint;
+  /** Bid collateral or ask shares still held in escrow, including expired orders. */
+  remaining: bigint;
+  /** Acquired shares for bids, earned collateral for asks. */
+  claimable: bigint;
+  active: boolean;
+  partialFill: boolean;
+  fillable: boolean;
+  expiresAt: bigint;
+  expired: boolean;
+}
+
+export interface OrderPage {
+  account: string;
+  orders: IndividualOrder[];
+  total: number;
+  nextOffset: number | null;
+  observedAt: bigint;
+  observedHeight: bigint;
 }
 
 export interface LiveMarket {
@@ -37,6 +76,7 @@ export interface LiveMarket {
   vaultYes: bigint;
   vaultNo: bigint;
   book: { yes: OutcomeBook; no: OutcomeBook };
+  fifo?: OrderDepth;
   observedHeight: bigint;
   observedAt: bigint;
 }
@@ -96,6 +136,8 @@ export interface LivePosition {
   hasNoDeposit: boolean;
   hasUnrealizedReward: boolean;
   book: BookPosition[];
+  orders?: IndividualOrder[];
+  ordersTruncated?: boolean;
   bookTruncated: boolean;
   observedHeight: bigint;
   observedAt: bigint;
@@ -158,7 +200,18 @@ export interface RouteReason {
   reason: string;
 }
 
+export interface BookFill {
+  venue: 'book' | 'orders';
+  orderHash: string;
+  shares: bigint;
+  collateral: bigint;
+  priceShares: bigint;
+  priceCollateral: bigint;
+}
+
 export interface RouteQuote {
+  bookFills?: BookFill[];
+  bookTruncated?: boolean;
   schemaVersion: 1;
   kind: 'quote' | 'receipt';
   action: TradeAction;
@@ -230,6 +283,7 @@ export interface ReceiptBinding {
   input: bigint;
   allowVaultMint: boolean;
   routerPath?: string;
+  unified?: boolean;
   deadline?: bigint;
   minimumOutput?: bigint;
   bookLimitBps?: number;
