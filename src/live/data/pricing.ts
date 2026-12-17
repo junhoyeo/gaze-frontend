@@ -1,5 +1,5 @@
 import { formatUnits } from '../core/amounts';
-import type { LiveMarket, LivePosition, OutcomeValue, PayoutPreview, RoutePercentage, RouteQuote, Venue } from './types';
+import type { BookLevel, LiveMarket, LivePosition, OutcomeValue, PayoutPreview, RoutePercentage, RouteQuote, Venue } from './types';
 
 const BPS = 10_000n;
 const VENUES: Venue[] = ['book', 'vault', 'amm', 'mint'];
@@ -93,6 +93,18 @@ export function maxSpendable(balance: bigint, gasFee: bigint, maxDepositPerMessa
   if (!Number.isSafeInteger(messages) || messages < 1 || messages > 16) throw new Error('Invalid native message count.');
   const available = balance - gasFee - maxDepositPerMessage * BigInt(messages);
   return available > 0n ? available : 0n;
+}
+
+/**
+ * Lowest ask across pooled and individual books. Pooled prices are exact. The depth view floors
+ * individual prices to whole basis points, so an individual ask that beats every pooled ask is
+ * only indicative: the true price is within one basis point above the displayed one.
+ */
+export function bestAsk(market: LiveMarket, side: 'yes' | 'no'): { priceBps: number; indicative: boolean } | null {
+  const lowest = (levels: BookLevel[]) => levels.reduce<number | null>((best, level) => best === null || level.priceBps < best ? level.priceBps : best, null);
+  const pooled = lowest(market.book[side].asks), individual = lowest(market.fifo?.[side].asks ?? []);
+  if (individual !== null && (pooled === null || individual < pooled)) return { priceBps: individual, indicative: true };
+  return pooled === null ? null : { priceBps: pooled, indicative: false };
 }
 
 export function hasPosition(position: LivePosition): boolean {

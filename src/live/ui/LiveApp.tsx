@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, ChartNoAxesCombined, Check, ChevronDown, ChevronR
 import { AppArt } from '../../app/AppArt';
 import { AppHeader, AppFooter, ModeSwitch } from '../../app/AppHeader';
 import type { BookLevel, LiveMarket, LivePosition, MarketPage } from '../data/types';
-import { formatBps } from '../data/pricing';
+import { bestAsk, formatBps } from '../data/pricing';
 import { useLive, type LiveDesk } from './useLive';
 import { amount, Busy, Dialog, Empty, errorText, External, Metric, Notice, Panel, short, timestamp } from './primitives';
 import { TradePanel } from './TradePanel';
@@ -183,8 +183,8 @@ function MarketSearch({ desk, close }: { desk: LiveDesk; close: () => void }) {
 
 function displayedPrice(market: LiveMarket, side: 'yes' | 'no', card = false) {
 	if (!market.bootstrapped) {
-		const best = [...market.book[side].asks, ...(market.fifo?.[side].asks ?? [])].sort((a, b) => a.priceBps - b.priceBps)[0];
-		return best ? (best.priceBps / 10000).toFixed(4) : '—';
+		const best = bestAsk(market, side);
+		return best ? `${best.indicative ? '≈ ' : ''}${(best.priceBps / 10000).toFixed(4)}` : '—';
 	}
 	if (market.spotYesBps === null) return '—';
 	const bps = side === 'yes' ? market.spotYesBps : 10000 - market.spotYesBps;
