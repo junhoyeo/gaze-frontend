@@ -200,7 +200,10 @@ describe('verified unified execution', () => {
     const current = page.orders[0]!;
     expect(createOrder(ctx, maker).value).toMatchObject({ func: 'MakeOrder', send: '40ugnot', args: [ID, 'true', 'true', '100', '40', String(EXPIRY), 'true', ACCOUNT] });
     expect(createOrder(ctx, { ...maker, isBid: false }).value.send).toBe('');
-    expect(replaceOrder(ctx, { ...maker, order: current }).value).toMatchObject({ func: 'ReplaceOrder', send: '10ugnot', args: [hash, '100', '40', String(EXPIRY), 'true'] });
+    expect(() => createOrder(ctx, { ...maker, shares: 1_000_000n, collateral: 99n })).toThrow(/below 0.0001/);
+    expect(() => createOrder(ctx, { ...maker, isBid: false, shares: 1_000_000n, collateral: 999_901n })).toThrow(/above 0.9999/);
+    expect(createOrder(ctx, { ...maker, shares: 1_000_000n, collateral: 100n }).value.send).toBe('100ugnot');
+    expect(replaceOrder(ctx, { ...maker, order: current }).value).toMatchObject({ func: 'ReplaceOrder', send: '10ugnot', args: [hash, '100', '40', String(EXPIRY), 'true', '30'] });
     expect(replaceOrder(ctx, { ...maker, order: current, collateral: 20n }).value.send).toBe('');
     expect(cancelOrder(ctx, { id: hash }).value).toMatchObject({ func: 'CancelOrder', args: [hash, ACCOUNT] });
     expect(claimOrder(ctx, { id: hash }).value).toMatchObject({ func: 'ClaimProceeds', args: [hash, ACCOUNT] });

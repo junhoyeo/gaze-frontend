@@ -56,7 +56,7 @@ export function RouteGraph({ route, market }: { route: RouteQuote; market?: Live
 				{fill.orderHash && <code>{fill.orderHash}</code>}
 			</li>)}</ol>
 		</details>}
-		{route.bookTruncated && <p className="live-route-footnote">The router reached its book scan limit. Additional orders may remain.</p>}
+		{route.bookTruncated && <p className="live-route-footnote">The router stopped before checking all orders. Expired listings can block later prices. Prune expired listings in gnoweb or request a smaller quote.</p>}
 		{route.unavailableReasons.length > 0 && <details className="live-route-footnote"><summary>Route availability</summary>{route.unavailableReasons.map((r,i) => <p key={i}>{venueNames[r.venue]}: {r.reason}</p>)}</details>}
 		<p className="live-route-footnote">{sale ? 'A sale can return unmerged shares. Both outcome balances are read again after execution.' : 'Percentages use the original input, including refunds. Routes execute in protocol priority order. Gas and storage charges are separate.'}</p>
 	</section>;

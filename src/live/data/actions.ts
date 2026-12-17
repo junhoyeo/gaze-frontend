@@ -59,7 +59,12 @@ interface OrderTerms {
   partialFill: boolean;
 }
 
-function orderTerms(params: OrderTerms): string[] {
+function orderTerms(params: OrderTerms, isBid: boolean): string[] {
+  const scaled = params.collateral * 10_000n;
+  if (isBid ? scaled < params.shares : scaled > 9_999n * params.shares) {
+    throw new Error(isBid ? 'A bid below 0.0001 GNOT per share cannot fill through the router.'
+      : 'An ask above 0.9999 GNOT per share cannot fill through the router.');
+  }
   if (params.shares <= params.collateral) throw new Error('The order price must be below one GNOT per share.');
   return [int64Amount(params.shares), int64Amount(params.collateral), deadline(params.expiresAt), boolean(params.partialFill)];
 }
@@ -71,7 +76,7 @@ function orderId(id: string): string {
 
 export function createOrder(context: ActionContext, params: OrderTerms & MarketAction & { isYes: boolean; isBid: boolean }): MsgCall {
   return call(context, 'pmrouter', 'MakeOrder', [marketId(params.marketId), boolean(params.isYes), boolean(params.isBid),
-    ...orderTerms(params), recipient(context)], params.isBid ? params.collateral : 0n);
+    ...orderTerms(params, params.isBid), recipient(context)], params.isBid ? params.collateral : 0n);
 }
 
 /** Replacement loses queue priority. Already earned proceeds stay on the old order. */
@@ -79,7 +84,7 @@ export function replaceOrder(context: ActionContext, params: OrderTerms & { orde
   const { order } = params;
   if (order.account !== context.account || !order.fillable || recipient(context) !== order.account) throw new Error('Only the owner can replace an active order.');
   const extra = order.isBid && params.collateral > order.remaining ? params.collateral - order.remaining : 0n;
-  return call(context, 'pmrouter', 'ReplaceOrder', [orderId(order.id), ...orderTerms(params)], extra);
+  return call(context, 'pmrouter', 'ReplaceOrder', [orderId(order.id), ...orderTerms(params, order.isBid), int64Amount(order.remaining)], extra);
 }
 
 export function claimOrder(context: ActionContext, params: { id: string }): MsgCall {

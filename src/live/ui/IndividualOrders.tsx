@@ -56,7 +56,7 @@ export function OrderForm({ desk, market, isYes, isBid, order, walletShares }: {
 				{ label: 'Partial fills', value: partialFill ? 'Allowed' : 'Not allowed' },
 				{ label: 'Expires', value: timestamp(expiresAt) },
 				{ label: 'Order owner', value: desk.account },
-			], notice: order ? 'Replacing creates a new order with fresh queue priority. Prior fills stay claimable on the old order. Fills before execution can change the escrow difference or cause the replacement to fail.' : 'This posts a resting order. Claim fills in Portfolio. Cancel to recover unfilled escrow, including after expiry.' });
+			], notice: order ? 'Replacing creates a new order with fresh queue priority. Prior fills stay claimable on the old order. If a fill changes the escrow before execution, refresh and review again.' : 'This posts a resting order. Claim fills in Portfolio. Cancel to recover unfilled escrow, including after expiry.' });
 		} catch (e) { setError(errorText(e)); }
 	}
 	return <div className="live-individual-form" onChange={() => setError('')}>

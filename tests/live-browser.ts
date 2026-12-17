@@ -628,6 +628,7 @@ try {
   await audit('Individual orders on mobile');
   await page.setViewportSize({ width: 1440, height: 1040 });
   const replacement = await inspectReview('Review replacement', 'ReplaceOrder', '800000ugnot');
+  assert.equal(replacement.args[5], '3200000', 'Bind the reviewed escrow before replacement');
   assert(BigInt(replacement.args[3]!) < fixture.now + 7200n, 'A price edit should not silently extend the one-hour expiry to market close');
   await inspectReview('Cancel order', 'CancelOrder', '');
   await inspectReview('Claim order fills', 'ClaimProceeds', '');
