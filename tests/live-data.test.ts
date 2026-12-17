@@ -262,6 +262,18 @@ describe('verified unified execution', () => {
     expect(served.map(([offset]) => offset)).toEqual([0, 100, 0, 100, 200]);
     expect(served.every(([, height]) => height === '77')).toBe(true);
   });
+  test('a repeated hash with an unchanged total leaves the read incomplete', async () => {
+    const api = await ordersApi((offset, limit) => {
+      const page = history(150, offset, limit);
+      // The second page serves the newest row again, and so never reaches the oldest one.
+      if (offset === 100) page.orders[0] = history(150, 0, 1).orders[0]!;
+      return page;
+    });
+    const snapshot = await api.allOrders(ACCOUNT, ID);
+    expect(snapshot.complete).toBe(false);
+    expect(snapshot.orders).toHaveLength(149);
+    expect(snapshot.reads).toHaveLength(2);
+  });
   test('an order budget that runs out reports an incomplete read instead of dropping rows', async () => {
     const api = await ordersApi((offset, limit) => history(450, offset, limit));
     const snapshot = await api.allOrders(ACCOUNT, ID, undefined, 3);

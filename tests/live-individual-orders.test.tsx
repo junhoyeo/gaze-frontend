@@ -36,11 +36,17 @@ describe('individual order amounts', () => {
 		// The actions layer still refuses a total past the edge, so the clamp is the only way through.
 		const ctx = { manifest: { realms: { pmrouter: 'gno.land/r/gaze/pmrouter' }, gas: { maxDepositRaw: '250000' } } as never, account };
 		const terms = { marketId: id, isYes: true, isBid: false, expiresAt: 2_000_000_050n, partialFill: true };
-		expect(() => createOrder(ctx, { ...terms, shares: 1_000_001n, collateral: 999_901n })).toThrow();
+		expect(() => createOrder(ctx, { ...terms, shares: 1_000_001n, collateral: 999_901n })).toThrow(/Rounding to whole units.*larger size/);
+		// A price that is itself past the edge gets no size advice.
+		expect(() => createOrder(ctx, { ...terms, shares: 1_000_000n, collateral: 999_950n })).toThrow(/outside the routable range/);
+		expect(() => createOrder(ctx, { ...terms, isBid: true, shares: 1_000_000n, collateral: 50n })).toThrow(/outside the routable range/);
+		expect(() => createOrder(ctx, { ...terms, isBid: true, shares: 1_000_001n, collateral: 100n })).toThrow(/Rounding to whole units.*larger size/);
 	});
 
-	test('a size too small to move safely is refused rather than silently repriced', () => {
-		expect(() => orderAmounts('0.005', '0.9999', false, false)).toThrow(/below 1 GNOT/);
+	test('a size too small to move safely is refused with the size to use, not repriced', () => {
+		expect(() => orderAmounts('0.005', '0.9999', false, false)).toThrow(/at least 0.01 shares/);
+		expect(() => orderAmounts('0.01', '0.9999', false, false)).not.toThrow();
+		expect(() => orderAmounts('1', '1', false, false)).toThrow(/below 1 GNOT/);
 	});
 
 	test('the original limit is shown in the maker-safe direction', () => {
@@ -74,5 +80,12 @@ describe('editing an individual order', () => {
 		expect(card(3_000_000n)).toContain('Wallet balance');
 		expect(card(3_000_000n)).toContain('3 YES');
 		expect(card()).not.toContain('Wallet balance');
+	});
+
+	test('an ask whose wallet balance could not be read says so instead of skipping the check', () => {
+		const html = renderToStaticMarkup(<OrderCard desk={desk} market={market} order={ask} walletShares={null} />);
+		expect(html).toContain('Wallet balance');
+		expect(html).toContain('Unavailable');
+		expect(html).toContain('The chain checks your shares');
 	});
 });
