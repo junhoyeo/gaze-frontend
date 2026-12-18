@@ -34,8 +34,10 @@ export function TransactionReview({ desk }: { desk: LiveDesk }) {
 	const fee = preview?.result.success ? BigInt(preview.recommendedFeeRaw) : null;
 	return <Dialog title={review.label} close={desk.closeReview}>
 		{review.market && <p className="live-help">{review.market.title}</p>}
+		{desk.manifest?.chainId === 'gnoland-1' && <Notice>This transaction uses real GNOT on Gno mainnet. Check the network and amounts in Adena before signing.</Notice>}
 		<dl className="live-definition">{review.summary.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-			<div><dt>Network</dt><dd>{desk.manifest?.label ?? desk.manifest?.chainId}</dd></div>
+			<div><dt>Network</dt><dd>{desk.manifest?.label ? `${desk.manifest.label} (${desk.manifest.chainId})` : desk.manifest?.chainId}</dd></div>
+			<div><dt>Adena chain ID</dt><dd>{desk.wallet?.network?.chainId ?? 'Unavailable'}</dd></div>
 			<div><dt>Estimated transaction fee</dt><dd>{fee === null ? 'Requires successful simulation' : amount(fee, 'GNOT')}</dd></div>
 			<div><dt>Maximum storage charge</dt><dd>{amount(cap, 'GNOT')}</dd></div>
 			{preview && <><div><dt>Simulated storage charge</dt><dd>{amount(BigInt(preview.result.storageDepositRaw), 'GNOT')}</dd></div><div><dt>Simulated storage refund</dt><dd>{amount(BigInt(preview.result.storageRefundRaw), 'GNOT')}</dd></div></>}

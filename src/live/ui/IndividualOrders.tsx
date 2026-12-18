@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { liveHref } from '../../app/networks';
 import { DISPLAY_SCALE, formatUnits, parseUnits } from '../core/amounts';
 import * as actions from '../data/actions';
 import { formatRatio } from '../data/pricing';
@@ -192,7 +193,7 @@ export function IndividualOrders({ desk, market }: { desk: LiveDesk; market?: Li
 			{page.orders.map(order => {
 				const source = markets.get(order.marketId), held = wallets.get(order.marketId);
 				return source && <section key={order.id}>
-					{!market && <div className="live-portfolio-title"><h3>{source.title}</h3><a href={'/app/live/market/?id=' + encodeURIComponent(source.id)}>Open market →</a></div>}
+					{!market && <div className="live-portfolio-title"><h3>{source.title}</h3><a href={liveHref('/app/live/market/?id=' + encodeURIComponent(source.id))}>Open market →</a></div>}
 					<OrderCard desk={desk} market={source} order={order} walletShares={held === undefined ? undefined : held && (order.isYes ? held.yes : held.no)} />
 				</section>;
 			})}

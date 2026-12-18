@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, ChartNoAxesCombined, Check, ChevronDown, ChevronRight, Clock, GitFork, RefreshCw, Search, Settings2, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { AppArt } from '../../app/AppArt';
+import { liveHref } from '../../app/networks';
+import { MainnetActivation } from './MainnetActivation';
 import { AppHeader, AppFooter, ModeSwitch } from '../../app/AppHeader';
 import type { BookLevel, LiveMarket, LivePosition, MarketPage } from '../data/types';
 import { bestAsk, formatBps } from '../data/pricing';
-import { useLive, type LiveDesk } from './useLive';
+import { useLive, useMainnetRecheck, type LiveDesk } from './useLive';
 import { amount, Busy, Dialog, Empty, errorText, External, Metric, Notice, Panel, short, timestamp } from './primitives';
 import { TradePanel } from './TradePanel';
 import { TradeSurface } from './TradeSurface';
@@ -15,7 +17,7 @@ import { MarketMark, MarketResolution } from './MarketPresentation';
 
 type View = 'markets' | 'market' | 'portfolio' | 'activity';
 type MarketFilter = 'all' | 'open' | 'resolved';
-const marketURL = (id: string) => '/app/live/market/?id=' + encodeURIComponent(id);
+const marketURL = (id: string) => liveHref('/app/live/market/?id=' + encodeURIComponent(id));
 const marketStatus = (market: LiveMarket) => market.resolved ? `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting resolution';
 
 export function LiveApp({ view, manifestURL }: { view: string; manifestURL: string }) {
@@ -25,7 +27,11 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 	const selected = view as View;
 	const directory = selected === 'portfolio' || selected === 'activity';
 	const counterpart = selected === 'portfolio' ? 'portfolio' : 'markets';
-	const network = desk.loading ? 'Connecting…' : desk.readiness
+	// Static HTML has no query string. Bind navigation to the selected network after hydration.
+	const href = (url: string) => desk.liveNetwork ? liveHref(url) : url;
+	const mainnet = desk.liveNetwork === 'mainnet';
+	const showActivation = mainnet && !desk.api && (!desk.loading || !!desk.pendingRealm);
+	const network = desk.loading ? 'Connecting…' : desk.pendingRealm ? 'Mainnet activation' : desk.readiness
 		? desk.manifest?.chainId === 'onyx-1' ? 'Onyx testnet' : desk.manifest?.label || desk.manifest?.chainId
 		: 'Configure network';
 	const unresolved = desk.pending.length + desk.signingAttempts.length;
@@ -38,24 +44,23 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 		window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
 	}, []);
 	const links = [
-		{ href: '/app/live/markets/', label: 'Markets', active: selected === 'markets' || selected === 'market' },
-		{ href: '/app/live/portfolio/', label: 'Portfolio', active: selected === 'portfolio' },
-		{ href: '/app/live/activity/', label: `Activity${unresolved > 0 ? ` (${unresolved})` : ''}`, active: selected === 'activity' },
+		{ href: href('/app/live/markets/'), label: 'Markets', active: selected === 'markets' || selected === 'market' },
+		{ href: href('/app/live/portfolio/'), label: 'Portfolio', active: selected === 'portfolio' },
+		{ href: href('/app/live/activity/'), label: `Activity${unresolved > 0 ? ` (${unresolved})` : ''}`, active: selected === 'activity' },
 		{ href: '/blog/', label: 'Research' },
 	];
 	return <div className="live-app">
 		<a href="#live-main" className="skip-link">Skip to content</a>
 		<AppHeader
-			mode="live" counterpart={counterpart} links={links}
+			mode="live" liveNetwork={desk.liveNetwork} busy={desk.busy || !!desk.review} counterpart={counterpart} links={links}
 			modeInTitle={directory && !!desk.api && !desk.loading}
 			onSearch={() => setOverlay('search')} onMenu={() => setOverlay('menu')}
 			network={
-				<button className="shell-status" onClick={() => setOverlay('settings')} disabled={desk.busy} aria-haspopup="dialog" title={network}>
-					<span className={desk.readiness ? 'status-dot ready' : 'status-dot'} />
-					<span className="network-label">{network}</span><ChevronDown size={14} />
+				<button className="icon-btn network-settings" onClick={() => setOverlay('settings')} disabled={desk.busy} aria-haspopup="dialog" aria-label="Network settings" title={`Network settings · ${network}`}>
+					<Settings2 size={17} />
 				</button>
 			}
-			account={(!directory || !!desk.account) && (
+			account={!showActivation && (!directory || !!desk.account) && (
 				<button className="account shell-wallet" onClick={() => desk.account ? setOverlay('settings') : void desk.connect()}
 					disabled={desk.loading || (!desk.account && !desk.readiness)} aria-haspopup={desk.account ? 'dialog' : undefined}>
 					{desk.balance !== null && <span className="balance">{amount(desk.balance, 'GNOT')}</span>}
@@ -63,10 +68,10 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 					{desk.account && <ChevronDown size={15} />}
 				</button>
 			)}
-			secondary={selected === 'markets' && (
+			secondary={selected === 'markets' && !showActivation && (
 				<nav className="category-nav" aria-label="Live market filters">
 					{(['all', 'open', 'resolved'] as const).map(value =>
-						<a key={value} href={'/app/live/markets/' + (value === 'all' ? '' : `?status=${value}`)}
+						<a key={value} href={href('/app/live/markets/' + (value === 'all' ? '' : `?status=${value}`))}
 							className={filter === value ? 'current' : ''} aria-current={filter === value ? 'page' : undefined}>
 							{value === 'all' ? <TrendingUp /> : value === 'open' ? <ChartNoAxesCombined /> : <Check />}
 							{value === 'all' ? 'All markets' : value === 'open' ? 'Open' : 'Resolved'}
@@ -76,14 +81,14 @@ export function LiveApp({ view, manifestURL }: { view: string; manifestURL: stri
 			)}
 		/>
 		<main id="live-main" className="wrap" tabIndex={-1}>
-			{desk.error && <Notice error>{desk.error}</Notice>}
-			{desk.loading ? <Busy>Verifying network…</Busy> : !desk.api ? <Setup desk={desk} /> : <>
+			{!showActivation && desk.error && <Notice error>{desk.error}</Notice>}
+			{showActivation ? <MainnetActivation desk={desk} /> : desk.loading ? <Busy>Verifying network…</Busy> : !desk.api ? <Setup desk={desk} /> : <>
 				{!desk.readiness?.canSign && <Notice>{desk.readiness?.reason ?? 'Signing is unavailable until the deployment is verified.'}</Notice>}
-				{desk.wallet?.account && desk.manifest && (desk.wallet.account.chainId !== desk.manifest.chainId || desk.wallet.network?.rpcUrl !== desk.manifest.rpcUrl) && <Notice>Adena is using a different network. <button className="live-link" onClick={() => setOverlay('settings')}>Review network settings</button></Notice>}
+				{desk.wallet?.account && desk.manifest && !desk.walletMatches && <Notice>Adena must use {desk.manifest.chainId} at {desk.manifest.rpcUrl}. <button className="live-link" onClick={() => setOverlay('settings')}>Review network settings</button></Notice>}
 				{selected === 'markets' ? <MarketList desk={desk} filter={filter} /> : selected === 'market' ? <MarketDetail desk={desk} /> : <section className="directory live-directory">
 					<header className="title-line">
 						<h1>{selected === 'portfolio' ? 'Portfolio' : 'Activity'}</h1>
-						<ModeSwitch mode="live" counterpart={counterpart} />
+						<ModeSwitch mode="live" liveNetwork={desk.liveNetwork} busy={desk.busy || !!desk.review} counterpart={counterpart} />
 						{selected === 'activity' && desk.account && <button aria-label="Refresh activity" className="plain-btn refresh-activity" onClick={() => void desk.refresh()}><RefreshCw size={14} /><span>Refresh</span></button>}
 					</header>
 					{selected === 'portfolio' ? <><TransactionStatus desk={desk} /><Portfolio desk={desk} /></> : <Activity desk={desk} />}
@@ -176,7 +181,7 @@ function MarketSearch({ desk, close }: { desk: LiveDesk; close: () => void }) {
 	const [query, setQuery] = useState('');
 	const matches = markets.filter(market => (market.title + ' ' + market.id).toLowerCase().includes(query.trim().toLowerCase()));
 	return <Dialog title="Search markets" close={close}><label className="search-field"><Search size={17} /><input type="search" data-focus aria-label="Search live markets" placeholder="Search live markets" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && matches[0]) location.assign(marketURL(matches[0].id)); }} /></label>
-		{!desk.api ? <p className="live-help">Choose a network to browse its markets.</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets. {query && <button className="live-link" onClick={() => setQuery('')}>Clear search</button>}</p>}</div>
+		{!desk.api ? <p className="live-help">{desk.pendingRealm ? 'Search will open when mainnet activates.' : 'Choose a verified network to browse markets.'}</p> : <><div className="search-results"><ul className="market-list">{matches.map(market => <li key={market.id}><a href={marketURL(market.id)}><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="list-body"><strong>{market.title}</strong><span>{marketStatus(market)}</span></div><ChevronRight size={16} /></a></li>)}</ul>{!loading && !matches.length && <p>No matching loaded markets. {query && <button className="live-link" onClick={() => setQuery('')}>Clear search</button>}</p>}</div>
 		{error && <Notice error>{error}</Notice>}{loading && <Busy />}{page?.nextOffset != null && <button className="plain-btn" disabled={loading} onClick={() => void load(page.nextOffset!)}>Load more markets</button>}<p className="live-help">Searching {markets.length} of {page?.total ?? '—'} markets.</p></>}
 	</Dialog>;
 }
@@ -195,6 +200,8 @@ function MarketList({ desk, filter }: { desk: LiveDesk; filter: MarketFilter }) 
 	const { markets, page, loading, error, load } = useMarketDirectory(desk);
 	const [query, setQuery] = useState('');
 	const [sort, setSort] = useState('listed');
+	// Activation and the first market can land in separate blocks.
+	useMainnetRecheck(desk.liveNetwork === 'mainnet' && page?.total === 0 && !loading, () => load(0));
 	const filtered = markets.filter(market => (market.title + ' ' + market.id).toLowerCase().includes(query.trim().toLowerCase()) && (filter === 'all' || (filter === 'open' ? market.open : market.resolved)));
 	if (sort === 'closing') filtered.sort((a, b) => a.closeTime < b.closeTime ? -1 : a.closeTime > b.closeTime ? 1 : 0);
 	return <section className="directory"><header className="title-line"><h1>{filter === 'open' ? 'Open markets' : filter === 'resolved' ? 'Resolved markets' : 'Live markets'}</h1><button className="plain-btn" onClick={() => void desk.refresh()} disabled={loading}><RefreshCw size={14} />Refresh</button></header>
@@ -232,10 +239,10 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 	}, [id, desk.api, desk.account, desk.revision]);
 	if (error) return <Notice error>{error}</Notice>;
 	if (loading && !market) return <Busy />;
-	if (!market) return <Panel><Empty title="Choose a live market"><p>Open a market from the current deployment’s market list.</p><a className="live-btn primary" href="/app/live/markets/">Browse markets</a></Empty></Panel>;
+	if (!market) return <Panel><Empty title="Choose a live market"><p>Open a market from the current deployment’s market list.</p><a className="live-btn primary" href={liveHref('/app/live/markets/')}>Browse markets</a></Empty></Panel>;
 	function selectOutcome(buyYes: boolean) { if (!desk.busy) { setIntent(previous => ({ key: (previous?.key ?? 0) + 1, buyYes })); setTicketOpen(true); } }
 	return <div className="event-layout live-market-layout"><article className="event live-market-content">
-		<header className="event-head"><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="event-lead"><div className="crumb"><a href="/app/live/markets/">Markets</a><ChevronRight size={13} /><a href="/app/live/markets/">{desk.manifest?.label ?? 'Live markets'}</a></div><h1>{market.title}</h1></div><div className="event-actions"><button className="icon-btn" aria-label="Refresh market" title="Refresh market" disabled={loading} onClick={() => void desk.refresh()}><RefreshCw size={17} /></button></div></header>
+		<header className="event-head"><MarketMark manifest={desk.manifest} marketId={market.id} /><div className="event-lead"><div className="crumb"><a href={liveHref('/app/live/markets/')}>Markets</a><ChevronRight size={13} /><a href={liveHref('/app/live/markets/')}>{desk.manifest?.label ?? 'Live markets'}</a></div><h1>{market.title}</h1></div><div className="event-actions"><button className="icon-btn" aria-label="Refresh market" title="Refresh market" disabled={loading} onClick={() => void desk.refresh()}><RefreshCw size={17} /></button></div></header>
 		<div className="live-market-meta"><span className={'live-pill ' + (market.open ? 'active' : '')}>{marketStatus(market)}</span><span><Clock size={13} />Closes {timestamp(market.closeTime)}</span></div>
 		<TransactionStatus desk={desk} />
 		<MarketHistory desk={desk} marketId={market.id} />

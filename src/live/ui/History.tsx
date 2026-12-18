@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Download, History, RefreshCw } from 'lucide-react';
+import { liveHref } from '../../app/networks';
 import { ProbabilityChart } from '../../app/ProbabilityChart';
 import { ranges, type Range } from '../../app/market';
 import './history.css';
@@ -60,7 +61,7 @@ function TransactionRow({ transaction: tx, desk }: { transaction: HistoryTransac
 	return <article className="live-history-row"><div className="live-history-row-heading"><div><strong>{names.join(' · ') || 'Chain transaction'}</strong><p className="live-help">{date(tx.timestamp)} · block {tx.height}</p></div><span className={'live-pill ' + (tx.success ? 'active' : '')}>{tx.success ? 'Executed' : 'Failed'}</span></div>
 		<details><summary><span className="live-code">{short(tx.hash, 10)}</span> · transaction details</summary><div className="live-stack">
 			<dl className="live-definition"><div><dt>Hash</dt><dd className="live-code">{tx.hash}</dd></div><div><dt>Transaction fee</dt><dd>{exact(tx.gasFeeRaw)}</dd></div><div><dt>Storage charge / refund</dt><dd>{exact(tx.storageDepositRaw)} / {exact(tx.storageRefundRaw)}</dd></div><div><dt>Signing accounts</dt><dd className="live-code">{tx.callers.join(', ') || 'Unavailable'}</dd></div></dl>
-			{tx.error && <Notice error>{tx.error}</Notice>}{tx.marketIds.length > 0 && <div className="live-actions">{tx.marketIds.map(id => <a key={id} className="live-link" href={'/app/live/market/?id=' + id}>Market {short(id, 6)}</a>)}</div>}
+			{tx.error && <Notice error>{tx.error}</Notice>}{tx.marketIds.length > 0 && <div className="live-actions">{tx.marketIds.map(id => <a key={id} className="live-link" href={liveHref('/app/live/market/?id=' + encodeURIComponent(id))}>Market {short(id, 6)}</a>)}</div>}
 			<div className="live-actions"><button className="live-btn small" onClick={() => exportJSON(`gaze-included-${tx.hash}.json`, tx)}><Download size={14} />Export included transaction</button>{desk.manifest?.explorerTxUrl && <External href={desk.manifest.explorerTxUrl.replace('{hash}', tx.hash)}>View transaction</External>}</div>
 		</div></details>
 	</article>;
@@ -107,7 +108,7 @@ function PerformanceRow({ desk, position: p, showMarket }: { desk: LiveDesk; pos
 function MarketLink({ desk, id }: { desk: LiveDesk; id: string }) {
 	const [title, setTitle] = useState('Market ' + short(id, 7));
 	useEffect(() => { let valid = true; void desk.api?.market(id).then(market => { if (valid) setTitle(market.title); }).catch(() => undefined); return () => { valid = false; }; }, [desk.api, id]);
-	return <a className="live-link" href={'/app/live/market/?id=' + id}>{title}</a>;
+	return <a className="live-link" href={liveHref('/app/live/market/?id=' + encodeURIComponent(id))}>{title}</a>;
 }
 
 export function MarketHistory({ desk, marketId }: { desk: LiveDesk; marketId: string }) {

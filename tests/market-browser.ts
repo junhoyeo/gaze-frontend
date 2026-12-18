@@ -25,6 +25,26 @@ async function ready() {
 	});
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, page.url());
 }
+async function checkModes(view: 'markets' | 'portfolio') {
+	const trigger = button('Market mode: Practice');
+	const menu = page.getByRole('navigation', { name: 'Market mode' });
+	await trigger.press('ArrowDown');
+	const practice = menu.getByRole('link', { name: 'Practice', exact: true });
+	await menu.locator('a:focus').waitFor();
+	assert(await practice.evaluate(el => el === document.activeElement));
+	assert.equal(await practice.getAttribute('aria-current'), 'page');
+	assert.equal(await practice.getAttribute('href'), `/app/${view}/`);
+	for (const [name, network] of [['Live (Onyx testnet)', 'onyx'], ['Live (Mainnet)', 'mainnet']]) {
+		const option = menu.getByRole('link', { name, exact: true });
+		assert.equal(await option.getAttribute('href'), `/app/live/${view}/?network=${network}`);
+		const box = await option.boundingBox();
+		assert(box && box.x >= 0 && box.x + box.width <= page.viewportSize()!.width, `${name} fits the viewport`);
+	}
+	await scan(`Practice network menu: ${view}`);
+	await page.keyboard.press('Escape');
+	assert(await trigger.evaluate(el => el === document.activeElement));
+	assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+}
 async function scan(state: string) {
 	await page.addScriptTag({ content: axe.source });
 	const issues = await page.evaluate(async () => {
@@ -47,6 +67,7 @@ try {
 	await page.locator('a[href="/app/"]').first().click();
 	await ready();
 	await scan('event');
+	await checkModes('markets');
 	const search = page.getByRole('button', { name: /^Search markets/ });
 	await search.click();
 	await page.getByRole('dialog').waitFor();
@@ -104,6 +125,7 @@ try {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await button('Positions').click();
 	await scan('mobile holdings');
+	await checkModes('portfolio');
 	await page.getByRole('link', { name: 'Sell', exact: true }).click();
 	await ready();
 	await page.getByRole('dialog').waitFor();

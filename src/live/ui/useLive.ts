@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { loadManifest, validateManifest, type DeploymentManifest } from '../core/manifest';
 import { RpcClient, type DeploymentReadiness, type TransactionResult } from '../core/rpc';
+import { assertMainnetManifest, isMainnetDeployment, MainnetPendingError } from '../core/mainnet';
+import { requestedNetwork, type LiveNetwork } from '../../app/networks';
 import { getAdenaAdapter, type AdenaAdapter, type WalletSnapshot } from '../core/wallet';
 import { TransactionController, newSigningMemo, type TransactionState, type PendingTransaction, type ReceiptExpectation, type SigningAttempt } from '../core/transactions';
 import { makeTransaction, type MsgCall } from '../core/messages';
@@ -12,6 +14,8 @@ import { receiptForTransaction } from '../data/schema';
 import { errorText } from './primitives';
 
 const ONYX_MANIFEST_URL = '/deployments/onyx.json';
+const MAINNET_MANIFEST_URL = '/deployments/mainnet.json';
+const ACTIVATION_CHECK_MS = 60_000;
 const PREFERENCE_KEY = 'gaze.live.deployment.v1';
 const WALLET_SESSION_KEY = 'gaze.live.wallet.v1';
 
@@ -38,7 +42,22 @@ export interface ReviewSimulation {
 	error?: string;
 }
 
+/** Check only while the tab is visible, including the first return after activation. */
+export function useMainnetRecheck(enabled: boolean, check: () => Promise<void>) {
+	const retry = useEffectEvent(check);
+	useEffect(() => {
+		if (!enabled) return;
+		const recheck = () => { if (!document.hidden) void retry(); };
+		const timer = window.setInterval(recheck, ACTIVATION_CHECK_MS);
+		document.addEventListener('visibilitychange', recheck);
+		return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', recheck); };
+	}, [enabled]);
+}
+
 export function useLive(defaultManifestURL: string) {
+	const [liveNetwork, setLiveNetwork] = useState<LiveNetwork>();
+	const [pendingRealm, setPendingRealm] = useState<string | null>(null);
+	const verification = useRef<AbortController | null>(null);
 	const [manifest, setManifest] = useState<DeploymentManifest | null>(null);
 	const [api, setApi] = useState<LiveApi | null>(null);
 	const [rpc, setRpc] = useState<RpcClient | null>(null);
@@ -62,7 +81,8 @@ export function useLive(defaultManifestURL: string) {
 	const readinessRequest = useRef(0);
 	const balanceRequest = useRef(0);
 	const controllerRef = useRef<TransactionController | null>(null);
-	const account = wallet?.status === 'connected' ? wallet.account?.address ?? '' : '';
+	const walletMatches = wallet?.account?.chainId === manifest?.chainId && wallet?.network?.rpcUrl === manifest?.rpcUrl;
+	const account = wallet?.status === 'connected' && walletMatches ? wallet.account?.address ?? '' : '';
 	const busy = !!transaction && ACTIVE_PHASES.includes(transaction.phase);
 	const accountRef = useRef(account);
 	accountRef.current = account;
@@ -79,39 +99,63 @@ export function useLive(defaultManifestURL: string) {
 			return;
 		}
 		const epoch = ++generation.current;
+		verification.current?.abort();
+		const abort = new AbortController();
+		verification.current = abort;
+		const selection = preference === 'keep' ? requestedNetwork(location.search) : undefined;
+		const mainnet = source === MAINNET_MANIFEST_URL;
+		setLiveNetwork(mainnet ? 'mainnet' : source === ONYX_MANIFEST_URL ? 'onyx' : 'custom');
+		if (!mainnet) setPendingRealm(null);
 		readinessRequest.current++; balanceRequest.current++;
 		closeReview();
 		setAdapter(null); setWallet(null);
 		setLoading(true); setError(''); setManifest(null); setApi(null); setRpc(null); setReadiness(null); setBalance(null); setReceipt(null); setReceiptMarket(null);
 		try {
 			const next = typeof source === 'string' ? await loadManifest(source) : validateManifest(source);
+			if (generation.current !== epoch) return;
+			if (mainnet) assertMainnetManifest(next);
+			if (selection === 'onyx' && next.chainId !== 'onyx-1') throw new Error('The selected deployment is not Onyx testnet.');
 			const client = new RpcClient(next.rpcUrl);
-			if (generation.current !== epoch) return;
 			setManifest(next);
-			const verified = await client.verifyDeployment(next);
+			const verified = await client.verifyDeployment(next, abort.signal);
 			if (generation.current !== epoch) return;
+			setPendingRealm(null);
+			setLiveNetwork(isMainnetDeployment(next) ? 'mainnet' : next.chainId === 'onyx-1' && source === ONYX_MANIFEST_URL ? 'onyx' : 'custom');
 			setRpc(client); setApi(new LiveApi(client, next)); setReadiness(verified);
 			try {
 				if (preference === 'save') localStorage.setItem(PREFERENCE_KEY, JSON.stringify(next));
 				if (preference === 'clear') localStorage.removeItem(PREFERENCE_KEY);
 			} catch { /* Configuration remains usable in this tab. */ }
+			// Only an explicit Settings override can take a public deep link back to custom mode.
+			if (preference !== 'keep' && requestedNetwork(location.search)) {
+				const url = new URL(location.href);
+				url.searchParams.delete('network');
+				history.replaceState(history.state, '', url);
+			}
 			setRevision(v => v + 1);
-		} catch (e) { if (generation.current === epoch) setError(errorText(e)); }
-		finally { if (generation.current === epoch) setLoading(false); }
+		} catch (e) {
+			if (generation.current !== epoch) return;
+			if (mainnet && e instanceof MainnetPendingError) setPendingRealm(e.realm);
+			else { setPendingRealm(null); setError(errorText(e)); }
+		} finally { if (generation.current === epoch) setLoading(false); }
 	}, [closeReview]);
 
 	const defaultURL = defaultManifestURL || ONYX_MANIFEST_URL;
 	useEffect(() => {
-		let source: unknown = defaultURL;
-		if (!defaultManifestURL) {
+		const selected = requestedNetwork(location.search);
+		let source: unknown = selected === 'mainnet' ? MAINNET_MANIFEST_URL : selected === 'onyx' ? ONYX_MANIFEST_URL : defaultURL;
+		if (!selected && !defaultManifestURL) {
 			try {
 				const saved = localStorage.getItem(PREFERENCE_KEY);
 				if (saved) source = JSON.parse(saved);
 			} catch { /* Unavailable or unreadable preferences leave the public default in place. */ }
 		}
 		void configure(source, 'keep');
-		return () => { generation.current++; simulationAbort.current?.abort(); };
+		return () => { generation.current++; verification.current?.abort(); simulationAbort.current?.abort(); };
 	}, [defaultManifestURL, defaultURL, configure]);
+
+	const checkMainnet = useCallback(() => configure(MAINNET_MANIFEST_URL, 'keep'), [configure]);
+	useMainnetRecheck(liveNetwork === 'mainnet' && !api && !loading, checkMainnet);
 
 	// Only resume a deliberate connection in this tab, after verifying its deployment.
 	useEffect(() => {
@@ -175,7 +219,7 @@ export function useLive(defaultManifestURL: string) {
 			const snapshot = await requestAdapter().connect(manifest);
 			if (generation.current !== epoch) return;
 			setWallet(snapshot);
-			if (snapshot.status === 'connected') {
+			if (snapshot.status === 'connected' && snapshot.account?.chainId === manifest.chainId && snapshot.network?.rpcUrl === manifest.rpcUrl) {
 				try { sessionStorage.setItem(WALLET_SESSION_KEY, walletScope(manifest)); } catch { /* Reconnect after navigation. */ }
 			}
 		} catch (e) { if (generation.current === epoch) setError(errorText(e)); }
@@ -337,7 +381,7 @@ export function useLive(defaultManifestURL: string) {
 		void runSimulation(prepared);
 	}
 
-	return { manifest, api, rpc, readiness, wallet, account, balance, revision, loading, error, setError,
+	return { liveNetwork, pendingRealm, checkMainnet, manifest, api, rpc, readiness, wallet, walletMatches, account, balance, revision, loading, error, setError,
 		configureDefault: () => configure(defaultURL, 'clear'), defaultLabel: defaultManifestURL ? 'default deployment' : 'Onyx testnet',
 		configure, requestAdapter, connect, disconnect, refresh, refreshBalance, review, openReview, closeReview, submit, simulation, verifySimulationKey,
 		refreshSimulation: () => { if (reviewRef.current) void runSimulation(reviewRef.current); },

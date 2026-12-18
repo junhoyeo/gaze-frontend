@@ -5,6 +5,7 @@ import os from 'node:os';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
+import { validateManifest } from '../src/live/core/manifest';
 import { LIVE_ACCOUNT, LIVE_CHAIN_ID, LIVE_MARKET, LiveNodeFixture } from './fixtures/live/node';
 import { historyResponse } from './fixtures/live/history';
 
@@ -128,6 +129,80 @@ async function confirmed() {
   await page.getByRole('heading', { name: 'Confirmed', exact: true }).waitFor();
 }
 
+async function checkNetworkSwitching() {
+  // Keep the custom deployment and its connected wallet in this tab. Neither
+  // public network should use that session or prompt for a new one.
+  await page.evaluate(() => sessionStorage.removeItem('gaze.test.wallet.accessed'));
+  const saved = await page.evaluate(() => localStorage.getItem('gaze.live.deployment.v1'));
+  assert(saved);
+  const modes = page.getByRole('navigation', { name: 'Market mode' });
+  const option = (name: string) => modes.getByRole('link', { name, exact: true });
+  const onyx = 'Live (Onyx testnet)', mainnet = 'Live (Mainnet)';
+  const deployment = async (name: string) => validateManifest(JSON.parse(await fs.readFile(path.join(dist, `deployments/${name}.json`), 'utf8')));
+  const testnet = new LiveNodeFixture(await deployment('onyx'));
+  const publicNet = new LiveNodeFixture(await deployment('mainnet'));
+  publicNet.pendingActivation = true;
+  await page.unroute(`${origin}/deployments/onyx.json`);
+  await page.route('https://**', route => {
+    const request = route.request();
+    const node = [testnet, publicNet].find(node => new URL(node.deployment!.rpcUrl).href === request.url());
+    if (!node || request.method() !== 'POST') return route.abort();
+    return route.fulfill({ json: node.rpc(request.postDataJSON()) });
+  });
+  const customReads = fixture.reads.length;
+  await button('Market mode: Live (Custom)').click();
+  await option(mainnet).click(); await ready();
+  assert.equal(page.url(), `${origin}/app/live/portfolio/?network=mainnet`);
+  await page.getByRole('heading', { name: 'Mainnet activation' }).waitFor();
+  await button(`Market mode: ${mainnet}`).click();
+  assert.equal(await option(mainnet).getAttribute('aria-current'), 'page');
+  await screenshot('16-mainnet-menu.png');
+  await page.keyboard.press('Escape');
+  await page.goto(`${origin}/app/live/markets/?network=mainnet`); await ready();
+  await page.getByRole('heading', { name: 'Mainnet activation' }).waitFor();
+  await button('Check again').waitFor();
+  assert.equal(await button('Connect Adena').and(page.locator(':enabled')).count(), 0);
+  assert.equal(await page.getByRole('heading', { name: 'Live markets' }).count(), 0);
+  assert(!publicNet.reads.some(read => read.query), 'No contract evaluations before activation');
+  await screenshot('17-mainnet-pending.png');
+  await audit('Mainnet pending');
+  publicNet.pendingActivation = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByRole('heading', { name: 'Live markets', exact: true }).waitFor();
+  await page.getByText('No markets in this deployment', { exact: true }).waitFor();
+  assert(publicNet.reads.some(read => read.query?.endsWith('.FrontendMarketsJSON(0, 20)')), 'The directory loaded real pagination after verification');
+  assert(await button('Connect Adena').isEnabled());
+  assert.equal(await page.getByText(/Will the local wallet integration pass/).count(), 0);
+  await screenshot('18-mainnet-verified-empty.png');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await button('Open menu').click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Portfolio' }).click(); await ready();
+  assert.equal(page.url(), `${origin}/app/live/portfolio/?network=mainnet`);
+  await page.locator('.wallet-prompt').waitFor();
+  assert.equal(testnet.reads.length, 0, 'Mainnet never fell back to Onyx');
+  await button(`Market mode: ${mainnet}`).click();
+  await screenshot('19-mainnet-menu-mobile.png');
+  await audit('Mobile network menu');
+  await option(onyx).click(); await ready();
+  assert.equal(page.url(), `${origin}/app/live/portfolio/?network=onyx`);
+  await page.locator('.wallet-prompt').waitFor();
+  await button(`Market mode: ${onyx}`).waitFor();
+  await page.goto(`${origin}/app/live/markets/?network=onyx`); await ready();
+  const market = page.getByRole('link', { name: /Will the local wallet integration pass/ });
+  const detail = new URL((await market.getAttribute('href'))!, origin);
+  assert.equal(detail.searchParams.get('network'), 'onyx');
+  assert.equal(detail.searchParams.get('id'), LIVE_MARKET);
+  assert.equal(fixture.reads.length, customReads, 'Explicit network bypasses the saved custom RPC');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('gaze.live.deployment.v1')), saved);
+  assert.deepEqual([...testnet.errors, ...publicNet.errors], []);
+  await button(`Market mode: ${onyx}`).click();
+  await option('Practice').click(); await ready();
+  assert.equal(page.url(), `${origin}/app/markets/`);
+  await button('Market mode: Practice').waitFor();
+  report.checks.push('Pending Mainnet activates on tab return with an empty directory, isolated wallet and network-specific mobile, portfolio and market links');
+}
+
 try {
   // Exercise first-visit selection without reaching a public RPC from the fixture suite.
   await fs.access(path.join(dist, 'deployments/onyx.json'));
@@ -149,8 +224,7 @@ try {
   });
   await page.waitForFunction(() => localStorage.getItem('gaze.live.deployment.v1'));
   await page.reload(); await ready();
-  await button('Browser integration fixture').waitFor();
-  await page.getByRole('navigation', { name: 'Market mode' }).getByRole('link', { name: 'Live', exact: true }).waitFor();
+  await button('Market mode: Live (Custom)').waitFor();
   assert.equal(defaults, 1, 'A verified, saved local deployment takes precedence over the public default');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
   report.checks.push('First visit loads the default markets without Adena; a manual deployment survives reload without wallet access');
@@ -165,7 +239,7 @@ try {
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: width === 1440 ? 1040 : 844 });
       assert.equal(await page.getByRole('navigation', { name: 'Market mode' }).count(), 1);
-      assert(await button('Browser integration fixture').isVisible());
+      assert(await button('Market mode: Live (Custom)').isVisible());
       const illustration = page.locator('.wallet-prompt .app-art--' + art);
       assert(await illustration.evaluate(async (image: HTMLImageElement) => {
         await image.decode();
@@ -643,6 +717,7 @@ try {
   const expired = await inspectReview('Reclaim expired escrow', 'CancelOrder', '');
   assert.equal(expired.args[0], 'e'.repeat(64));
   report.checks.push('Legacy and unregistered gating, unified execution receipt, pooled and individual placement reviews, expiry, replacement delta, cancellation and claims');
+  await checkNetworkSwitching();
   assert.deepEqual(errors, [], 'Browser errors');
   assert.deepEqual(fixture.errors, [], 'Unrecognized fixture queries');
   assert.deepEqual(report.violations, [], 'Automated WCAG A/AA violations');

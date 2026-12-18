@@ -4,8 +4,8 @@ import type { LiveDesk } from './useLive';
 import './wallet-prompt.css';
 
 export function WalletPrompt({ desk, activity = false }: { desk: LiveDesk; activity?: boolean }) {
-	const onyx = desk.manifest?.chainId === 'onyx-1';
-	const network = onyx ? 'Onyx' : desk.manifest?.label || desk.manifest?.chainId || 'this network';
+	const chainId = desk.manifest?.chainId;
+	const network = chainId === 'onyx-1' ? 'Onyx testnet' : chainId === 'gnoland-1' ? 'Gno mainnet' : desk.manifest?.label || chainId || 'this network';
 	return (
 		<div className="wallet-prompt">
 			<AppArt name={activity ? 'activity' : 'portfolio'} />
