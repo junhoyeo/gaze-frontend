@@ -1,3 +1,4 @@
+import { marketQuestion } from './MarketPresentation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Settings2, Wallet } from 'lucide-react';
 import { OutcomeSelector, QuickAmounts, TradeCard, TradeDirectionTabs } from '../../app/TradeCard';
@@ -159,7 +160,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 				{bookOnly ? <span className="live-ticket-kind">Limit orders only</span> : mode === 'trade' ? <label className="picker"><select aria-label="Order type" value={orderType} onChange={e => setOrderType(e.target.value as 'market' | 'limit')}><option value="market">Market</option><option value="limit">Limit</option></select><ChevronDown size={14} /></label> : <span className="live-ticket-kind">Complete set</span>}
 			</div>
 			<div className="ticket-body live-trade-body">
-				<p className="ticket-question">{market.title}</p>
+				<p className="ticket-question">{marketQuestion(desk.manifest, market)}</p>
 				{!bookOnly && <div className="live-ticket-mode" role="group" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>}
 				<OutcomeSelector outcome={buyYes ? 'yes' : 'no'} labels={{ yes: 'YES', no: 'NO' }} onChange={side => setBuyYes(side === 'yes')} />
 				{mode === 'buy-vault' && <p className="live-ticket-exposure">Receive {buyYes ? 'YES' : 'NO'} in the recipient’s wallet and own {buyYes ? 'NO' : 'YES'} in their vault. Both outcomes and the cooldown are shown before signing.</p>}

@@ -11,7 +11,7 @@ import type { BookPosition, LiveMarket, LivePosition, PortfolioEntry, VaultAccou
 import type { LiveDesk } from './useLive';
 import { amount, Busy, errorText, Metric, Notice, Panel, timestamp } from './primitives';
 import { WalletPrompt } from './WalletPrompt';
-import { MarketMark } from './MarketPresentation';
+import { marketQuestion, MarketMark } from './MarketPresentation';
 import { PositionPerformance } from './History';
 import { IndividualOrders } from './IndividualOrders';
 import './positions.css';
@@ -64,7 +64,7 @@ export function PositionPanel({ desk, market, position }: { desk: LiveDesk; mark
 		if (kind === 'finalize') review('Finalize resolved market', actions.finalizeMarket(ctx, { marketId: market.id }), [{ label: 'Resolved outcome', value: market.outcome ? 'YES' : 'NO' }], 'This settles protocol treasury inventory. Your shares and vault claims remain subject to their own claim and cooldown rules.');
 		if (kind === 'fund') review('Fund vault incentives', actions.fundIncentives(ctx, { marketId: market.id, amount: input }), [{ label: 'Contribution', value: amount(input, 'GNOT') }], 'This funds rewards for eligible vault participation. It is not a personal deposit or a promise of repayment.');
 	}
-	return <Panel className="live-position-panel"><div className="live-tabs" role="tablist" aria-label={'Position in ' + market.title}>
+	return <Panel className="live-position-panel"><div className="live-tabs" role="tablist" aria-label={'Position in ' + marketQuestion(desk.manifest, market)}>
 		{(['wallet', 'vault', 'orders', 'lifecycle'] as const).filter(value => !bookOnly || value !== 'vault').map(value => <button role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{value === 'wallet' ? 'Wallet' : value === 'vault' ? 'Vault' : value === 'orders' ? 'Limit positions' : 'Lifecycle'}</button>)}
 	</div><div className="live-pad live-stack" role="tabpanel">
 		{tab === 'wallet' && <><dl className="live-metrics"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl><p className="live-help">One displayed winning share has a gross redemption value of 1 GNOT. Cost basis and performance are available when the required history is complete.</p>{market.open && (position.walletYes > 0n || position.walletNo > 0n) && <div className="live-actions">{(['yes', 'no'] as const).filter(side => side === 'yes' ? position.walletYes > 0n : position.walletNo > 0n).map(side => <a className="plain-btn" href={liveHref(`/app/live/market/?id=${encodeURIComponent(market.id)}&action=sell&outcome=${side}`)} key={side}>{bookOnly ? 'Limit sell' : 'Sell'} {side.toUpperCase()}<ArrowRight size={14} /></a>)}</div>}{market.resolved && <button className="live-btn primary" disabled={!enabled || (market.outcome ? position.walletYes : position.walletNo) === 0n} onClick={() => run(() => lifecycleAction('redeem'))}>Redeem winning shares<ArrowRight size={15} /></button>}</>}
@@ -278,10 +278,10 @@ function PortfolioRow({ desk, entry }: { desk: LiveDesk; entry: PortfolioEntry }
 	const sellSide = position.walletYes > 0n ? 'yes' : position.walletNo > 0n ? 'no' : null;
 	return <article className="live-holding">
 		<div className="live-holding-row">
-			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} marketId={market.id} /><div><strong>{market.title}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated || !!position.orders?.length || position.ordersTruncated ? ' · Limit positions' : ''}</span></div></a>
+			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} market={market} /><div><strong>{marketQuestion(desk.manifest, market)}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated || !!position.orders?.length || position.ordersTruncated ? ' · Limit positions' : ''}</span></div></a>
 			<dl className="live-holding-shares"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl>
 			<div className="record-net"><strong>{amount(value.estimated, 'GNOT')}</strong><span>{value.estimated === null ? 'Value unavailable' : 'Estimated position value'}</span>{position.cooldownRemaining > 0n && <span className="live-holding-lock"><LockKeyhole size={12} />Vault locked</span>}</div>
-			<div className="live-holding-actions">{market.open && sellSide && <a className="plain-btn" href={`${href}&action=sell&outcome=${sellSide}`}>{market.bootstrapped === false ? 'Limit sell' : 'Sell'} {sellSide.toUpperCase()}<ArrowRight size={14} /></a>}<button className="plain-btn" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)} aria-label={`Manage positions in ${market.title}`}>Manage<ChevronDown size={15} className={expanded ? 'live-chevron-open' : ''} /></button></div>
+			<div className="live-holding-actions">{market.open && sellSide && <a className="plain-btn" href={`${href}&action=sell&outcome=${sellSide}`}>{market.bootstrapped === false ? 'Limit sell' : 'Sell'} {sellSide.toUpperCase()}<ArrowRight size={14} /></a>}<button className="plain-btn" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)} aria-label={`Manage positions in ${marketQuestion(desk.manifest, market)}`}>Manage<ChevronDown size={15} className={expanded ? 'live-chevron-open' : ''} /></button></div>
 		</div>
 		<div className="live-holding-detail" id={id} hidden={!expanded}>{expanded && <><PositionPanel desk={desk} market={market} position={position} /><PerformanceDisclosure desk={desk} marketId={market.id} /></>}</div>
 	</article>;

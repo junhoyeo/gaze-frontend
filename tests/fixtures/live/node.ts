@@ -18,6 +18,7 @@ const ANCHOR = 'E'.repeat(64);
 
 interface Assets { balance: bigint; yes: bigint; no: bigint; vaultYes: bigint; vaultNo: bigint; unlockAt: bigint }
 type Wire = Record<string, unknown>;
+type MarketDefinition = { id: string; description: string; creator: string; resolver: string; close: string };
 
 // gnoland-1 v3 submission heights from the verified publication record.
 const mainnetHeights: Record<string, number> = {
@@ -26,6 +27,7 @@ const mainnetHeights: Record<string, number> = {
 
 export class LiveNodeFixture {
   pendingActivation = false;
+  mainnetMarkets: MarketDefinition[] = [];
   constructor(readonly deployment?: DeploymentManifest) {
     if (deployment?.anchor) this.height = BigInt(deployment.anchor.height);
     this.unified = deployment?.chainId === 'gnoland-1';
@@ -218,9 +220,21 @@ export class LiveNodeFixture {
           total: orders.length, orders: orders.slice(offset, offset + Number(args[3])) };
       }
       case 'FrontendMarketsJSON':
-        if (this.deployment?.chainId === 'gnoland-1') return { schemaVersion: 1, offset: Number(args[0]), count: 0, total: 0, markets: [] };
+        if (this.deployment?.chainId === 'gnoland-1') {
+          const offset = Number(args[0]);
+          const markets = this.mainnetMarkets.slice(offset, offset + Number(args[1])).map(row => this.market(row));
+          return { schemaVersion: 1, offset, count: markets.length, total: this.mainnetMarkets.length, markets };
+        }
         return { schemaVersion: 1, offset: Number(args[0]), count: args[0] === '0' ? 1 : 0, total: 1, markets: args[0] === '0' ? [this.market()] : [] };
-      case 'FrontendMarketJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market'); return this.market();
+      case 'FrontendMarketJSON': {
+        if (this.deployment?.chainId === 'gnoland-1') {
+          const row = this.mainnetMarkets.find(row => row.id === args[0]);
+          if (!row) throw new Error('Unknown mainnet test market');
+          return this.market(row);
+        }
+        if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market');
+        return this.market();
+      }
       case 'FrontendPositionJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test position'); return this.position(args[1]!);
       case 'FrontendVaultAccountingJSON': {
         const position = this.position(args[1]!);
@@ -245,12 +259,14 @@ export class LiveNodeFixture {
     }
   }
 
-  private market(): Wire {
+  private market(row: MarketDefinition = {
+    id: LIVE_MARKET, description: 'Will the local wallet integration pass?', creator: LIVE_ACCOUNT, resolver: LIVE_ACCOUNT, close: (this.now + 604800n).toString(),
+  }): Wire {
+    const mainnet = this.deployment?.chainId === 'gnoland-1';
     return {
-      schemaVersion: 1, id: LIVE_MARKET, noId: LIVE_NO_ID, description: 'Will the local wallet integration pass?', creator: LIVE_ACCOUNT, resolver: LIVE_ACCOUNT,
-      collateral: 'ugnot', close: (this.now + 604800n).toString(), resolved: false, outcome: false, bootstrapped: true, open: true,
-      feeId: 'browser-fixture-fee', spotYesBps: 4000, feeBps: 30, resolverFeeBps: 100,
-      reserveYesRaw: '6000000000', reserveNoRaw: '4000000000', vaultYesRaw: this.assets().vaultYes.toString(), vaultNoRaw: this.assets().vaultNo.toString(),
+      schemaVersion: 1, ...row, noId: LIVE_NO_ID, collateral: 'ugnot', resolved: false, outcome: false, bootstrapped: true, open: this.now < BigInt(row.close),
+      feeId: mainnet ? '30' : 'browser-fixture-fee', spotYesBps: mainnet ? 5000 : 4000, feeBps: 30, resolverFeeBps: mainnet ? 0 : 100,
+      reserveYesRaw: mainnet ? '20000000' : '6000000000', reserveNoRaw: mainnet ? '20000000' : '4000000000', vaultYesRaw: this.assets().vaultYes.toString(), vaultNoRaw: this.assets().vaultNo.toString(),
       book: {
         yes: { asks: [{ priceBps: 4000, depthRaw: '100000000' }, { priceBps: 4100, depthRaw: '200000000' }], bids: [{ priceBps: 3900, depthRaw: '100000000' }] },
         no: { asks: [{ priceBps: 6000, depthRaw: '100000000' }], bids: [{ priceBps: 5900, depthRaw: '100000000' }] },

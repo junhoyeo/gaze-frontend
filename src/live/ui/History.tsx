@@ -1,3 +1,4 @@
+import { marketQuestion } from './MarketPresentation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Download, History, RefreshCw } from 'lucide-react';
 import { liveHref } from '../../app/networks';
@@ -107,7 +108,7 @@ function PerformanceRow({ desk, position: p, showMarket }: { desk: LiveDesk; pos
 }
 function MarketLink({ desk, id }: { desk: LiveDesk; id: string }) {
 	const [title, setTitle] = useState('Market ' + short(id, 7));
-	useEffect(() => { let valid = true; void desk.api?.market(id).then(market => { if (valid) setTitle(market.title); }).catch(() => undefined); return () => { valid = false; }; }, [desk.api, id]);
+	useEffect(() => { let valid = true; void desk.api?.market(id).then(market => { if (valid) setTitle(marketQuestion(desk.manifest, market)); }).catch(() => undefined); return () => { valid = false; }; }, [desk.api, desk.manifest, id]);
 	return <a className="live-link" href={liveHref('/app/live/market/?id=' + encodeURIComponent(id))}>{title}</a>;
 }
 

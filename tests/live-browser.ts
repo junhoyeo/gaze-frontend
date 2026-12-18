@@ -129,6 +129,93 @@ async function confirmed() {
   await page.getByRole('heading', { name: 'Confirmed', exact: true }).waitFor();
 }
 
+// Projected v3 definitions, not evidence of creation or live resolver status.
+async function checkMainnetMarkets(node: LiveNodeFixture) {
+  const team = 'g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl';
+  const payout = 'g1lhflj7p4jcageekwv3235dadeyc8hlxw03rh3y';
+  const expected = [
+    {
+      id: '853e0e0bd28f556d6eb627e4b10aad465c83ad76407ecf12932aa6f2c36d5c35', close: '1797778800',
+      question: 'Will Gaze win first place at the Gnome Tavern Hackathon?', image: '/landing/gaze-icon.png',
+    },
+    {
+      id: '537995409ac0cff756bc6bfaa0376472717b53590e08434c1661478e9c1ea525', close: '1798779540',
+      question: 'Sam Altman out as OpenAI CEO before 2027?', image: '/markets/sam-altman.webp',
+      condition: '0xb4da508a1a36438fd1b44143415f7359abcbcc23c8d67cab26af43a4562ced2a',
+      slug: 'sam-altman-out-as-openai-ceo-before-2027',
+    },
+    {
+      id: '7f76591856de6e7390ccb6faf5723f732e982e308082dbe4b5e57ad4ff5c0686', close: '1800403200',
+      question: 'Will "Dune: Part Three" be nominated for Best Picture at the 99th Academy Awards?', image: '/markets/dune-part-three.webp',
+      condition: '0x8b0bff62eba47fc856e75a1b6b9693935f6dc700a554a52696efd9e402968a83',
+      slug: 'will-dune-part-three-be-nominated-for-best-picture-at-the-99th-academy-awards',
+    },
+    {
+      id: '9d379e7e456a20708633a84ce0955c47276d3dfaf34d9a658f3722c5e265f6d7', close: '1809129600',
+      question: 'Will Manchester United be relegated from the 2026-27 Premier League?', image: '/markets/old-trafford.webp',
+      condition: '0xe5633102d81bb159b72bdd4edf3122e7cf7193df214e8493cb8cbc7a53bb79ee',
+      slug: 'will-manchester-united-be-relegated-from-premier-league-2026-27',
+    },
+  ];
+  node.mainnetMarkets = expected.map(({ id, close, question, condition }) => {
+    const resolver = condition ? payout : team;
+    const description = condition ? `${question} [Polygon CTF ${condition} by ${team}]` : question;
+    return { id, close, creator: resolver, resolver, description };
+  });
+  const directory = `${origin}/app/live/markets/?network=mainnet`;
+  const cards = page.locator('.market-card');
+  const rules = page.locator('section.live-market-section').filter({ has: page.getByRole('heading', { name: 'Resolution rules', exact: true }) });
+  await page.goto(directory); await ready();
+  await cards.last().waitFor();
+  assert.equal(await cards.count(), expected.length);
+  const links = [];
+  for (const { id, question, image } of expected) {
+    const link = page.getByRole('link', { name: question, exact: true });
+    const url = new URL((await link.getAttribute('href'))!, origin);
+    assert.equal(url.origin, origin);
+    assert.equal(url.searchParams.get('id'), id);
+    assert.equal(url.searchParams.get('network'), 'mainnet');
+    assert.equal(await cards.filter({ has: link }).locator('img').getAttribute('src'), image);
+    links.push(url.href);
+  }
+  await screenshot('20-mainnet-projected-directory.png');
+  for (const [index, { question, image, condition, slug, id }] of expected.entries()) {
+    await page.goto(links[index]!); await ready();
+    await page.getByRole('heading', { level: 1, name: question, exact: true }).waitFor();
+    assert.equal(await page.locator('.event-head img').getAttribute('src'), image);
+    await rules.waitFor();
+    const text = await rules.innerText();
+    if (index === 1) await screenshot('21-mainnet-altman-rules.png');
+    if (!condition) {
+      assert.match(text, /The Gaze team.*manually.*shared first place/s);
+      assert.equal(await rules.getByRole('link', { name: 'Gaze entry' }).getAttribute('href'), 'https://dorahacks.io/build/54752');
+      assert.equal(await rules.getByRole('link', { name: 'Polymarket question' }).count(), 0);
+    } else {
+      assert.match(text, /full YES payout.*split payout.*NO.*pending/s);
+      const source = new URL((await rules.getByRole('link', { name: 'Polymarket question' }).getAttribute('href'))!);
+      assert.equal(source.origin, 'https://polymarket.com');
+      assert(source.pathname.endsWith(`/${slug}`));
+      assert.equal(await rules.getByRole('link', { name: 'Check on-chain terms' }).getAttribute('href'), `https://gno.land/r/${team}/gaze/v3/payoutresolver:${id}`);
+      await rules.getByText('Polygon condition ID', { exact: true }).click();
+      await rules.getByText(condition, { exact: true }).waitFor();
+    }
+  }
+
+  // An exact copy under another ID or a mismatched resolver gets no curated presentation.
+  const sam = node.mainnetMarkets[1]!;
+  node.mainnetMarkets = [{ ...sam, id: 'f'.repeat(64) }, { ...sam, resolver: team }];
+  await page.goto(directory); await ready();
+  const copies = cards.getByRole('link', { name: sam.description, exact: true });
+  await copies.nth(1).waitFor();
+  assert.equal(await cards.locator('img').count(), 0);
+  await copies.first().click(); await ready();
+  await page.getByRole('heading', { level: 1, name: sam.description, exact: true }).waitFor();
+  assert.equal(await page.locator('.event-head img').count(), 0);
+  assert.equal(await rules.count(), 0);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
+  report.checks.push('Mock Mainnet directory and details: manual Gaze rules, three exact Polygon source bindings and untrusted copies without curated treatment');
+}
+
 async function checkNetworkSwitching() {
   // Keep the custom deployment and its connected wallet in this tab. Neither
   // public network should use that session or prompt for a new one.
@@ -174,6 +261,10 @@ async function checkNetworkSwitching() {
   assert(await button('Connect Adena').isEnabled());
   assert.equal(await page.getByText(/Will the local wallet integration pass/).count(), 0);
   await screenshot('18-mainnet-verified-empty.png');
+  await checkMainnetMarkets(publicNet);
+  publicNet.mainnetMarkets = [];
+  await page.goto(`${origin}/app/live/markets/?network=mainnet`); await ready();
+  await page.getByText('No markets in this deployment', { exact: true }).waitFor();
   await page.setViewportSize({ width: 320, height: 844 });
   await button('Open menu').click();
   await page.getByRole('dialog').getByRole('link', { name: 'Portfolio' }).click(); await ready();
