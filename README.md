@@ -6,7 +6,15 @@ Gaze is a prediction market protocol on Gno.land. This repository contains the [
 
 For the on-chain code, see [junhoyeo/gaze](https://github.com/junhoyeo/gaze), which contains the Gno libraries and realms.
 
-- [Live markets](https://gazeprotocol.org/app/live/markets/) show Onyx testnet data using the [deployment manifest](public/deployments/onyx.json). Browsing does not require a wallet. Connect Adena to trade with testnet GNOT.
+## Mainnet deployment (`gnoland-1`)
+
+The [Gaze v3 markets realm](https://gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets) is **not yet live**. Activation is pending. [Check submission status on GPAS](https://gpas.gno.land/?path=gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets).
+
+Realm path: `gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets`
+
+## Website
+
+- [Live markets](https://gazeprotocol.org/app/live/markets/) currently show Onyx testnet data by default using the [deployment manifest](public/deployments/onyx.json). Browsing does not require a wallet. Connect Adena to trade with testnet GNOT.
 - [Practice](https://gazeprotocol.org/app/) uses a simulated balance in your browser. Practice orders never reach the network.
 
 It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page uses small scripts for the glass cards, proof selector, accordion and header.
