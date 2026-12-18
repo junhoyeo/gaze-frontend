@@ -20,7 +20,8 @@ We merged [unified order execution](https://github.com/junhoyeo/gaze/pull/7). Th
 
 ## Website
 
-- [Live markets](https://gazeprotocol.org/app/live/markets/) currently show Onyx testnet data by default using the [deployment manifest](public/deployments/onyx.json). Browsing does not require a wallet. Connect Adena to trade with testnet GNOT.
+- [Live (Mainnet)](https://gazeprotocol.org/app/live/markets/?network=mainnet) uses the [v3 deployment](public/deployments/mainnet.json) on `gnoland-1` with real GNOT.
+- [Live (Onyx testnet)](https://gazeprotocol.org/app/live/markets/?network=onyx) uses the [v2 deployment](public/deployments/onyx.json) on `onyx-1` with testnet GNOT.
 - [Practice](https://gazeprotocol.org/app/) uses a simulated balance in your browser. Practice orders never reach the network.
 
 It is a static site built with [Astro](https://astro.build). Blog pages ship no client-side JavaScript. The landing page uses small scripts for the glass cards, proof selector, accordion and header.
@@ -63,7 +64,11 @@ The browser test uses a fresh profile to check the ticket, an order book side ch
 
 The Live app does not import the practice matching engine. Raw balances use `bigint`; native-call arguments use canonical decimal strings. A displayed share contains 1,000,000 raw units and has a gross winning redemption value of 1 GNOT. Wallet signing uses Adena’s browser provider with an explicit chain and RPC endpoint. Requests become confirmed only after successful node execution and a fresh state read.
 
-The public manifest is `public/deployments/onyx.json`. To use another deployment, open **Wallet & network → Deployment settings** and enter a manifest URL or upload the generated JSON. Live saves a verified choice in this browser. **Use Onyx testnet** restores the public default. A build-time `PUBLIC_GAZE_DEPLOYMENT_URL` takes precedence on page load, including over saved choices. For a local build, copy the generated manifest to `public/deployments/local.json` and set `PUBLIC_GAZE_DEPLOYMENT_URL=/deployments/local.json`. The manifest must match the running node and the `gauge-live-v1` API. Signing requires an immutable block anchor. There is no default funded wallet or sample Live balance.
+Use the market mode menu to switch networks. Explicit network URLs take precedence over any saved custom deployment. Navigation preserves the network; switching starts a fresh view without carrying a market, quote or recipient to the other chain.
+
+The mainnet client checks the submission block (2,359,046), the six required realm paths, creators and submission heights, and the unified router API before loading the market directory. While awaiting activation, it checks again every minute in a visible tab and on return. When the verified directory is empty, the app keeps checking for the first market. It never substitutes Onyx data for mainnet. Signing still requires the selected chain and RPC in Adena, transaction simulation and explicit approval.
+
+To use another deployment, open **Wallet & network → Deployment settings** and enter a manifest URL or upload the generated JSON. Live saves a verified choice in this browser. **Use Onyx testnet** restores the public default. A build-time `PUBLIC_GAZE_DEPLOYMENT_URL` takes precedence on page load, including over saved choices. For a local build, copy the generated manifest to `public/deployments/local.json` and set `PUBLIC_GAZE_DEPLOYMENT_URL=/deployments/local.json`. The manifest must match the running node and the `gauge-live-v1` API. Signing requires an immutable block anchor. There is no default funded wallet or sample Live balance.
 
 On the public Onyx v2 deployment, ordinary **Trade** calls `BuyWithPolicy` with `allowVaultMint=false`. **Buy + vault** explicitly splits a complete set and shows the selected wallet shares, opposite vault inventory and claim/withdrawal cooldown. Estimated routes come from one policy-aware quote; executed routes come from the verified transaction’s `TradeReceipt` event. Gas and storage caps are separate from route allocations.
 

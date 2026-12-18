@@ -10,7 +10,7 @@ export function getStaticPaths() {
 }
 const { view } = Astro.props;
 const title = view === 'market' ? 'Live market' : `Live ${view}`;
-const description = 'Explore Gaze prediction markets on Gno’s Onyx testnet. Connect Adena to trade and review your positions.';
+const description = 'Explore Gaze prediction markets on Gno.land mainnet or the Onyx testnet. Review positions and trades with Adena.';
 const manifestURL = import.meta.env.PUBLIC_GAZE_DEPLOYMENT_URL ?? '';
 ---
 <!doctype html>
