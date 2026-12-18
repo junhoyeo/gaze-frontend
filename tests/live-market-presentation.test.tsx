@@ -79,14 +79,18 @@ const projected = [
 	},
 ];
 
-test('only the closed Gaze market can retain its source at an earlier cutoff', () => {
+test('a market closed early keeps its terms only once trading has stopped', () => {
 	const [gaze, altman] = projected;
-	for (const [record, open, matched] of [[gaze!, false, true], [gaze!, true, false], [altman!, false, false]] as const) {
+	for (const [record, open, matched, label] of [[gaze!, false, true, 'Gaze entry'], [gaze!, true, false, 'Gaze entry'], [altman!, false, true, 'Polymarket question'], [altman!, true, false, 'Polymarket question']] as const) {
 		const market = { ...record, open, closeTime: record.closeTime - 60n };
 		const rendered = renderToStaticMarkup(<MarketResolution manifest={deployment} market={market} />);
-		expect(rendered.includes('earlier than the planned cutoff')).toBe(matched);
-		expect(rendered.includes('Gaze entry')).toBe(matched);
+		expect(rendered.includes(label)).toBe(matched);
 	}
+	const early = renderToStaticMarkup(<MarketResolution manifest={deployment} market={{ ...gaze!, open: false, closeTime: gaze!.closeTime - 60n }} />);
+	expect(early).toContain('earlier than the planned cutoff');
+	const proof = renderToStaticMarkup(<MarketResolution manifest={deployment} market={{ ...altman!, open: true }} />);
+	expect(proof).toContain('settles at once');
+	expect(proof).toContain('The Gaze team holds all three signing keys');
 });
 
 for (const row of projected) {

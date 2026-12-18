@@ -55,8 +55,8 @@ const mainnetTerms = new Map([
 function mainnetMatch(manifest: DeploymentManifest | null, market: Identity) {
 	const terms = mainnetTerms.get(market.id);
 	if (!manifest || !terms) return;
-	// CloseMarket overwrites the cutoff. Only the team's own market can close early.
-	const earlierClose = !terms.condition && !market.open && market.closeTime > 0n && market.closeTime < terms.close;
+	// CloseMarket overwrites the cutoff when a market settles early.
+	const earlierClose = !market.open && market.closeTime > 0n && market.closeTime < terms.close;
 	if (!earlierClose && market.closeTime !== terms.close) return;
 	try { assertMainnetManifest(manifest); } catch { return; }
 	const resolver = terms.condition ? payoutResolver : team;
@@ -104,11 +104,12 @@ export function MarketResolution({ manifest, market }: MarketIdentity) {
 	if (terms?.condition) return <section className="live-market-section">
 		<h2>Resolution rules</h2>
 		<p>{terms.rule}</p>
-		<p className="live-help">Gaze trading closes {new Date(Number(terms.close) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC. This cutoff does not change the source deadline.</p>
-		<p>Planned terms: only a full YES payout on Polygon counts as YES. A split payout counts as NO. Without a reported payout and proof, settlement stays pending.</p>
+		<p className="live-help">Gaze trading closes {new Date(Number(terms.close) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC at the latest. This cutoff does not change the source deadline.</p>
+		<p>Only a full YES payout on Polygon counts as YES. A split payout counts as NO. Once a reported payout is proven on Gno, the market closes and settles at once, even before the cutoff. Without a reported payout, settlement stays pending.</p>
+		<p className="live-help">Proofs are checked against Polygon block headers that two of three registered signers attest. The Gaze team holds all three signing keys.</p>
 		<p className="detail-caption"><External href={terms.url}>Polymarket question</External> · <External href={`https://gno.land/r/${team}/gaze/v3/payoutresolver:${marketId}`}>Check on-chain terms</External></p>
 		<p className="photo-credit">Photo: <a href="/markets/credits.txt" className="live-link">{terms.credit}</a></p>
-		<details className="live-help"><summary>Polygon condition ID</summary><code style={{ overflowWrap: 'anywhere' }}>{terms.condition}</code><p>Planned minimum block: {terms.minimum}. Check the resolver for the recorded threshold and block.</p></details>
+		<details className="live-help"><summary>Polygon condition ID</summary><code style={{ overflowWrap: 'anywhere' }}>{terms.condition}</code><p>Minimum Polygon block: {terms.minimum}. The resolver page shows the recorded threshold and the settlement block.</p></details>
 	</section>;
 	if (!isOnyxV2(manifest)) return null;
 	const binding = payoutMarkets.get(marketId);
