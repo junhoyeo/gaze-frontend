@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "deploymentId": "gaze-gnoland-1-v3-c4bcd62fcebb7a0d",
+  "chainId": "gnoland-1",
+  "label": "Mainnet",
+  "rpcUrl": "https://rpc.gno.land",
+  "protocolRevision": "d31c058be45ae12b036a2cecb40133e633db9732",
+  "gnoRevision": "fc88fda087bf7cc548bf725bde006feff7643ce9",
+  "realms": {
+    "router": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/router",
+    "pamm": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/pamm",
+    "shares": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/shares",
+    "orderbook": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/orderbook",
+    "pmrouter": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/pmrouter",
+    "markets": "gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets"
+  },
+  "coinDenom": "ugnot",
+  "shareDecimals": 6,
+  "gas": {
+    "feeRaw": "1000000",
+    "wanted": "1000000000",
+    "maxDepositRaw": "100000000",
+    "actions": {
+      "router.BuyWithPolicy": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.SellWithSweep": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.MintAndVaultWithDeadline": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "router.BuyUnified": {
+        "wanted": "1000000000",
+        "feeRaw": "1000000",
+        "maxDepositRaw": "40000000"
+      },
+      "router.SellUnified": {
+        "wanted": "1000000000",
+        "feeRaw": "1000000",
+        "maxDepositRaw": "40000000"
+      },
+      "pmrouter.MakeOrder": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "pmrouter.ReplaceOrder": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "10000000"
+      },
+      "pmrouter.CancelOrder": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "pmrouter.ClaimProceeds": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.DepositToVaultWithDeadline": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "5000000"
+      },
+      "pamm.Split": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "5000000"
+      },
+      "router.WithdrawFromVaultWithDeadline": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.ClaimProceeds": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.FinalizeMarket": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.Merge": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "500000"
+      },
+      "router.SettleRebalanceBudget": {
+        "wanted": "500000000",
+        "feeRaw": "500000",
+        "maxDepositRaw": "1000000"
+      },
+      "router.FundBudget": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.Claim": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "pamm.ClaimAmount": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.DepositShares": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.CreateBidPool": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.MigrateAskPosition": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.MigrateBidPosition": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "10000000"
+      },
+      "orderbook.ClaimProceeds": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ClaimBidShares": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.WithdrawFromPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.WithdrawFromBidPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ExitDepletedAskPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      },
+      "orderbook.ExitDepletedBidPool": {
+        "wanted": "125000000",
+        "feeRaw": "125000",
+        "maxDepositRaw": "500000"
+      }
+    }
+  },
+  "capabilities": {
+    "qevalJson": true,
+    "simulation": true
+  },
+  "anchor": {
+    "height": "2359046",
+    "blockHash": "C4BCD62FCEBB7A0DE88DFF9F4A5B68ECBEEE14B95ECCC8782D8EF5064918A646"
+  },
+  "explorerTxUrl": "https://rpc.gno.land/tx?hash=0x{hash}&prove=false"
+}

@@ -1,6 +1,7 @@
 import { int64Amount, rawAmount } from './amounts';
 import { assertGnoAddress, assertRealmPath, base64ToBytes, bytesToBase64, decodeText, normalizeTxHash, record, txHashToBase64 } from './encoding';
 import { normalizeRpcUrl, verifyFrontendAbi, type DeploymentManifest } from './manifest';
+import { assertMainnetManifest, isMainnetDeployment, readMainnetMarketTotal, verifyMainnetPackages } from './mainnet';
 import { decodeNativeTransaction } from './native-transaction';
 
 export type GnoPrimitive = string | bigint | boolean | number | null;
@@ -17,6 +18,7 @@ export interface DeploymentReadiness {
   anchorVerified: boolean;
   canSign: boolean;
   reason?: string;
+  marketTotal?: number;
 }
 export interface TransactionResult {
   hash: string;
@@ -212,16 +214,24 @@ export class RpcClient {
     if (status.chainId !== manifest.chainId) throw new Error(`RPC chain is ${status.chainId}; expected ${manifest.chainId}.`);
     if (status.catchingUp) throw new Error('The configured node is still catching up.');
     if (!manifest.capabilities.qevalJson) throw new Error('This deployment does not advertise structured frontend queries.');
-    const probe = await this.evaluate(manifest.realms.router, 'int64(1)', '0', signal);
-    if (probe !== 1n) throw new Error('The node did not return the expected qeval_json primitive.');
-    const version = record(await this.evaluateJSON(manifest.realms.router, 'FrontendVersionJSON()', '0', signal), 'Frontend ABI');
-    verifyFrontendAbi(manifest, version);
+    const mainnet = isMainnetDeployment(manifest);
+    if (mainnet) assertMainnetManifest(manifest);
     let anchorVerified = false;
     if (manifest.anchor) {
       if (BigInt(status.height) < BigInt(manifest.anchor.height)) throw new Error('The node has not reached the deployment anchor.');
       const anchor = await this.blockHash(manifest.anchor.height, signal);
       if (anchor !== manifest.anchor.blockHash.toUpperCase()) throw new Error('The node was reset or this manifest belongs to another deployment.');
       anchorVerified = true;
+    }
+    if (mainnet) await verifyMainnetPackages(this, signal);
+    const probe = await this.evaluate(manifest.realms.router, 'int64(1)', '0', signal);
+    if (probe !== 1n) throw new Error('The node did not return the expected qeval_json primitive.');
+    const version = record(await this.evaluateJSON(manifest.realms.router, 'FrontendVersionJSON()', '0', signal), 'Frontend ABI');
+    verifyFrontendAbi(manifest, version);
+    if (mainnet) {
+      if (version.unifiedExecution !== true) throw new Error('Mainnet requires the unified execution ABI.');
+      const marketTotal = await readMainnetMarketTotal(this, signal);
+      return { status, qevalJson: true, anchorVerified, canSign: anchorVerified, marketTotal };
     }
     return { status, qevalJson: true, anchorVerified, canSign: anchorVerified,
       ...(!anchorVerified ? { reason: 'This manifest has no verified immutable deployment anchor. Reads are available; signing is disabled.' } : {}),

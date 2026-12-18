@@ -19,7 +19,18 @@ const ANCHOR = 'E'.repeat(64);
 interface Assets { balance: bigint; yes: bigint; no: bigint; vaultYes: bigint; vaultNo: bigint; unlockAt: bigint }
 type Wire = Record<string, unknown>;
 
+// gnoland-1 v3 submission heights from the verified publication record.
+const mainnetHeights: Record<string, number> = {
+  shares: 2359008, pamm: 2359022, orderbook: 2359029, pmrouter: 2359033, router: 2359042, markets: 2359046,
+};
+
 export class LiveNodeFixture {
+  pendingActivation = false;
+  constructor(readonly deployment?: DeploymentManifest) {
+    if (deployment?.anchor) this.height = BigInt(deployment.anchor.height);
+    this.unified = deployment?.chainId === 'gnoland-1';
+  }
+
   readonly accounts = new Map<string, Assets>([[LIVE_ACCOUNT, { balance: 1_000_000_000n, yes: 0n, no: 0n, vaultYes: 0n, vaultNo: 0n, unlockAt: 0n }]]);
   readonly transactions = new Map<string, Wire>();
   readonly walletCalls: WalletTransactionRequest[] = [];
@@ -67,10 +78,10 @@ export class LiveNodeFixture {
     const failure = (message: string) => ({ jsonrpc: '2.0', id: body.id, error: { code: -32603, message } });
     this.reads.push({ method: body.method });
     if (body.method === 'status') return envelope({
-      node_info: { network: LIVE_CHAIN_ID, version: 'browser-test-fixture' },
+      node_info: { network: this.deployment?.chainId ?? LIVE_CHAIN_ID, version: 'browser-test-fixture' },
       sync_info: { latest_block_height: this.height.toString(), latest_block_time: new Date().toISOString(), catching_up: false },
     });
-    if (body.method === 'block') return envelope({ block_meta: { block_id: { hash: base64Hex(ANCHOR) } } });
+    if (body.method === 'block') return envelope({ block_meta: { block_id: { hash: base64Hex(this.deployment?.anchor?.blockHash ?? ANCHOR) } } });
     if (body.method === 'consensus_params') return envelope({ block_height: this.height.toString(), consensus_params: { Block: { MaxGas: '3000000000' } } });
     if (body.method === 'tx') {
       const hash = Buffer.from(String(body.params.hash), 'base64').toString('hex').toUpperCase();
@@ -95,15 +106,24 @@ export class LiveNodeFixture {
       const account = path.slice('bank/balances/'.length);
       return envelope(this.abciData(JSON.stringify(`${this.assets(account).balance}ugnot`)));
     }
+    if (path === 'vm/qpkgmeta_json' && this.deployment?.chainId === 'gnoland-1') {
+      const realm = Buffer.from(String(body.params.data), 'base64').toString('utf8');
+      const name = Object.keys(this.deployment.realms).find(key => this.deployment!.realms[key] === realm);
+      if (!name || !mainnetHeights[name]) return failure(`Unexpected mainnet realm ${realm}`);
+      return envelope(this.abciData(JSON.stringify({ path: realm, height: mainnetHeights[name],
+        creator: 'g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl', status: this.pendingActivation ? 'inert' : 'live', pending: this.pendingActivation })));
+    }
     if (path !== 'vm/qeval_json') return failure(`Unsupported test query path ${path}`);
     const query = Buffer.from(String(body.params.data), 'base64').toString('utf8');
     this.reads.push({ method: 'qeval_json', query, height: String(body.params.height) });
     try {
-      if (query === `${ROUTER}.int64(1)`) {
+      const router = this.deployment?.realms.router ?? ROUTER;
+      const pmrouter = this.deployment?.realms.pmrouter ?? PMROUTER;
+      if (query === `${router}.int64(1)`) {
         const bytes = Buffer.alloc(8); bytes.writeBigInt64LE(1n);
         return envelope(this.abciData(JSON.stringify([{ T: { '@type': '/gno.PrimitiveType', value: '1024' }, N: bytes.toString('base64') }])));
       }
-      const realm = this.unified && query.startsWith(`${PMROUTER}.`) ? PMROUTER : ROUTER;
+      const realm = this.unified && query.startsWith(`${pmrouter}.`) ? pmrouter : router;
       if (!query.startsWith(`${realm}.`)) throw new Error('Unconfigured realm queried');
       const match = /^([A-Za-z]+)\((.*)\)$/.exec(query.slice(realm.length + 1));
       if (!match) throw new Error(`Unsupported fixture expression ${query}`);
@@ -182,7 +202,7 @@ export class LiveNodeFixture {
 
   private evaluate(fn: string, args: string[]): unknown {
     switch (fn) {
-      case 'FrontendVersionJSON': return { ...(this.unified ? { unifiedExecution: true, pmrouterPath: PMROUTER } : {}), schemaVersion: 1, abi: 'gauge-live-v1', chainId: LIVE_CHAIN_ID, coinDenom: 'ugnot', shareDecimals: 6 };
+      case 'FrontendVersionJSON': return { ...(this.unified ? { unifiedExecution: true, pmrouterPath: this.deployment?.realms.pmrouter ?? PMROUTER } : {}), schemaVersion: 1, abi: 'gauge-live-v1', chainId: this.deployment?.chainId ?? LIVE_CHAIN_ID, coinDenom: 'ugnot', shareDecimals: 6 };
       case 'FrontendDepthJSON': return {
         schemaVersion: 1, marketId: args[0], observedHeight: String(this.height), observedAt: String(this.now), registered: this.registered, truncated: false,
         yes: { bids: [], asks: this.registered ? [{ priceBps: '4000', shares: '10000000', collateral: '4000000', count: 1 }] : [] }, no: { bids: [], asks: [] },
@@ -197,7 +217,9 @@ export class LiveNodeFixture {
         return { schemaVersion: 1, account: args[0], marketId: args[1], observedHeight: String(this.height), observedAt: String(this.now), offset,
           total: orders.length, orders: orders.slice(offset, offset + Number(args[3])) };
       }
-      case 'FrontendMarketsJSON': return { schemaVersion: 1, offset: Number(args[0]), count: args[0] === '0' ? 1 : 0, total: 1, markets: args[0] === '0' ? [this.market()] : [] };
+      case 'FrontendMarketsJSON':
+        if (this.deployment?.chainId === 'gnoland-1') return { schemaVersion: 1, offset: Number(args[0]), count: 0, total: 0, markets: [] };
+        return { schemaVersion: 1, offset: Number(args[0]), count: args[0] === '0' ? 1 : 0, total: 1, markets: args[0] === '0' ? [this.market()] : [] };
       case 'FrontendMarketJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market'); return this.market();
       case 'FrontendPositionJSON': if (args[0] !== LIVE_MARKET) throw new Error('Unknown test position'); return this.position(args[1]!);
       case 'FrontendVaultAccountingJSON': {

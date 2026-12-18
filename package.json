@@ -13,7 +13,7 @@
     "astro": "astro",
     "check": "astro check",
     "test:browser": "bun tests/market-browser.ts",
-    "test:live": "bun test tests/live-core.test.ts tests/live-data.test.ts tests/live-simulation.test.ts tests/live-accounting-budget.test.ts tests/live-history.test.ts tests/live-history-replay.test.ts tests/live-portfolio-value.test.ts tests/ui-chart.test.ts tests/deployment-preflight.test.ts",
+    "test:live": "bun test tests/mainnet.test.ts tests/live-core.test.ts tests/live-data.test.ts tests/live-simulation.test.ts tests/live-accounting-budget.test.ts tests/live-history.test.ts tests/live-history-replay.test.ts tests/live-portfolio-value.test.ts tests/ui-chart.test.ts tests/deployment-preflight.test.ts",
     "test:live:browser": "bun tests/live-browser.ts",
     "test:live:simulation": "bun tools/live-simulation-check.ts",
     "history:index": "bun tools/indexer/index.ts"
