@@ -24,6 +24,30 @@ export interface DeploymentManifest {
   historyUrl?: string;
 }
 
+// Capabilities come from the router, never JSON preferences or manifest flags.
+// A different manifest (including a deserialized copy) must be probed again.
+const unifiedRouters = new WeakMap<DeploymentManifest, string>();
+function routeIdentity(manifest: DeploymentManifest): string {
+  return JSON.stringify([manifest.chainId, manifest.rpcUrl, manifest.realms.router, manifest.realms.pmrouter]);
+}
+
+export function unifiedOrders(manifest: DeploymentManifest): boolean {
+  return unifiedRouters.get(manifest) === routeIdentity(manifest);
+}
+
+export function verifyFrontendAbi(manifest: DeploymentManifest, version: Record<string, unknown>): void {
+  unifiedRouters.delete(manifest);
+  if (version.schemaVersion !== 1 || version.abi !== 'gauge-live-v1' || version.chainId !== manifest.chainId
+    || version.coinDenom !== manifest.coinDenom || version.shareDecimals !== manifest.shareDecimals) {
+    throw new Error('The deployed frontend ABI or asset scale does not match this application.');
+  }
+  if (version.unifiedExecution === undefined || version.unifiedExecution === false) return;
+  if (version.unifiedExecution !== true || !manifest.realms.pmrouter || version.pmrouterPath !== manifest.realms.pmrouter) {
+    throw new Error('The unified execution ABI does not match the configured pmrouter realm.');
+  }
+  unifiedRouters.set(manifest, routeIdentity(manifest));
+}
+
 export function normalizeRpcUrl(value: string): string {
   const url = new URL(value);
   if (url.username || url.password || url.search || url.hash) throw new Error('RPC URL must not contain credentials, a query, or a fragment.');

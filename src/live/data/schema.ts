@@ -3,11 +3,11 @@ import { assertGnoAddress, assertRealmPath, record } from '../core/encoding';
 import type { TransactionIntent } from '../core/transactions';
 import { marketId } from './actions';
 import type {
-  BookLevel, BookPosition, BookPositionPage, LiveMarket, LivePosition, MarketPage, OutcomeBook,
+  BookFill, IndividualOrder, OrderDepth, OrderPage, BookLevel, BookPosition, BookPositionPage, LiveMarket, LivePosition, MarketPage, OutcomeBook,
   ReceiptBinding, RouteAllocation, RouteQuote, RouteReason, TradeAction, VaultEffect, Venue, VaultAccounting, VaultAccountingSide,
 } from './types';
 
-const VENUES: Venue[] = ['book', 'vault', 'amm', 'mint'];
+const VENUES: Venue[] = ['book', 'orders', 'vault', 'amm', 'mint'];
 
 /** Decode the versioned JSON view, not VM struct internals or rendered Markdown. */
 export function decodeMarket(value: unknown): LiveMarket {
@@ -82,6 +82,60 @@ export function decodeVaultAccounting(value: unknown): VaultAccounting {
     unlockAt: integer(input, 'unlockAt'), observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt') };
 }
 
+export function decodeOrderPage(value: unknown, account: string, market: string, offset: number, limit: number): OrderPage {
+  const input = versioned(value, 'Order page');
+  const total = count(input, 'total');
+  const observedAt = integer(input, 'observedAt');
+  if (text(input, 'account') !== account || text(input, 'marketId') !== market || count(input, 'offset') !== offset) {
+    throw new Error('Individual order page does not match the requested account or window.');
+  }
+  const orders = array(input.orders, 'Individual orders', limit).map((value): IndividualOrder => {
+    const row = record(value, 'Individual order');
+    const id = text(row, 'hash', 64);
+    const orderMarket = marketId(text(row, 'marketId'));
+    if (!/^[a-f0-9]{64}$/.test(id) || text(row, 'owner') !== account || (market && orderMarket !== market)) throw new Error('Mismatched individual order identity.');
+    const shares = integer(row, 'shares'), collateral = integer(row, 'collateral');
+    const sharesFilled = integer(row, 'sharesFilled'), collateralFilled = integer(row, 'collateralFilled');
+    const isBid = bool(row, 'isBuy'), active = bool(row, 'active'), expiresAt = integer(row, 'deadline');
+    const expired = bool(row, 'expired'), fillable = bool(row, 'fillable');
+    const remaining = integer(row, isBid ? 'escrowCollateral' : 'escrowShares');
+    const claimable = integer(row, isBid ? 'claimableShares' : 'claimableColl');
+    if (!shares || !collateral || sharesFilled > shares || collateralFilled > collateral
+      || remaining !== (active ? isBid ? collateral - collateralFilled : shares - sharesFilled : 0n)
+      || claimable > (isBid ? sharesFilled : collateralFilled) || integer(row, isBid ? 'escrowShares' : 'escrowCollateral') !== 0n
+      || integer(row, isBid ? 'claimableColl' : 'claimableShares') !== 0n || expired !== (observedAt > expiresAt)
+      || (fillable && (!active || expired))) throw new Error('Individual order escrow or status does not reconcile.');
+    const price = collateral * 10000n / shares;
+    return { id, marketId: orderMarket, account, isYes: bool(row, 'isYes'), isBid, shares, collateral, sharesFilled, collateralFilled,
+      remaining, claimable, active, partialFill: bool(row, 'partialFill'), expiresAt, expired, fillable,
+      priceBps: price > Number.MAX_SAFE_INTEGER ? null : Number(price) };
+  });
+  if (orders.length !== Math.min(limit, Math.max(0, total - offset)) || new Set(orders.map(o => o.id)).size !== orders.length) {
+    throw new Error('Invalid or duplicate individual orders in page.');
+  }
+  return { account, orders, nextOffset: offset + orders.length < total ? offset + orders.length : null,
+    total, observedAt, observedHeight: integer(input, 'observedHeight') };
+}
+
+export function decodeOrderDepth(value: unknown, market: string): OrderDepth {
+  const input = versioned(value, 'Individual order depth');
+  if (text(input, 'marketId') !== market) throw new Error('Order depth returned a different market.');
+  let truncated = bool(input, 'truncated');
+  function side(value: unknown): OutcomeBook {
+    const book = record(value, 'Individual order book');
+    function levels(key: 'bids' | 'asks'): BookLevel[] {
+      return array(book[key], 'Individual order levels', 5).flatMap(value => {
+        const level = record(value, 'Order level');
+        const price = integer(level, 'priceBps');
+        if (price > Number.MAX_SAFE_INTEGER) { truncated = true; return []; }
+        return [{ priceBps: Number(price), depth: amount(level, key === 'bids' ? 'collateral' : 'shares') }];
+      });
+    }
+    return { asks: levels('asks'), bids: levels('bids') };
+  }
+  return { registered: bool(input, 'registered'), yes: side(input.yes), no: side(input.no), truncated };
+}
+
 export function decodeBookPositionPage(value: unknown): BookPositionPage {
   const input = versioned(value, 'Pooled position page');
   const positions = array(input.positions, 'Pooled positions', 100).map(decodeBookPosition);
@@ -121,7 +175,7 @@ export function decodeRouteQuote(value: unknown): RouteQuote {
   if (inputAmount === 0n || inputAmount > INT64_MAX) throw new Error('Trade input does not fit the native call ABI.');
   const buyYes = bool(input, 'buyYes');
   const allowVaultMint = bool(input, 'allowVaultMint');
-  const allocations = array(input.routes, 'Routes', 4).map(decodeAllocation);
+  const allocations = array(input.routes, 'Routes', 5).map(decodeAllocation);
   if (new Set(allocations.map(route => route.venue)).size !== allocations.length) throw new Error('Duplicate route venue.');
   const sold = action === 'sell';
   const vault = sold ? emptyVault(buyYes) : decodeVault(input.vault);
@@ -135,11 +189,16 @@ export function decodeRouteQuote(value: unknown): RouteQuote {
     deadline: integer(input, 'deadline'), observedHeight: integer(input, 'observedHeight'), observedAt: integer(input, 'observedAt'),
     bookLimitBps: bps(input.bookLimitBps), feeBps: nullableBps(input.feeBps), resolverFeeBps: bps(input.resolverFeeBps),
     minimumOutput: nullableAmount(input.minimumOutputRaw), fees: nullableAmount(input.feesRaw),
-    unavailableReasons: input.unavailableReasons === undefined ? [] : array(input.unavailableReasons, 'Unavailable routes', 4).map(decodeReason),
+    unavailableReasons: input.unavailableReasons === undefined ? [] : array(input.unavailableReasons, 'Unavailable routes', 5).map(decodeReason),
     returnedYes: sold ? amount(input, 'returnedYesRaw') : null,
     returnedNo: sold ? amount(input, 'returnedNoRaw') : null,
   };
   if (amount(input, 'oppositeVaultSharesRaw') !== vault.oppositeShares) throw new Error('Opposite vault shares do not match the position preview.');
+  if (input.bookFills !== undefined || input.bookTruncated !== undefined || allocations.some(a => a.venue === 'orders')) {
+    route.bookFills = array(input.bookFills, 'Book fills', 8).map(decodeFill);
+    route.bookTruncated = bool(input, 'bookTruncated');
+    verifyBookFills(route, route.bookFills);
+  }
   validateConservation(route);
   return route;
 }
@@ -195,6 +254,7 @@ export function receiptFromEvents(events: unknown[], binding: ReceiptBinding): R
   const matches = candidates.filter(receipt => receipt.action === binding.action && receipt.marketId === binding.marketId
     && receipt.account === binding.account && receipt.recipient === binding.recipient && receipt.buyYes === binding.buyYes
     && receipt.inputAmount === binding.input && receipt.allowVaultMint === binding.allowVaultMint
+    && (binding.unified === undefined || binding.unified === !!receipt.bookFills)
     && (binding.deadline === undefined || receipt.deadline === binding.deadline)
     && (binding.minimumOutput === undefined || receipt.minimumOutput === binding.minimumOutput)
     && (binding.bookLimitBps === undefined || receipt.bookLimitBps === binding.bookLimitBps));
@@ -215,9 +275,48 @@ export function receiptForTransaction(events: unknown[], context: Pick<Transacti
   }
   return receiptFromEvents(events, {
     action: expected.action, marketId: context.marketId, account: context.account, recipient: context.recipient,
-    buyYes: expected.buyYes, input: BigInt(expected.inputRaw), allowVaultMint: expected.allowVaultMint,
+    unified: expected.unified ?? false, buyYes: expected.buyYes, input: BigInt(expected.inputRaw), allowVaultMint: expected.allowVaultMint,
     deadline: BigInt(expected.deadline), minimumOutput: BigInt(expected.minimumOutputRaw), bookLimitBps: expected.bookLimitBps, routerPath,
   });
+}
+
+function decodeFill(value: unknown): BookFill {
+  const row = record(value, 'Book fill');
+  const venue = row.venue;
+  const orderHash = text(row, 'orderHash', 64);
+  if (venue !== 'orders' && venue !== 'book') throw new Error('Unsupported book fill venue.');
+  if (venue === 'orders' ? !/^[a-f0-9]{64}$/.test(orderHash) : orderHash !== '') throw new Error('Invalid order hash for book fill.');
+  const fill = { venue, orderHash, shares: amount(row, 'sharesRaw'), collateral: amount(row, 'collateralRaw'),
+    priceShares: amount(row, 'priceSharesRaw'), priceCollateral: amount(row, 'priceCollateralRaw') } satisfies BookFill;
+  if (!fill.shares || !fill.collateral || !fill.priceShares || !fill.priceCollateral) throw new Error('Empty book fill quantity or price.');
+  return fill;
+}
+
+function verifyBookFills(route: RouteQuote, fills: BookFill[]): void {
+  const sell = route.action === 'sell';
+  const expected = sell ? 'book,orders,amm' : 'book,orders,vault,amm,mint';
+  if (route.action === 'mint-vault' || route.allocations.map(a => a.venue).join(',') !== expected) throw new Error('Unexpected unified route venues.');
+  const ids = new Set<string>();
+  let last: BookFill | undefined;
+  for (const row of fills) {
+    if (row.orderHash && ids.has(row.orderHash)) throw new Error('Duplicate individual order fill.');
+    ids.add(row.orderHash);
+    const limitDelta = row.priceCollateral * 10000n - row.priceShares * BigInt(route.bookLimitBps);
+    if (!route.bookLimitBps || (sell ? limitDelta < 0n : limitDelta > 0n)) throw new Error('Book fill exceeds the reviewed price limit.');
+    if (last) {
+      const delta = row.priceCollateral * last.priceShares - last.priceCollateral * row.priceShares;
+      if ((sell ? delta > 0n : delta < 0n) || (delta === 0n && last.venue === 'orders' && row.venue === 'book')) {
+        throw new Error('Book fills are not in price priority order.');
+      }
+    }
+    last = row;
+  }
+  for (const venue of ['book', 'orders'] as const) {
+    const allocation = route.allocations.find(a => a.venue === venue)!;
+    const rows = fills.filter(row => row.venue === venue);
+    if (rows.reduce((n, row) => n + row.shares, 0n) !== allocation.shares
+      || rows.reduce((n, row) => n + row.collateral, 0n) !== allocation.collateral) throw new Error('Book fills do not reconcile with venue totals.');
+  }
 }
 
 function decodeAllocation(value: unknown): RouteAllocation {

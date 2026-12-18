@@ -9,6 +9,7 @@ import type { LiveDesk, Review } from './useLive';
 import { amount, Busy, errorText, Notice, Panel } from './primitives';
 import { RouteGraph } from './RouteGraph';
 import { Payout } from './Payout';
+import { OrderForm } from './IndividualOrders';
 import './trade.css';
 
 function initialTradeIntent(): { direction: 'buy' | 'sell'; buyYes: boolean } {
@@ -26,6 +27,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	const [selectedMode, setMode] = useState<'trade' | 'buy-vault'>('trade');
 	const [direction, setDirection] = useState<'buy' | 'sell'>(initial.direction);
 	const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+	const [pooled, setPooled] = useState(false);
 	const [buyYes, setBuyYes] = useState(initial.buyYes);
 	const [size, setSize] = useState('');
 	const [enteredPrice, setPrice] = useState<string | null>(null);
@@ -44,9 +46,12 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	const price = enteredPrice ?? (bookOnly ? '' : '0.50');
 	const sell = mode === 'trade' && direction === 'sell';
 	const limit = bookOnly || (mode === 'trade' && orderType === 'limit');
+	const unified = desk.api?.unifiedOrders === true;
+	const registered = unified && market.fifo?.registered;
+	const individual = limit && registered && !pooled;
 	const held = position ? buyYes ? position.walletYes : position.walletNo : null;
 	const canQuote = !!desk.api && !!desk.account && market.open && !desk.busy;
-	useEffect(() => { request.current++; setQuote(null); setLoading(false); setError(''); }, [mode, direction, limit, buyYes, size, price, bookPrice, includeBook, slippage, recipient, mintFallback, desk.account, desk.revision, market.id]);
+	useEffect(() => { request.current++; setQuote(null); setLoading(false); setError(''); }, [mode, direction, limit, individual, unified, buyYes, size, price, bookPrice, includeBook, slippage, recipient, mintFallback, desk.account, desk.revision, market.id]);
 	useEffect(() => () => { request.current++; }, []);
 	useEffect(() => {
 		if (!intent || lastIntent.current === intent.key) return;
@@ -66,7 +71,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 	function currentBudget() {
 		const gas = desk.manifest?.gas;
 		const key = mode === 'buy-vault' ? 'router.MintAndVaultWithDeadline'
-			: limit ? (sell ? 'orderbook.DepositShares' : 'orderbook.CreateBidPool') : sell ? 'router.SellWithSweep' : 'router.BuyWithPolicy';
+			: limit ? (sell ? 'orderbook.DepositShares' : 'orderbook.CreateBidPool') : unified ? (sell ? 'router.SellUnified' : 'router.BuyUnified') : sell ? 'router.SellWithSweep' : 'router.BuyWithPolicy';
 		return gas?.actions?.[key] ?? gas;
 	}
 	function setMax() {
@@ -158,6 +163,12 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 				{!bookOnly && <div className="live-ticket-mode" role="group" aria-label="Trading mode"><button type="button" aria-pressed={mode === 'trade'} onClick={() => setMode('trade')}>Trade</button><button type="button" aria-pressed={mode === 'buy-vault'} onClick={() => setMode('buy-vault')}>Buy + vault</button></div>}
 				<OutcomeSelector outcome={buyYes ? 'yes' : 'no'} labels={{ yes: 'YES', no: 'NO' }} onChange={side => setBuyYes(side === 'yes')} />
 				{mode === 'buy-vault' && <p className="live-ticket-exposure">Receive {buyYes ? 'YES' : 'NO'} in the recipient’s wallet and own {buyYes ? 'NO' : 'YES'} in their vault. Both outcomes and the cooldown are shown before signing.</p>}
+				{limit && registered && <div className="live-ticket-mode" role="group" aria-label="Limit order type">
+					<button type="button" aria-pressed={!pooled} onClick={() => setPooled(false)}>Individual</button>
+					<button type="button" aria-pressed={pooled} onClick={() => setPooled(true)}>Provide liquidity</button>
+				</div>}
+				{limit && unified && !registered && <p className="live-help">Only pooled liquidity is available. This market is not registered for individual orders.</p>}
+				{individual ? <OrderForm key={`${market.id}:${desk.account}:${sell}:${buyYes}`} desk={desk} market={market} isYes={buyYes} isBid={!sell} walletShares={held} /> : <>
 				{limit && <div className="amount-input live-limit-input"><label htmlFor={`${amountId}-price`}>Limit price</label><input id={`${amountId}-price`} aria-label="Limit price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /><span>GNOT</span></div>}
 				<div className="amount-input"><label htmlFor={amountId}>{sell ? 'Shares' : limit ? 'Escrow' : 'Amount'}</label><input id={amountId} aria-label="Trade amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={size} onChange={e => setSize(e.target.value)} aria-invalid={!!error} /><span>{sell ? (buyYes ? 'YES' : 'NO') : 'GNOT'}</span></div>
 				<QuickAmounts onChoose={quickAmount} disabled={value => !desk.account || (value === 0 && (sell ? held === null : desk.balance === null))} />
@@ -179,7 +190,7 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 					</>}
 				</dl>}
 				<details className="live-ticket-settings"><summary><Settings2 size={15} aria-hidden="true" /><span>Trade settings</span>{!limit && mode === 'trade' && <span className="live-ticket-slippage">{slippage || '—'}% slippage</span>}<ChevronDown size={15} /></summary><div>
-					{!limit && mode === 'trade' && <><label className="live-field">Slippage tolerance · %<input inputMode="decimal" value={slippage} onChange={e => setSlippage(e.target.value)} /></label><label className="live-check"><input type="checkbox" checked={includeBook} onChange={e => setIncludeBook(e.target.checked)} />Include pooled orderbook liquidity</label>{includeBook && <label className="live-field">Book-only {sell ? 'minimum' : 'maximum'} price · GNOT/share<input inputMode="decimal" placeholder={sell ? '0.0001' : '0.9999'} value={bookPrice} onChange={e => setBookPrice(e.target.value)} /><small>The aggregate minimum output protects the whole route.</small></label>}{!sell && <label className="live-check"><input type="checkbox" checked={mintFallback} onChange={e => setMintFallback(e.target.checked)} />Allow mint-and-vault fallback for the remainder</label>}{!sell && mintFallback && <p className="live-help">Unfilled collateral mints a complete set after the other venues: acquired shares go to the wallet, opposite shares to the vault. The router refunds instead near market close or when the mint would leave one vault side more than twice the other.</p>}</>}
+					{!limit && mode === 'trade' && <><label className="live-field">Slippage tolerance · %<input inputMode="decimal" value={slippage} onChange={e => setSlippage(e.target.value)} /></label><label className="live-check"><input type="checkbox" checked={includeBook} onChange={e => setIncludeBook(e.target.checked)} />{unified ? 'Include pooled and individual orders' : 'Include pooled orderbook liquidity'}</label>{includeBook && <label className="live-field">Book-only {sell ? 'minimum' : 'maximum'} price · GNOT/share<input inputMode="decimal" placeholder={sell ? '0.0001' : '0.9999'} value={bookPrice} onChange={e => setBookPrice(e.target.value)} /><small>The aggregate minimum output protects the whole route.</small></label>}{!sell && <label className="live-check"><input type="checkbox" checked={mintFallback} onChange={e => setMintFallback(e.target.checked)} />Allow mint-and-vault fallback for the remainder</label>}{!sell && mintFallback && <p className="live-help">Unfilled collateral mints a complete set after the other venues: acquired shares go to the wallet, opposite shares to the vault. The router refunds instead near market close or when the mint would leave one vault side more than twice the other.</p>}</>}
 					<label className="live-field">Recipient<input placeholder={desk.account || 'Your connected account'} value={recipient} onChange={e => setRecipient(e.target.value)} autoComplete="off" /></label>
 					{!sell && <p className="live-help">Max leaves a buffer for this action’s configured network and storage fees. Final estimates appear before signing.</p>}
 				</div></details>
@@ -187,9 +198,11 @@ export function TradePanel({ desk, market, position, intent }: { desk: LiveDesk;
 				{!market.open && <Notice>This market is closed for new trades. Review settlement and redemption in your portfolio.</Notice>}
 				{!desk.account ? <button className="solid-btn trade-cta" type="button" onClick={() => void desk.connect()}><Wallet size={17} />Connect Adena</button>
 					: !limit && loading ? <Busy>Calculating the route…</Busy>
-					: <button className="solid-btn trade-cta" type="button" disabled={!canQuote || !size} onClick={limit ? reviewLimit : quote ? reviewQuote : () => void getQuote()}>{limit ? 'Review limit order' : quote ? 'Review transaction' : 'Get quote'}<ArrowRight size={16} /></button>}
+					: <button className="solid-btn trade-cta" type="button" disabled={!canQuote || !size} onClick={limit ? reviewLimit : quote ? reviewQuote : () => void getQuote()}>{limit ? registered ? 'Review pooled liquidity' : 'Review limit order' : quote ? 'Review transaction' : 'Get quote'}<ArrowRight size={16} /></button>}
 				{!limit && quote && <button className="reset-link" type="button" onClick={() => void getQuote()}>Refresh quote</button>}
-				<p className="live-ticket-footnote">{limit ? 'Your order joins a shared price level. Manage fills and remaining inventory in Portfolio.' : mode === 'trade' ? mintFallback && !sell ? 'The mint-and-vault fallback mints only the unfilled remainder. Its opposite shares enter the recipient’s vault.' : 'Automatic vault mint is off. Review the quote before signing with Adena.' : 'Vault withdrawals and proceeds claims unlock after the cooldown shown in your review.'}</p>
+				<p className="live-ticket-footnote">{limit ? 'Your liquidity joins a pooled price level. Claim fills and withdraw remaining inventory in Portfolio.' : mode === 'trade' ? mintFallback && !sell ? 'The mint-and-vault fallback mints only the unfilled remainder. Its opposite shares enter the recipient’s vault.' : 'Automatic vault mint is off. Review the quote before signing with Adena.' : 'Vault withdrawals and proceeds claims unlock after the cooldown shown in your review.'}</p>
+				{!limit && mode === 'trade' && unified && includeBook && <p className="live-ticket-footnote">The router checks pooled and individual orders by best price first. Pooled liquidity wins ties. {sell ? 'Remaining shares go to the AMM.' : 'Next it checks the vault, then the AMM.'}</p>}
+				</>}
 			</div>
 		</TradeCard>
 		{!limit && quote && <><Panel className="live-ticket-route"><RouteGraph route={quote} market={market} /></Panel><Panel title="Recipient position preview" className="live-ticket-preview"><div className="live-pad"><Payout route={quote} market={market} gasFee={BigInt(desk.manifest?.gas.feeRaw ?? '0')} /></div></Panel></>}

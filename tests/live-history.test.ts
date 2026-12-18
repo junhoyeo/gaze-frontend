@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { HistoryClient } from '../src/live/history/client';
-import { emptySnapshot, openingLedger, applyBlockAccounting, publicPosition, blockEffects, encodeCheckpoint, decodeCheckpoint, type BlockEffects } from '../src/live/history/accounting';
-import { decodeHistoryTx, transactionHash, realmAddress, decodeHistoryBlock } from '../src/live/history/wire';
+import { newReplayState, replayOwners, replaySnapshot, replayTransactions } from '../src/live/history/replay';
+import { makeSnapshot, emptySnapshot, openingLedger, applyBlockAccounting, publicPosition, blockEffects, encodeCheckpoint, decodeCheckpoint, type BlockEffects } from '../src/live/history/accounting';
+import { decodeIndexedTransaction, decodeHistoryTx, transactionHash, realmAddress, decodeHistoryBlock } from '../src/live/history/wire';
 import { HistoryStore } from '../tools/indexer/store';
 import { historyHandler } from '../tools/indexer/server';
 import type { DeploymentManifest } from '../src/live/core/manifest';
-import type { LiveMarket } from '../src/live/data/types';
+import type { LiveMarket, LivePosition, VaultAccounting } from '../src/live/data/types';
 import type { HistoricalTradePoint, HistoryTransaction } from '../src/live/history/types';
 import { readFileSync } from 'node:fs';
 import { normalizeTxHash } from '../src/live/core/encoding';
@@ -119,6 +120,91 @@ describe('exact cost, custody and proceeds accounting', () => {
     const e = effects(); e.acquisitions.push({ account: A, side: 'yes', quantity: n, cost: n - 1n });
     applyBlockAccounting(new Map([[A, ledger]]), new Map([[A, { ...emptySnapshot(A, ID, '1'), yes: n }]]), e, []);
     expect(decodeCheckpoint<typeof ledger>(encodeCheckpoint(ledger)).yes.quantity).toBe(n);
+  });
+});
+
+describe('individual order custody and executions', () => {
+  const pmrouter = 'gno.land/r/gaze/pmrouter', deployment = { ...manifest, realms: { ...manifest.realms, pmrouter } };
+  const orderHash = 'f'.repeat(64), replacement = 'e'.repeat(64);
+  const order = (type: string, shares: string, collateral: string, extra: Record<string, string> = {}) => ({ packagePath: pmrouter, type,
+    attributes: { owner: B, marketId: ID, orderHash, isBuy: 'true', isYes: 'true', shares, collateral, ...extra } });
+  const transfer = (from: string, to: string, amount: string) => ({ packagePath: manifest.realms.shares, type: 'ShareTransfer', attributes: { version: '1', tokenId: ID, from, to, amount } });
+
+  test('trusted order events index both maker and nested taker and cannot lose market attribution', async () => {
+    const encoded = JSON.parse(readFileSync(new URL('./fixtures/live/native/buy-tx.json', import.meta.url), 'utf8')).result.tx;
+    const taker = await realmAddress('gno.land/r/gaze/test-holder');
+    const fill = order('OrderFilled', '40', '24', { taker, to: A });
+    const decode = (path: string, marketId: string) => decodeIndexedTransaction(encoded, { ResponseBase: { Error: null,
+      Events: [{ '@type': '/tm.Event', pkg_path: path, type: fill.type, attrs: Object.entries({ ...fill.attributes, marketId }).map(([key, value]) => ({ key, value })) }] } }, block('1'), 0, deployment);
+    const entry = await decode(pmrouter, ID);
+    expect(entry.accounts).toContain(B); expect(entry.accounts).toContain(taker); expect(entry.marketIds).toEqual([ID]);
+    expect((await decode(pmrouter + '_other', ID)).actions).toEqual([]);
+    await expect(decode(pmrouter, '')).rejects.toThrow('market identity');
+  });
+
+  test('unified sale counts the receipt once and credits the passive bidder, even after edit, expiry and payout', async () => {
+    const router = await realmAddress(manifest.realms.router), engine = await realmAddress(pmrouter), custody = new Set([router, engine]);
+    const state = newReplayState(), m = { ...market }, seller = openingLedger(emptySnapshot(A, ID, '0'), true), maker = openingLedger(emptySnapshot(B, ID, '0'), true);
+    const ledgers = new Map([[A, seller], [B, maker]]);
+    const step = (height: string, actions: HistoryTransaction['actions']) => {
+      const entry = { ...tx(height), actions };
+      replayTransactions(state, m, [entry], deployment, custody, height, 10n);
+      const e = blockEffects([entry], m, deployment, custody);
+      applyBlockAccounting(ledgers, new Map(replayOwners(state).map(owner => [owner, replaySnapshot(state, ID, owner, height)])), e, [entry]);
+      return e;
+    };
+    state.wallets[A] = { yes: 100n, no: 0n }; seller.yes = { quantity: 100n, cost: 45n }; seller.snapshot.yes = 100n;
+    step('1', [order('OrderPlaced', '100', '60', { caller: B })]);
+    expect(maker.snapshot.collateral).toBe(60n);
+    const receipt = { schemaVersion: 1, kind: 'receipt', action: 'sell', marketId: ID, account: A, recipient: A, buyYes: true, allowVaultMint: false,
+      inputRaw: '50', inputSharesRaw: '50', minimumOutputRaw: '0', collateralOutRaw: '29', desiredSharesRaw: '0', refundRaw: '0', oppositeVaultSharesRaw: '0', returnedYesRaw: '0', returnedNoRaw: '0',
+      deadline: '2000000300', observedHeight: '1', observedAt: '2000000000', bookLimitBps: 5000, feeBps: 30, resolverFeeBps: 0, feesRaw: null, chainFeesExcluded: true,
+      routes: [{ venue: 'book', collateralRaw: '5', sharesRaw: '10' }, { venue: 'orders', collateralRaw: '24', sharesRaw: '40' }, { venue: 'amm', collateralRaw: '0', sharesRaw: '0' }],
+      bookTruncated: false, bookFills: [{ venue: 'orders', orderHash, collateralRaw: '24', sharesRaw: '40', priceSharesRaw: '100', priceCollateralRaw: '60' },
+        { venue: 'book', orderHash: '', collateralRaw: '5', sharesRaw: '10', priceSharesRaw: '10000', priceCollateralRaw: '5000' }] };
+    const routed = { packagePath: manifest.realms.router, type: 'TradeReceipt', attributes: { receipt: JSON.stringify(receipt) } };
+    const fill = order('OrderFilled', '40', '24', { taker: router, to: A });
+    expect(() => blockEffects([{ ...tx(), actions: [routed] }], m, deployment, custody)).toThrow('missing individual maker');
+    expect(() => blockEffects([{ ...tx(), actions: [order('OrderFilled', '40', '23', { taker: router, to: A }), routed] }], m, deployment, custody)).toThrow('differs');
+    const effects = step('2', [transfer(A, router, '50'), transfer(router, engine, '40'), fill, routed]);
+    expect(effects.trades).toHaveLength(1); expect(effects.disposals).toHaveLength(1);
+    expect(seller.realized).toBe(7n); expect(seller.yes).toEqual({ quantity: 50n, cost: 23n });
+    expect(maker.yes).toEqual({ quantity: 40n, cost: 24n }); expect(maker.snapshot.collateral).toBe(36n);
+    step('3', [order('OrderCancelled', '0', '36', { to: B }), order('OrderPlaced', '90', '37', { caller: B, orderHash: replacement }),
+      order('OrderReplaced', '0', '0', { oldOrderHash: orderHash, orderHash: replacement }), order('OrdersPruned', '0', '0')]);
+    expect(maker.snapshot.collateral).toBe(37n); expect(maker.yes.cost).toBe(24n);
+    step('4', [order('OrderCancelled', '0', '37', { to: B, orderHash: replacement }), transfer(engine, B, '40'), order('ProceedsClaimed', '40', '0', { to: B })]);
+    expect(maker.snapshot.collateral).toBe(0n); expect(maker.yes).toEqual({ quantity: 40n, cost: 24n }); expect(maker.realized).toBe(0n); expect(maker.reasons).toEqual([]);
+  });
+
+  test('same-block gifted ask, direct fill, cancellation and claim retain basis and leave no phantom custody', async () => {
+    const engine = await realmAddress(pmrouter), custody = new Set([engine]);
+    const state = newReplayState(), m = { ...market }, giver = openingLedger(emptySnapshot(A, ID, '0'), true), maker = openingLedger(emptySnapshot(B, ID, '0'), true);
+    state.wallets[A] = { yes: 100n, no: 0n }; giver.yes = { quantity: 100n, cost: 40n }; giver.snapshot.yes = 100n;
+    const actions = [transfer(A, engine, '100'), order('OrderPlaced', '100', '60', { caller: A, isBuy: 'false' }),
+      transfer(engine, A, '50'), order('OrderFilled', '50', '30', { taker: A, to: A, isBuy: 'false' }),
+      order('OrderCancelled', '50', '0', { to: B, isBuy: 'false' }), transfer(engine, B, '50'), order('ProceedsClaimed', '0', '30', { to: B, isBuy: 'false' })];
+    const entry = { ...tx(), actions };
+    replayTransactions(state, m, [entry], deployment, custody, '1', 10n);
+    const e = blockEffects([entry], m, deployment, custody);
+    applyBlockAccounting(new Map([[A, giver], [B, maker]]), new Map(replayOwners(state).map(owner => [owner, replaySnapshot(state, ID, owner, '1')])), e, [entry]);
+    // Block-period weighted average: (40 + 30) * 100 / 150 = 46 transferred.
+    expect(giver.yes).toEqual({ quantity: 50n, cost: 24n }); expect(maker.yes).toEqual({ quantity: 50n, cost: 23n });
+    expect(maker.realized).toBe(7n); expect(maker.snapshot.collateral).toBe(0n); expect(maker.reasons).toEqual([]);
+    expect(() => replayTransactions(state, m, [{ ...tx(), actions: [order('OrderFilled', '50', '30', { taker: A, to: A, isBuy: 'false' })] }], deployment, custody, '2', 10n)).toThrow('exceeds observed');
+  });
+
+  test('native snapshots count expired escrow, claimable shares and proceeds but reject incomplete history', () => {
+    const identity = { marketId: ID, account: B, observedHeight: 1n, observedAt: 10n, accountingReason: null, cooldownRemaining: 0n, unlockAt: 0n };
+    const zero = { proceeds: 0n, rewards: 0n, claimable: 0n, accountingComplete: true };
+    const expired = { marketId: ID, account: B, active: true, partialFill: true, fillable: false, expiresAt: 9n, expired: true, priceBps: null, sharesFilled: 22n, collateralFilled: 11n };
+    const position: LivePosition = { ...identity, ...zero, walletYes: 5n, walletNo: 3n, vaultYes: 0n, vaultNo: 0n, claimableProceeds: 0n,
+      pendingYes: 0n, pendingNo: 0n, hasYesDeposit: false, hasNoDeposit: false, hasUnrealizedReward: false, book: [], bookTruncated: false,
+      orders: [{ ...expired, id: orderHash, isYes: true, isBid: false, shares: 51n, collateral: 25n, remaining: 29n, claimable: 11n },
+        { ...expired, id: replacement, isYes: false, isBid: true, shares: 82n, collateral: 41n, remaining: 30n, claimable: 22n }] };
+    const vault: VaultAccounting = { ...identity, ...zero, yes: zero, no: zero };
+    expect(makeSnapshot(position, vault, [])).toMatchObject({ yes: 34n, no: 25n, collateral: 41n });
+    expect(() => makeSnapshot({ ...position, ordersTruncated: true }, vault, [])).toThrow('incomplete');
   });
 });
 

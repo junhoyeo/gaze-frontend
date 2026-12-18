@@ -3,6 +3,7 @@ import { decodeRouteQuote } from '../data/schema';
 import type { LiveMarket, LivePosition, VaultAccounting, BookPosition, RouteQuote } from '../data/types';
 import type { HistoryPosition, HistoryTransaction, HistoricalTradePoint } from './types';
 import { isAddress, raw } from './wire';
+import { orderBucket, orderChange } from './orders';
 
 export type Side = 'yes' | 'no';
 export interface Container { side: Side; bid: boolean; inventory: bigint; pending: bigint }
@@ -48,6 +49,17 @@ export function makeSnapshot(position: LivePosition, vault: VaultAccounting, boo
     snapshot[side] += p.isBid ? p.claimable : p.remaining;
     snapshot.collateral += p.isBid ? p.remaining : p.claimable;
   }
+  if (position.ordersTruncated) throw new Error('Individual order snapshot is incomplete.');
+  const seen = new Set<string>();
+  for (const order of position.orders ?? []) {
+    if (order.marketId !== position.marketId || order.account !== position.account || seen.has(order.id)) throw new Error('Invalid or duplicate individual order in snapshot.');
+    seen.add(order.id);
+    const side = order.isYes ? 'yes' : 'no', bid = order.isBid;
+    const bucket = snapshot.containers[orderBucket(side, bid)] ??= { side, bid, inventory: 0n, pending: 0n };
+    bucket.inventory += order.remaining; bucket.pending += order.claimable;
+    snapshot[side] += bid ? order.claimable : order.remaining;
+    snapshot.collateral += bid ? order.remaining : order.claimable;
+  }
   return snapshot;
 }
 
@@ -74,6 +86,10 @@ export function blockEffects(transactions: HistoryTransaction[], market: LiveMar
   for (const tx of transactions.filter(tx => tx.success && tx.marketIds.includes(market.id))) {
     const receipts: RouteQuote[] = tx.actions.filter(e => e.packagePath === manifest.realms.router && e.type === 'TradeReceipt')
       .map(e => decodeRouteQuote(JSON.parse(e.attributes.receipt ?? '')));
+    if (receipts.some(r => r.kind !== 'receipt')) throw new Error('Execution history cannot use an estimated quote.');
+    const routedOrders = receipts.filter(r => r.marketId === market.id).flatMap(r => (r.bookFills ?? [])
+      .filter(fill => fill.venue === 'orders').map(fill => ({ ...fill, bid: r.action === 'sell', yes: r.buyYes })));
+    let orderIndex = 0;
     for (let receiptIndex = 0; receiptIndex < receipts.length; receiptIndex++) {
       const receipt = receipts[receiptIndex]!; if (receipt.marketId !== market.id) continue;
       const selected = receipt.buyYes ? 'yes' : 'no', opposite = receipt.buyYes ? 'no' : 'yes';
@@ -106,6 +122,32 @@ export function blockEffects(transactions: HistoryTransaction[], market: LiveMar
       const caller = a.caller ?? a.user ?? '', recipient = a.recipient ?? (isAddress(a.to ?? '') ? a.to! : a.user ?? caller);
       const side: Side = a.isYes === 'true' ? 'yes' : 'no';
       const covered = receipts.some(r => r.marketId === market.id) && !external(caller);
+      if (event.packagePath === manifest.realms.pmrouter) {
+        const order = orderChange(event);
+        if (!order) continue;
+        const { owner, bid, inventory, pending, shares, collateral } = order;
+        const flux = getFlux(owner, order.id);
+        if (event.type === 'OrderPlaced') {
+          flux.inventoryIn += inventory;
+          if (!bid) transfer(a.caller!, owner, side, shares);
+        } else if (event.type === 'OrderCancelled') {
+          flux.inventoryOut += inventory;
+          if (!bid) transfer(owner, a.to!, side, shares);
+        } else if (event.type === 'ProceedsClaimed') {
+          flux.pendingOut += pending;
+          if (bid) transfer(owner, a.to!, side, shares);
+        } else if (external(a.taker)) {
+          // A direct FillOrder may share a tx with a routed execution. Its
+          // taker is not covered by the receipt, even for the same market.
+          if (bid) dispose(a.taker, side, shares, collateral);
+          else acquire(a.to!, side, shares, collateral);
+        } else {
+          const fill = routedOrders[orderIndex++];
+          if (!fill || fill.orderHash !== a.orderHash || fill.bid !== bid || fill.yes !== (side === 'yes')
+            || fill.shares !== shares || fill.collateral !== collateral) throw new Error('Individual order fill differs from route receipt.');
+        }
+        continue;
+      }
       if (event.packagePath === manifest.realms.orderbook) {
         const id = `${a.isBid === 'true' ? 'bid' : 'ask'}:${a.poolId ?? a.bidPoolId}`;
         if (['SharesDeposited', 'SharesWithdrawn', 'ProceedsClaimed', 'BidPoolCreated', 'BidSharesClaimed', 'BidCollateralWithdrawn', 'PositionMigrated', 'MintAndPool'].includes(event.type) && (!a.poolId || !a.isYes)) {
@@ -158,6 +200,7 @@ export function blockEffects(transactions: HistoryTransaction[], market: LiveMar
         }
       }
     }
+    if (orderIndex !== routedOrders.length) throw new Error('Route receipt is missing individual maker fill events.');
   }
   return result;
 }

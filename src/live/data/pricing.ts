@@ -1,5 +1,5 @@
 import { formatUnits } from '../core/amounts';
-import type { LiveMarket, LivePosition, OutcomeValue, PayoutPreview, RoutePercentage, RouteQuote, Venue } from './types';
+import type { BookLevel, LiveMarket, LivePosition, OutcomeValue, PayoutPreview, RoutePercentage, RouteQuote, Venue } from './types';
 
 const BPS = 10_000n;
 const VENUES: Venue[] = ['book', 'vault', 'amm', 'mint'];
@@ -33,7 +33,8 @@ export function routePercentages(quote: RouteQuote): RoutePercentage[] {
   if (quote.action === 'sell') return [];
   const input = quote.inputCollateral;
   if (input <= 0n) throw new Error('A buy route requires a positive collateral input.');
-  const amounts = VENUES.map(venue => ({ venue, amount: quote.allocations.filter(row => row.venue === venue).reduce((sum, row) => sum + row.collateral, 0n) }));
+  const venues: Venue[] = quote.bookFills ? ['book', 'orders', 'vault', 'amm', 'mint'] : VENUES;
+  const amounts = venues.map(venue => ({ venue, amount: quote.allocations.filter(row => row.venue === venue).reduce((sum, row) => sum + row.collateral, 0n) }));
   const entries: Array<{ venue: Venue | 'refund'; amount: bigint; quotient: bigint; remainder: bigint; order: number }> = [
     ...amounts, { venue: 'refund' as const, amount: quote.refund },
   ].map((row, order) => ({ ...row, quotient: row.amount * BPS / input, remainder: row.amount * BPS % input, order }));
@@ -94,9 +95,22 @@ export function maxSpendable(balance: bigint, gasFee: bigint, maxDepositPerMessa
   return available > 0n ? available : 0n;
 }
 
+/**
+ * Lowest ask across pooled and individual books. Pooled prices are exact. The depth view floors
+ * individual prices to whole basis points, so an individual ask that beats every pooled ask is
+ * only indicative: the true price is within one basis point above the displayed one.
+ */
+export function bestAsk(market: LiveMarket, side: 'yes' | 'no'): { priceBps: number; indicative: boolean } | null {
+  const lowest = (levels: BookLevel[]) => levels.reduce<number | null>((best, level) => best === null || level.priceBps < best ? level.priceBps : best, null);
+  const pooled = lowest(market.book[side].asks), individual = lowest(market.fifo?.[side].asks ?? []);
+  if (individual !== null && (pooled === null || individual < pooled)) return { priceBps: individual, indicative: true };
+  return pooled === null ? null : { priceBps: pooled, indicative: false };
+}
+
 export function hasPosition(position: LivePosition): boolean {
   return position.walletYes > 0n || position.walletNo > 0n || position.vaultYes > 0n || position.vaultNo > 0n
     || position.claimable > 0n || position.hasYesDeposit || position.hasNoDeposit || position.hasUnrealizedReward
+    || !!position.ordersTruncated || !!position.orders?.some(order => order.remaining > 0n || order.claimable > 0n)
     || position.book.some(order => order.units > 0n || order.remaining > 0n || order.claimable > 0n);
 }
 

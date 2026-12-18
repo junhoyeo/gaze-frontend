@@ -1,11 +1,11 @@
 import { int64Amount } from '../core/amounts';
 import { assertGnoAddress, gnoString, record } from '../core/encoding';
-import type { DeploymentManifest } from '../core/manifest';
+import { unifiedOrders, verifyFrontendAbi, type DeploymentManifest } from '../core/manifest';
 import { bookLimit, deadline, marketId } from './actions';
 import { hasPosition } from './pricing';
-import { decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote, decodeVaultAccounting, decodeBookPositionPage } from './schema';
+import { decodeOrderDepth, decodeOrderPage, decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote, decodeVaultAccounting, decodeBookPositionPage } from './schema';
 import type {
-  BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
+  IndividualOrder, OrderPage, OrderSnapshot, BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
   PortfolioPage, RouteQuote, SellQuoteRequest, VaultAccounting, BookPositionPage,
 } from './types';
 
@@ -25,32 +25,95 @@ export class LiveApi {
 
   async version(): Promise<void> {
     const result = record(await this.read('FrontendVersionJSON()'), 'Frontend ABI');
-    if (result.schemaVersion !== 1 || result.abi !== 'gauge-live-v1' || result.chainId !== this.manifest.chainId
-      || result.coinDenom !== this.manifest.coinDenom || result.shareDecimals !== this.manifest.shareDecimals) {
-      throw new Error('The node does not match the configured Live deployment ABI, chain, or share scale.');
-    }
+    verifyFrontendAbi(this.manifest, result);
   }
+
+  get unifiedOrders(): boolean { return unifiedOrders(this.manifest); }
 
   async markets(start = 0, count = 20, height?: string): Promise<MarketPage> {
     pageBounds(start, count);
     const page = decodeMarketPage(await this.read(`FrontendMarketsJSON(${start}, ${count})`, height));
     if (page.offset !== start || page.count > count) throw new Error('Market pagination response does not match the requested window.');
+    // Book-only directory cards display the best indicative ask, not a pool spot.
+    if (this.unifiedOrders) await mapBounded(page.markets.filter(market => !market.bootstrapped), 4, market => this.addDepth(market, height));
     return page;
+  }
+
+  private async addDepth(market: LiveMarket, height?: string): Promise<void> {
+    market.fifo = decodeOrderDepth(await this.readOrders(`FrontendDepthJSON(${gnoString(market.id)})`, height), market.id);
   }
 
   async market(id: string, height?: string): Promise<LiveMarket> {
     const expected = marketId(id);
     const result = decodeMarket(await this.read(`FrontendMarketJSON(${gnoString(expected)})`, height));
     if (result.id !== expected) throw new Error('Market view returned another market.');
+    if (this.unifiedOrders) await this.addDepth(result, height);
+    return result;
+  }
+
+  private async readPosition(expected: string, account: string, height?: string): Promise<LivePosition> {
+    const result = decodePosition(await this.read(`FrontendPositionJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
+    if (result.marketId !== expected || result.account !== account) throw new Error('Position view returned a different owner or market.');
     return result;
   }
 
   async position(id: string, account: string, height?: string): Promise<LivePosition> {
     const expected = marketId(id);
     assertGnoAddress(account);
-    const result = decodePosition(await this.read(`FrontendPositionJSON(${gnoString(expected)}, address(${gnoString(account)}))`, height));
-    if (result.marketId !== expected || result.account !== account) throw new Error('Position view returned a different owner or market.');
+    const result = await this.readPosition(expected, account, height);
+    if (this.unifiedOrders) {
+      const snapshot = await this.allOrders(account, expected, height);
+      result.orders = snapshot.orders;
+      result.ordersTruncated = !snapshot.complete;
+    }
     return result;
+  }
+
+  /** Wallet outcome shares only, for checking an order edit without paging the order history. */
+  async walletShares(id: string, account: string, height?: string): Promise<{ yes: bigint; no: bigint }> {
+    const position = await this.readPosition(marketId(id), assertGnoAddress(account), height);
+    return { yes: position.walletYes, no: position.walletNo };
+  }
+
+  async orders(account: string, offset = 0, count = 100, market = '', height?: string): Promise<OrderPage> {
+    assertGnoAddress(account);
+    if (market !== '') marketId(market);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(count) || count < 1 || count > 100) throw new Error('Invalid order page window.');
+    const expression = `FrontendOrdersJSON(address(${gnoString(account)}), ${gnoString(market)}, ${offset}, ${count})`;
+    return decodeOrderPage(await this.readOrders(expression, height), account, market, offset, count);
+  }
+
+  /**
+   * Read every individual order of one market, newest first, including closed history. Escrow and
+   * claims can sit on any row and the order of rows says nothing about them, so no page can be
+   * skipped; the page budget is a hard bound and an exhausted budget reports an incomplete read.
+   * The list only grows, so a new order shifts later rows to higher offsets: rows are keyed by
+   * hash, and a changed total restarts the read from the newest page (at most three attempts).
+   */
+  async allOrders(account: string, market: string, height?: string, maxPages = 10): Promise<OrderSnapshot> {
+    if (!Number.isSafeInteger(maxPages) || maxPages < 1) throw new Error('Invalid order page budget.');
+    let last: OrderSnapshot = { orders: [], complete: false, reads: [] };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rows = new Map<string, IndividualOrder>(), reads: OrderSnapshot['reads'] = [];
+      let offset = 0, total: number | null = null, finished = false, moved = false;
+      for (let index = 0; index < maxPages && !finished && !moved; index++) {
+        const page = await this.orders(account, offset, 100, market, height);
+        reads.push({ observedHeight: page.observedHeight, observedAt: page.observedAt });
+        moved = total !== null && page.total !== total;
+        if (moved) break;
+        total = page.total;
+        for (const order of page.orders) rows.set(order.id, order);
+        if (page.nextOffset === null) finished = true; else offset = page.nextOffset;
+      }
+      last = { orders: [...rows.values()], complete: finished && rows.size === total, reads };
+      if (!moved) return last;
+    }
+    return last;
+  }
+
+  private readOrders(expression: string, height?: string): Promise<unknown> {
+    if (!this.unifiedOrders) throw new Error('This deployment has not verified individual order support.');
+    return this.rpc.evaluateJSON(this.manifest.realms.pmrouter!, expression, height);
   }
 
   async vaultAccounting(id: string, account: string, height?: string): Promise<VaultAccounting> {
@@ -84,7 +147,7 @@ export class LiveApi {
     return {
       positions: rows.filter(row => hasPosition(row.position)),
       scannedMarkets: page.count, totalMarkets: page.total, nextOffset: page.nextOffset,
-      bookTruncated: rows.some(row => row.position.bookTruncated), costBasis: null,
+      bookTruncated: rows.some(row => row.position.bookTruncated || row.position.ordersTruncated), costBasis: null,
     };
   }
 
@@ -97,8 +160,9 @@ export class LiveApi {
     const recipient = assertGnoAddress(request.recipient ?? account);
     const allowVaultMint = request.allowVaultMint ?? false;
     const expectedId = marketId(request.marketId);
-    const expression = `QuoteBuyWithPolicyJSON(${gnoString(expectedId)}, ${nativeBool(request.buyYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${nativeBool(allowVaultMint)}, ${deadline(request.deadline)})`;
+    const expression = `${this.unifiedOrders ? 'QuoteBuyUnifiedJSON' : 'QuoteBuyWithPolicyJSON'}(${gnoString(expectedId)}, ${nativeBool(request.buyYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${nativeBool(allowVaultMint)}, ${deadline(request.deadline)})`;
     const quote = decodeRouteQuote(await this.read(expression, height));
+    if (this.unifiedOrders !== !!quote.bookFills) throw new Error('Unexpected buy route ABI.');
     bindQuote(quote, { action: 'buy', marketId: expectedId, account, recipient, buyYes: request.buyYes, input: request.input, allowVaultMint, deadline: request.deadline, bookLimitBps: request.bookLimitBps });
     return quote;
   }
@@ -117,8 +181,9 @@ export class LiveApi {
     const account = assertGnoAddress(request.account);
     const recipient = assertGnoAddress(request.recipient ?? account);
     const expectedId = marketId(request.marketId);
-    const expression = `QuoteSellWithPolicyJSON(${gnoString(expectedId)}, ${nativeBool(request.sellYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${deadline(request.deadline)})`;
+    const expression = `${this.unifiedOrders ? 'QuoteSellUnifiedJSON' : 'QuoteSellWithPolicyJSON'}(${gnoString(expectedId)}, ${nativeBool(request.sellYes)}, ${int64Amount(request.input)}, ${bookLimit(request.bookLimitBps)}, address(${gnoString(account)}), address(${gnoString(recipient)}), ${deadline(request.deadline)})`;
     const quote = decodeRouteQuote(await this.read(expression, height));
+    if (this.unifiedOrders !== !!quote.bookFills) throw new Error('Unexpected sale route ABI.');
     bindQuote(quote, { action: 'sell', marketId: expectedId, account, recipient, buyYes: request.sellYes, input: request.input, allowVaultMint: false, deadline: request.deadline, bookLimitBps: request.bookLimitBps });
     return quote;
   }

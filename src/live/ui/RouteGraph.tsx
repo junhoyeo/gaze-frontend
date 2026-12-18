@@ -1,9 +1,9 @@
 import { LockKeyhole, Wallet } from 'lucide-react';
 import type { LiveMarket, RouteQuote } from '../data/types';
-import { routePercentages } from '../data/pricing';
+import { formatRatio, routePercentages } from '../data/pricing';
 import { amount, timestamp } from './primitives';
 
-const venueNames = { book: 'Pooled orderbook', vault: 'Vault inventory', amm: 'AMM', mint: 'Complete-set mint' };
+const venueNames = { book: 'Pooled orderbook', orders: 'Individual orders', vault: 'Vault inventory', amm: 'AMM', mint: 'Complete-set mint' };
 const vaultBadgeTitle = 'Vault deposits accrue share-time while the market trades. Sale proceeds and funded rewards unlock after the cooldown shown here.';
 
 /** Every branch is decoded from one quote or one actual execution receipt. */
@@ -48,6 +48,15 @@ export function RouteGraph({ route, market }: { route: RouteQuote; market?: Live
 			{!sale && route.refund > 0n && <div className="live-route-node live-route-refund"><div className="live-route-node-title"><strong>Refund</strong><span>{allocationPercent('refund').toFixed(2)}%</span></div><p>{amount(route.refund, 'GNOT')} returned to the caller</p></div>}
 			{sale && (route.returnedYes! > 0n || route.returnedNo! > 0n) && <div className="live-route-node live-route-refund"><div className="live-route-node-title"><strong>Unmerged shares returned</strong><span>{percent(selectedReturn).toFixed(2)}% of input</span></div><p>{amount(route.returnedYes, 'YES')} and {amount(route.returnedNo, 'NO')} returned to the caller.</p></div>}
 		</div>
+		{!!route.bookFills?.length && <details className="live-route-footnote live-fill-list">
+			<summary>Book fills in price order ({route.bookFills.length})</summary>
+			<ol>{route.bookFills.map((fill, index) => <li key={index}>
+				<strong>{fill.venue === 'orders' ? 'Individual' : 'Pooled'} · {amount(fill.shares, selectedName)} for {amount(fill.collateral, 'GNOT')}</strong>
+				<span>Limit ≈ {formatRatio(fill.priceCollateral, fill.priceShares, 6)} GNOT/share ({fill.priceCollateral.toString()}/{fill.priceShares.toString()})</span>
+				{fill.orderHash && <code>{fill.orderHash}</code>}
+			</li>)}</ol>
+		</details>}
+		{route.bookTruncated && <p className="live-route-footnote">The router stopped before checking all orders. Expired listings can block later prices. Prune expired listings in gnoweb or request a smaller quote.</p>}
 		{route.unavailableReasons.length > 0 && <details className="live-route-footnote"><summary>Route availability</summary>{route.unavailableReasons.map((r,i) => <p key={i}>{venueNames[r.venue]}: {r.reason}</p>)}</details>}
 		<p className="live-route-footnote">{sale ? 'A sale can return unmerged shares. Both outcome balances are read again after execution.' : 'Percentages use the original input, including refunds. Routes execute in protocol priority order. Gas and storage charges are separate.'}</p>
 	</section>;

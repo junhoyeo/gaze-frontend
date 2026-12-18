@@ -77,6 +77,10 @@
 .live-route-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 15px 0 22px; background: #202128; }
 .live-route-segment { min-width: 1px; }
 .live-route-book { --venue: #56e8c3; }
+.live-route-orders { --venue: #ffbc79; }
+.live-fill-list ol { list-style: decimal; padding-left: 20px; }
+.live-fill-list li { margin-top: 10px; overflow-wrap: anywhere; color: var(--muted); }
+.live-fill-list strong, .live-fill-list code { display: block; color: var(--ink); }
 .live-route-vault { --venue: #bfa9ff; }
 .live-route-amm { --venue: #84b8ff; }
 .live-route-mint { --venue: #e8ef70; }
@@ -210,7 +214,19 @@
 .live-depth-head,.live-depth-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .live-depth-head { color: var(--muted); font-size: 11px; margin-bottom: 8px; padding-inline: 10px; }
 .live-depth-row { position: relative; min-height: 36px; padding: 8px 10px; font-size: 13px; isolation: isolate; overflow: hidden; }
-.live-depth-row > strong { font-weight: 500; }
+.live-depth-row > strong { font-weight: 500; overflow-wrap: anywhere; }
+.live-depth-row small { display: block; margin-top: 3px; color: var(--muted); }
+.live-order-card code { overflow-wrap: anywhere; }
+.live-order-card .live-price-line { flex-wrap: wrap; gap: 6px 12px; }
+.live-order-card .live-price-line strong { text-align: left; }
+.live-order-card .live-price-line span { overflow-wrap: anywhere; }
+.live-order-card .live-actions:empty { display: none; }
+.live-individual-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-block: 16px; }
+.live-individual-form .live-field input { min-width: 0; }
+.live-individual-form .reset-link, .live-individual-form .trade-cta, .live-individual-form .summary { margin: 0; }
+.live-individual-form .reset-link { margin-block: -10px; justify-content: flex-start; align-items: center; font-size: 13px; }
+.live-individual-form .live-help { margin: 0; }
+.live-order-card .live-individual-form { max-width: 420px; }
 .live-depth-bar { position: absolute; inset: 2px 0 2px auto; z-index: -1; border-radius: 3px; }
 .live-depth-bids .live-depth-bar { background: #56e8c312; }
 .live-depth-bids .live-depth-row > span:not(.live-depth-bar) { color: var(--yes); }
