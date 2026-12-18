@@ -213,7 +213,10 @@ async function checkMainnetMarkets(node: LiveNodeFixture) {
   assert.equal(await page.locator('.event-head img').count(), 0);
   assert.equal(await rules.count(), 0);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('gaze.test.wallet.accessed')), null);
-  report.checks.push('Mock Mainnet directory and details: manual Gaze rules, three exact Polygon source bindings and untrusted copies without curated treatment');
+  await page.goto(`${origin}/app/live/market/?id=${'e'.repeat(64)}&network=mainnet`); await ready();
+  await page.getByRole('heading', { name: 'Market not found on this network' }).waitFor();
+  assert.equal(await page.getByText('Stacktrace').count(), 0);
+  report.checks.push('Mock Mainnet directory and details: manual Gaze rules, three exact Polygon source bindings, untrusted copies without curated treatment and a clean not-found page');
 }
 
 async function checkNetworkSwitching() {

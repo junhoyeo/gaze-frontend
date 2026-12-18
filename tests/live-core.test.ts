@@ -249,6 +249,12 @@ describe('deployment and RPC', () => {
     const rpc = new RpcClient(manifest().rpcUrl, mockFetch(() => ({ response: { ResponseBase: { Error: { '@type': '/vm.InvalidExprError' }, Log: 'expression failed' } } })));
     await expect(rpc.evaluate(manifest().realms.router, 'Bad()')).rejects.toThrow('expression failed');
   });
+  test('reports a contract panic without the VM stack trace', async () => {
+    const log = '--= Error =--\nData: errors.FmtError{}\nMsg Traces:\n    0  errors.go:103 - VM panic: gaze: NOT_FOUND market not found\nStacktrace:\npanic: gaze: NOT_FOUND market not found\nFail at errors.gno:56';
+    const rpc = new RpcClient(manifest().rpcUrl, mockFetch(() => ({ response: { ResponseBase: { Error: { '@type': '/abci.StringError', value: 'gaze: NOT_FOUND market not found' }, Log: log } } })));
+    const error = await rpc.evaluate(manifest().realms.router, 'FrontendMarketJSON("x")').catch((e: Error) => e);
+    expect((error as Error).message).toBe('gaze: NOT_FOUND market not found');
+  });
   test('does not misreport a transport or RPC error as a zero balance', async () => {
     const rpc = new RpcClient(manifest().rpcUrl, (async (_url: unknown, init?: RequestInit) => {
       const request = JSON.parse(String(init?.body));

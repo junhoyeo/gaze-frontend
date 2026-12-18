@@ -237,6 +237,7 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 		}).catch(e => { if (valid) setError(errorText(e)); }).finally(() => { if (valid) setLoading(false); });
 		return () => { valid = false; };
 	}, [id, desk.api, desk.account, desk.revision]);
+	if (/\bNOT_FOUND market not found\b/.test(error)) return <Panel><Empty title="Market not found on this network"><p>This ID is not a market on {desk.manifest?.label ?? 'the selected network'}. It may belong to another network.</p><a className="live-btn primary" href={liveHref('/app/live/markets/')}>Browse markets</a></Empty></Panel>;
 	if (error) return <Notice error>{error}</Notice>;
 	if (loading && !market) return <Busy />;
 	if (!market) return <Panel><Empty title="Choose a live market"><p>Open a market from the current deployment’s market list.</p><a className="live-btn primary" href={liveHref('/app/live/markets/')}>Browse markets</a></Empty></Panel>;

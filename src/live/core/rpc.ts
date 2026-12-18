@@ -313,7 +313,10 @@ function executionError(base: Record<string, unknown>): string | undefined {
   if (!('Error' in base)) throw new RpcError('The node omitted its execution error field.', 'format');
   if (base.Error == null) return undefined;
   const error = typeof base.Error === 'string' ? base.Error : JSON.stringify(base.Error);
-  return typeof base.Log === 'string' && base.Log ? base.Log : error || 'Chain execution failed.';
+  if (typeof base.Log !== 'string' || !base.Log) return error || 'Chain execution failed.';
+  // Gno logs carry a full VM stack trace. Keep only the contract's own message.
+  const panic = /VM panic:\s*([^\n]+)/.exec(base.Log)?.[1];
+  return (panic ?? base.Log).slice(0, 500);
 }
 
 function wireInteger(value: unknown, label: string): string {

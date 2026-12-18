@@ -134,7 +134,8 @@ export class LiveNodeFixture {
       return envelope(this.abciData(JSON.stringify([{ T: { '@type': '/gno.PrimitiveType', value: '16' }, V: { '@type': '/gno.StringValue', value: JSON.stringify(value) } }])));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.errors.push(message);
+      // The contract's own not-found answer is an expected reply, not a fixture gap.
+      if (!message.startsWith('gaze: NOT_FOUND')) this.errors.push(message);
       return envelope({ response: { ResponseBase: { Error: { '@type': '/test.QueryError', message }, Log: message }, Height: this.height.toString() } });
     }
   }
@@ -229,7 +230,7 @@ export class LiveNodeFixture {
       case 'FrontendMarketJSON': {
         if (this.deployment?.chainId === 'gnoland-1') {
           const row = this.mainnetMarkets.find(row => row.id === args[0]);
-          if (!row) throw new Error('Unknown mainnet test market');
+          if (!row) throw new Error('gaze: NOT_FOUND market not found');
           return this.market(row);
         }
         if (args[0] !== LIVE_MARKET) throw new Error('Unknown test market');
