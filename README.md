@@ -8,9 +8,15 @@ For the on-chain code, see [junhoyeo/gaze](https://github.com/junhoyeo/gaze), wh
 
 ## Mainnet deployment (`gnoland-1`)
 
-The [Gaze v3 markets realm](https://gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets) is **not yet live**. Activation is pending. [Check submission status on GPAS](https://gpas.gno.land/?path=gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets).
+Mainnet deployment link: [https://gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets](https://gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets)
 
-Realm path: `gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets`
+Mainnet realm or package path: `gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/markets`
+
+Submitted on gnoland-1 at [block 2,359,046](https://rpc.gno.land/tx?hash=0x1a4db0faccc7efb73cc98d1e9cf331e83a3994a59858f709e663a991ef9b921b&prove=false).
+
+### Final submission update · Dec 18
+
+We merged [unified order execution](https://github.com/junhoyeo/gaze/pull/7). The new router compares prices across shared liquidity pools and individual limit orders, then can fill a single trade from both. Traders can also [place, replace, and cancel their own limit orders](https://github.com/junhoyeo/gazeprotocol-frontend/pull/31). The new [Gnoweb interface](https://github.com/junhoyeo/gaze/pull/6) adds market and portfolio views and lets users review transactions before signing with Adena.
 
 ## Website
 
