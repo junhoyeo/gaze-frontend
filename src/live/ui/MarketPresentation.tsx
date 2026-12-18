@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import { ChartNoAxesCombined } from 'lucide-react';
-import { assertMainnetManifest } from '../core/mainnet';
+import { assertMainnetManifest, MAINNET_PAYOUT_RESOLVER } from '../core/mainnet';
+import type { RpcClient } from '../core/rpc';
+import { payoutStatusText, readPayoutCondition } from '../data/payout';
 import type { LiveMarket } from '../data/types';
 import type { DeploymentManifest } from '../core/manifest';
-import { External } from './primitives';
+import { errorText, External } from './primitives';
 
 type Identity = Pick<LiveMarket, 'id' | 'title' | 'creator' | 'resolver' | 'closeTime' | 'open'>;
 type MarketIdentity = { manifest: DeploymentManifest | null; market: Identity };
@@ -91,7 +94,20 @@ export function MarketMark({ manifest, market }: MarketIdentity) {
 	return <span className="thumb mint"><ChartNoAxesCombined aria-hidden="true" /></span>;
 }
 
-export function MarketResolution({ manifest, market }: MarketIdentity) {
+/** Live proof state of a routed Polygon payout market. Metadata alone never implies settlement. */
+function PayoutStatus({ rpc, manifest, marketId }: { rpc: Pick<RpcClient, 'evaluate'>; manifest: DeploymentManifest; marketId: string }) {
+	const [text, setText] = useState('Reading the Polygon payout binding…');
+	const [failed, setFailed] = useState(false);
+	useEffect(() => {
+		let valid = true; setFailed(false);
+		void readPayoutCondition(rpc, manifest, marketId).then(next => { if (valid) setText(payoutStatusText(next)); })
+			.catch(reason => { if (valid) { setFailed(true); setText('Payout status unavailable: ' + errorText(reason)); } });
+		return () => { valid = false; };
+	}, [rpc, manifest, marketId]);
+	return <p className={'live-payout-status' + (failed ? ' live-error' : '')} role="status"><strong>Payout status</strong> {text}</p>;
+}
+
+export function MarketResolution({ manifest, market, rpc }: MarketIdentity & { rpc?: Pick<RpcClient, 'evaluate'> | null }) {
 	const marketId = market.id;
 	const terms = mainnetMatch(manifest, market);
 	if (terms && !terms.condition) return <section className="live-market-section">
@@ -104,10 +120,11 @@ export function MarketResolution({ manifest, market }: MarketIdentity) {
 	if (terms?.condition) return <section className="live-market-section">
 		<h2>Resolution rules</h2>
 		<p>{terms.rule}</p>
+		{rpc && manifest && <PayoutStatus rpc={rpc} manifest={manifest} marketId={marketId} />}
 		<p className="live-help">Gaze trading closes {new Date(Number(terms.close) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC at the latest. This cutoff does not change the source deadline.</p>
 		<p>Only a full YES payout on Polygon counts as YES. A split payout counts as NO. Once a reported payout is proven on Gno, the market closes and settles at once, even before the cutoff. Without a reported payout, settlement stays pending.</p>
 		<p className="live-help">Proofs are checked against Polygon block headers that two of three registered signers attest. The Gaze team holds all three signing keys.</p>
-		<p className="detail-caption"><External href={terms.url}>Polymarket question</External> · <External href={`https://gno.land/r/${team}/gaze/v3/payoutresolver:${marketId}`}>Check on-chain terms</External></p>
+		<p className="detail-caption"><External href={terms.url}>Polymarket question</External> · <External href={`https://${MAINNET_PAYOUT_RESOLVER}:${marketId}`}>Check on-chain terms</External></p>
 		<p className="photo-credit">Photo: <a href="/markets/credits.txt" className="live-link">{terms.credit}</a></p>
 		<details className="live-help"><summary>Polygon condition ID</summary><code style={{ overflowWrap: 'anywhere' }}>{terms.condition}</code><p>Minimum Polygon block: {terms.minimum}. The resolver page shows the recorded threshold and the settlement block.</p></details>
 	</section>;

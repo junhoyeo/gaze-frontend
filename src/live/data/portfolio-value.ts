@@ -6,7 +6,8 @@ import type { PortfolioEntry } from './types';
  * before presenting account totals; reserved/claimable reflect this preview.
  */
 export function valueLivePosition({ market, position }: Pick<PortfolioEntry, 'market' | 'position'>) {
-	let yes = position.walletYes + position.vaultYes, no = position.walletNo + position.vaultNo;
+	// LP tokens count as their pro-rata pool shares.
+	let yes = position.walletYes + position.vaultYes + (position.liquidity?.yes ?? 0n), no = position.walletNo + position.vaultNo + (position.liquidity?.no ?? 0n);
 	let reserved = 0n, claimable = position.claimable;
 	for (const order of [...position.book, ...position.orders ?? []]) {
 		const shares = order.isBid ? order.claimable : order.remaining;

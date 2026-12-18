@@ -34,6 +34,9 @@ export function assertMainnetManifest(manifest: DeploymentManifest): void {
   }
 }
 
+/** Outside the pinned manifest: read-only payout bindings of the Polygon markets. */
+export const MAINNET_PAYOUT_RESOLVER = ROOT + 'payoutresolver';
+
 export class MainnetPendingError extends Error {
   constructor(readonly realm: string) {
     super(`Mainnet is waiting for package approval (${realm}).`);

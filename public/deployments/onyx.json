@@ -74,6 +74,16 @@
         "feeRaw": "125000",
         "maxDepositRaw": "500000"
       },
+      "router.ProvideLiquidity": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "5000000"
+      },
+      "pamm.RemoveLiquidityToCollateral": {
+        "wanted": "250000000",
+        "feeRaw": "250000",
+        "maxDepositRaw": "1000000"
+      },
       "pamm.Claim": {
         "wanted": "125000000",
         "feeRaw": "125000",

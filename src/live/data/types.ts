@@ -146,6 +146,8 @@ export interface LivePosition {
   book: BookPosition[];
   orders?: IndividualOrder[];
   ordersTruncated?: boolean;
+  /** AMM LP holdings, attached by the portfolio scan for bootstrapped markets. */
+  liquidity?: LiquidityPosition;
   bookTruncated: boolean;
   observedHeight: bigint;
   observedAt: bigint;
@@ -168,6 +170,32 @@ export interface VaultAccounting extends VaultAccountingSide {
   unlockAt: bigint;
   observedHeight: bigint;
   observedAt: bigint;
+}
+
+/** One account's AMM LP tokens with the pool snapshot used to value them. */
+export interface LiquidityPosition {
+  marketId: string;
+  feeId: string;
+  poolId: string;
+  /** True when YES is token0 of the canonical pool pair. */
+  yesIs0: boolean;
+  lpBalance: bigint;
+  lpSupply: bigint;
+  reserveYes: bigint;
+  reserveNo: bigint;
+  /** Pro-rata pool shares behind the LP balance, rounded down as the pool does. */
+  yes: bigint;
+  no: bigint;
+}
+
+export interface PayoutCondition {
+  registered: boolean;
+  blockNumberMin: bigint;
+  blockNumber: bigint;
+  numerator: string;
+  denominator: string;
+  settled: boolean;
+  outcome: boolean;
 }
 
 export interface PortfolioEntry {

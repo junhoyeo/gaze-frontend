@@ -107,11 +107,18 @@ export function bestAsk(market: LiveMarket, side: 'yes' | 'no'): { priceBps: num
   return pooled === null ? null : { priceBps: pooled, indicative: false };
 }
 
+/** One status vocabulary for the directory, market page and portfolio. */
+export function marketStatus(market: Pick<LiveMarket, 'resolved' | 'outcome' | 'open'>): string {
+  if (market.resolved) return market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}`;
+  return market.open ? 'Trading open' : 'Awaiting resolution';
+}
+
 export function hasPosition(position: LivePosition): boolean {
   return position.walletYes > 0n || position.walletNo > 0n || position.vaultYes > 0n || position.vaultNo > 0n
     || position.claimable > 0n || position.hasYesDeposit || position.hasNoDeposit || position.hasUnrealizedReward
     || !!position.ordersTruncated || !!position.orders?.some(order => order.remaining > 0n || order.claimable > 0n)
-    || position.book.some(order => order.units > 0n || order.remaining > 0n || order.claimable > 0n);
+    || position.book.some(order => order.units > 0n || order.remaining > 0n || order.claimable > 0n)
+    || (position.liquidity?.lpBalance ?? 0n) > 0n;
 }
 
 /** Unfilled bid size is conditional; it is never an acquired wallet balance. */

@@ -5,7 +5,7 @@ import { AppArt } from '../../app/AppArt';
 import { parseUnits } from '../core/amounts';
 import type { MsgCall } from '../core/messages';
 import * as actions from '../data/actions';
-import { outcomeValues } from '../data/pricing';
+import { formatBps, marketStatus, outcomeValues } from '../data/pricing';
 import { valueLivePosition } from '../data/portfolio-value';
 import type { BookPosition, LiveMarket, LivePosition, PortfolioEntry, VaultAccounting } from '../data/types';
 import type { LiveDesk } from './useLive';
@@ -14,14 +14,18 @@ import { WalletPrompt } from './WalletPrompt';
 import { marketQuestion, MarketMark } from './MarketPresentation';
 import { PositionPerformance } from './History';
 import { IndividualOrders } from './IndividualOrders';
+import { LiquidityPanel } from './Liquidity';
 import './positions.css';
 
 export function PositionPanel({ desk, market, position }: { desk: LiveDesk; market: LiveMarket; position: LivePosition }) {
-	const [selectedTab, setTab] = useState<'wallet' | 'vault' | 'orders' | 'lifecycle'>('wallet');
+	const [selectedTab, setTab] = useState<'wallet' | 'vault' | 'liquidity' | 'orders' | 'lifecycle'>('wallet');
 	const bookOnly = market.bootstrapped === false;
-	const tab = bookOnly && selectedTab === 'vault' ? 'wallet' : selectedTab;
+	const tab = bookOnly && (selectedTab === 'vault' || selectedTab === 'liquidity') ? 'wallet' : selectedTab;
 	const [action, setAction] = useState('deposit-yes');
 	const [size, setSize] = useState('');
+	const [splitSize, setSplitSize] = useState('');
+	const [mergeSize, setMergeSize] = useState('');
+	const [fundSize, setFundSize] = useState('');
 	const [error, setError] = useState('');
 	const ctx = desk.manifest && desk.account ? { manifest: desk.manifest, account: desk.account } : null;
 	const enabled = !!ctx && position.account === ctx.account && desk.readiness?.canSign && !desk.busy;
@@ -50,7 +54,7 @@ export function PositionPanel({ desk, market, position }: { desk: LiveDesk; mark
 	}
 	function lifecycleAction(kind: string) {
 		if (!ctx) return;
-		const input = parseUnits(size || '0');
+		const input = parseUnits((kind === 'split' ? splitSize : kind === 'merge' ? mergeSize : kind === 'fund' ? fundSize : '') || '0');
 		if (kind === 'split') review('Split complete set', actions.split(ctx, { marketId: market.id, amount: input }), [{ label: 'Collateral', value: amount(input, 'GNOT') }, { label: 'Receive in wallet', value: `${amount(input)} YES + ${amount(input)} NO` }], 'Both sides stay in your wallet. This action creates no vault deposit.');
 		if (kind === 'merge') {
 			if (market.resolved) throw new Error('Resolved markets use winning-share redemption instead of merging.');
@@ -58,16 +62,16 @@ export function PositionPanel({ desk, market, position }: { desk: LiveDesk; mark
 			if (input <= 0n || input > paired) throw new Error('Choose an amount within your paired YES and NO wallet balance.');
 			review('Merge complete sets', actions.merge(ctx, { marketId: market.id, amount: input }), [{ label: 'Maximum pairs to merge', value: amount(input) }, { label: 'Expected gross collateral', value: amount(input, 'GNOT') }], 'The contract bounds the merge by the actual paired wallet inventory at execution.');
 		}
-		if (kind === 'redeem') review('Redeem winning shares', actions.redeem(ctx, { marketId: market.id }), [{ label: 'Winning side', value: market.outcome ? 'YES' : 'NO' }, { label: 'Winning wallet shares', value: amount(market.outcome ? position.walletYes : position.walletNo) }, { label: 'Settlement fee', value: `${market.resolverFeeBps} bps` }]);
+		if (kind === 'redeem') review('Redeem winning shares', actions.redeem(ctx, { marketId: market.id }), [{ label: 'Winning side', value: market.outcome ? 'YES' : 'NO' }, { label: 'Winning wallet shares', value: amount(market.outcome ? position.walletYes : position.walletNo) }, { label: 'Settlement fee', value: `${market.resolverFeeBps} bps` }, { label: 'Estimated net payout', value: amount(netRedemption(market, position), 'GNOT') }]);
 		if (bookOnly) return;
 		if (kind === 'budget') review('Settle rebalance budget', actions.settleBudget(ctx, { marketId: market.id }), [{ label: 'Market', value: market.title }], 'This permissionless maintenance action settles the closed market’s rebalance budget. It does not choose the winning outcome.');
 		if (kind === 'finalize') review('Finalize resolved market', actions.finalizeMarket(ctx, { marketId: market.id }), [{ label: 'Resolved outcome', value: market.outcome ? 'YES' : 'NO' }], 'This settles protocol treasury inventory. Your shares and vault claims remain subject to their own claim and cooldown rules.');
 		if (kind === 'fund') review('Fund vault incentives', actions.fundIncentives(ctx, { marketId: market.id, amount: input }), [{ label: 'Contribution', value: amount(input, 'GNOT') }], 'This funds rewards for eligible vault participation. It is not a personal deposit or a promise of repayment.');
 	}
 	return <Panel className="live-position-panel"><div className="live-tabs" role="tablist" aria-label={'Position in ' + marketQuestion(desk.manifest, market)}>
-		{(['wallet', 'vault', 'orders', 'lifecycle'] as const).filter(value => !bookOnly || value !== 'vault').map(value => <button role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{value === 'wallet' ? 'Wallet' : value === 'vault' ? 'Vault' : value === 'orders' ? 'Limit positions' : 'Lifecycle'}</button>)}
+		{(['wallet', 'vault', 'liquidity', 'orders', 'lifecycle'] as const).filter(value => !bookOnly || (value !== 'vault' && value !== 'liquidity')).map(value => <button role="tab" aria-selected={tab === value} key={value} onClick={() => setTab(value)}>{value === 'wallet' ? 'Wallet' : value === 'vault' ? 'Vault' : value === 'liquidity' ? 'Liquidity' : value === 'orders' ? 'Limit positions' : 'Lifecycle'}</button>)}
 	</div><div className="live-pad live-stack" role="tabpanel">
-		{tab === 'wallet' && <><dl className="live-metrics"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl><p className="live-help">One displayed winning share has a gross redemption value of 1 GNOT. Cost basis and performance are available when the required history is complete.</p>{market.open && (position.walletYes > 0n || position.walletNo > 0n) && <div className="live-actions">{(['yes', 'no'] as const).filter(side => side === 'yes' ? position.walletYes > 0n : position.walletNo > 0n).map(side => <a className="plain-btn" href={liveHref(`/app/live/market/?id=${encodeURIComponent(market.id)}&action=sell&outcome=${side}`)} key={side}>{bookOnly ? 'Limit sell' : 'Sell'} {side.toUpperCase()}<ArrowRight size={14} /></a>)}</div>}{market.resolved && <button className="live-btn primary" disabled={!enabled || (market.outcome ? position.walletYes : position.walletNo) === 0n} onClick={() => run(() => lifecycleAction('redeem'))}>Redeem winning shares<ArrowRight size={15} /></button>}</>}
+		{tab === 'wallet' && <><dl className="live-metrics"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} />{market.resolved && market.outcome !== null && <Metric label="Net redemption" value={amount(netRedemption(market, position), 'GNOT')} detail={`After the ${formatBps(market.resolverFeeBps)} settlement fee`} />}</dl><p className="live-help">One displayed winning share has a gross redemption value of 1 GNOT. Cost basis and performance are available when the required history is complete.</p>{market.open && (position.walletYes > 0n || position.walletNo > 0n) && <div className="live-actions">{(['yes', 'no'] as const).filter(side => side === 'yes' ? position.walletYes > 0n : position.walletNo > 0n).map(side => <a className="plain-btn" href={liveHref(`/app/live/market/?id=${encodeURIComponent(market.id)}&action=sell&outcome=${side}`)} key={side}>{bookOnly ? 'Limit sell' : 'Sell'} {side.toUpperCase()}<ArrowRight size={14} /></a>)}</div>}{market.resolved && <button className="live-btn primary" disabled={!enabled || (market.outcome ? position.walletYes : position.walletNo) === 0n} onClick={() => run(() => lifecycleAction('redeem'))}>Redeem winning shares<ArrowRight size={15} /></button>}</>}
 		{tab === 'vault' && <>
 			<div className="live-vault-summary">
 				<div>
@@ -96,10 +100,20 @@ export function PositionPanel({ desk, market, position }: { desk: LiveDesk; mark
 			<div className="live-separator" /><div className="live-field-pair"><label className="live-field">Vault action<select value={action} onChange={e => setAction(e.target.value)}><option value="deposit-yes">Deposit YES</option><option value="deposit-no">Deposit NO</option><option value="withdraw-yes">Withdraw YES</option><option value="withdraw-no">Withdraw NO</option></select></label><label className="live-field">Shares<input inputMode="decimal" value={size} placeholder="0.00" onChange={e => setSize(e.target.value)} /></label></div><button className="live-btn" disabled={!enabled || !size || (action.startsWith('deposit') ? !market.open : locked)} onClick={() => run(vaultAction)}>Review vault action</button>
 			<table className="live-table"><caption className="sr-only">Current outcome-dependent portfolio assets</caption><thead><tr><th>Outcome</th><th>Estimated assets after settlement fee</th></tr></thead><tbody>{outcomeValues(position, market).map(row => <tr key={row.outcome}><td>{row.outcome.toUpperCase()} wins</td><td>{amount(row.estimatedTotal, 'GNOT')}</td></tr>)}</tbody></table><p className="live-help">These values include current wallet shares, vault inventory and claimable collateral. Future inventory sales, maker positions, gas and storage charges can change the result. Sale proceeds include the value of your opposite-side asset.</p>
 		</>}
+		{tab === 'liquidity' && <LiquidityPanel desk={desk} market={market} position={position} />}
 		{tab === 'orders' && <FullBookPositions desk={desk} market={market} />}
-		{tab === 'lifecycle' && <><p className="live-help">Split or merge complete sets, redeem settled wallet shares{bookOnly ? '' : ', or run market maintenance'}. Market resolution follows the configured resolver.</p><label className="live-field">Amount · shares or GNOT<input inputMode="decimal" placeholder="0.00" value={size} onChange={e => setSize(e.target.value)} /></label><div className="live-actions"><button className="live-btn small" disabled={!enabled || !market.open || !size} onClick={() => run(() => lifecycleAction('split'))}>Split complete set</button><button className="live-btn small" disabled={!enabled || market.resolved || !size || position.walletYes === 0n || position.walletNo === 0n} onClick={() => run(() => lifecycleAction('merge'))}>Merge pairs</button><button className="live-btn small" disabled={!enabled || !market.resolved || (market.outcome ? position.walletYes : position.walletNo) === 0n} onClick={() => run(() => lifecycleAction('redeem'))}>Redeem winnings</button></div>{!bookOnly && <details className="live-help"><summary>Incentives and market maintenance</summary><div className="live-actions" style={{ marginTop: 14 }}><button className="live-btn small" disabled={!enabled || !market.open || !size} onClick={() => run(() => lifecycleAction('fund'))}>Fund incentives</button><button className="live-btn small" disabled={!enabled || market.open} onClick={() => run(() => lifecycleAction('budget'))}>Settle rebalance budget</button><button className="live-btn small" disabled={!enabled || !market.resolved} onClick={() => run(() => lifecycleAction('finalize'))}>Finalize market</button></div></details>}</>}
+		{tab === 'lifecycle' && <><p className="live-help">Split GNOT into complete YES + NO sets, or merge pairs back into GNOT. Redeem settled winnings from the Wallet tab. Market resolution follows the configured resolver.</p>
+			<div className="live-field-pair"><label className="live-field">Split · GNOT<input inputMode="decimal" placeholder="0.00" value={splitSize} onChange={e => setSplitSize(e.target.value)} /></label><button className="live-btn small" disabled={!enabled || !market.open || !splitSize} onClick={() => run(() => lifecycleAction('split'))}>Split complete set</button></div>
+			<div className="live-field-pair"><label className="live-field">Merge · YES + NO pairs<input inputMode="decimal" placeholder="0.00" value={mergeSize} onChange={e => setMergeSize(e.target.value)} /></label><button className="live-btn small" disabled={!enabled || market.resolved || !mergeSize || position.walletYes === 0n || position.walletNo === 0n} onClick={() => run(() => lifecycleAction('merge'))}>Merge pairs</button></div>
+			{!bookOnly && <div className="live-field-pair"><label className="live-field">Fund incentives · GNOT<input inputMode="decimal" placeholder="0.00" value={fundSize} onChange={e => setFundSize(e.target.value)} /></label><button className="live-btn small" disabled={!enabled || !market.open || !fundSize} onClick={() => run(() => lifecycleAction('fund'))}>Fund incentives</button></div>}
+			{!bookOnly && <details className="live-help"><summary>Protocol maintenance</summary><p>Anyone may run these upkeep calls. Settle closes a finished market’s rebalance budget; Finalize settles protocol treasury inventory after resolution. Neither changes your own shares or claims.</p><div className="live-actions" style={{ marginTop: 14 }}><button className="live-btn small" disabled={!enabled || market.open} onClick={() => run(() => lifecycleAction('budget'))}>Settle rebalance budget</button><button className="live-btn small" disabled={!enabled || !market.resolved} onClick={() => run(() => lifecycleAction('finalize'))}>Finalize market</button></div></details>}</>}
 		{error && <Notice error>{error}</Notice>}
 	</div></Panel>;
+}
+
+function netRedemption(market: LiveMarket, position: LivePosition): bigint {
+	const winning = market.outcome ? position.walletYes : position.walletNo;
+	return winning - winning * BigInt(market.resolverFeeBps) / 10_000n;
 }
 
 function VaultBreakdown({ desk, position }: { desk: LiveDesk; position: LivePosition }) {
@@ -236,6 +250,21 @@ export function Portfolio({ desk }: { desk: LiveDesk }) {
 	const portfolioValue = marked !== null && desk.balance !== null ? desk.balance + marked : null;
 	const reserved = complete ? values.reduce((sum, value) => sum + value.reserved, 0n) : null;
 	const claimable = complete ? values.reduce((sum, value) => sum + value.claimable, 0n) : null;
+	const winnings = rows.filter(row => row.market.resolved && row.redeemableShares > 0n);
+	const batch = winnings.slice(0, 16);
+	function redeemAll() {
+		setError('');
+		try {
+			if (!desk.manifest || !desk.account) return;
+			const ctx = { manifest: desk.manifest, account: desk.account };
+			const net = batch.reduce((sum, row) => sum + row.redeemableShares - row.redeemableShares * BigInt(row.market.resolverFeeBps) / 10_000n, 0n);
+			desk.openReview({ label: 'Redeem all winnings', account: ctx.account, messages: actions.redeemMany(ctx, batch.map(row => row.market.id)), summary: [
+				{ label: 'Markets', value: String(batch.length) },
+				{ label: 'Winning shares', value: amount(batch.reduce((sum, row) => sum + row.redeemableShares, 0n)) },
+				{ label: 'Estimated net payout', value: amount(net, 'GNOT') },
+			], notice: `One transaction with a separate pamm.Claim per market.${winnings.length > batch.length ? ' A transaction holds at most 16 calls; redeem again for the remaining markets.' : ''} Settlement fees apply per market.` });
+		} catch (e) { setError(errorText(e)); }
+	}
 	return <div className="live-portfolio">
 		<dl className="overview live-portfolio-overview">
 			<div><dt>Estimated portfolio value</dt><dd>{amount(portfolioValue)}<small>Wallet and positions · GNOT</small></dd></div>
@@ -245,6 +274,7 @@ export function Portfolio({ desk }: { desk: LiveDesk }) {
 		</dl>
 		<div className="live-portfolio-status"><p>{error ? 'Position refresh failed' : loading || !loaded ? 'Reading your positions…' : current ? `${scanned} / ${total} markets checked` : 'Reading the connected account…'}</p><button className="plain-btn" disabled={loading} onClick={() => { void load(0); void desk.refreshBalance(); }}><RefreshCw size={14} />Refresh balances</button></div>
 		{error && <Notice error>{error}</Notice>}
+		{current && batch.length > 0 && <div className="live-discovery-next"><p>{winnings.length === 1 ? 'One resolved market has' : `${winnings.length} resolved markets have`} winning wallet shares to redeem.</p><button className="live-btn primary" disabled={!desk.readiness?.canSign || desk.busy} onClick={redeemAll}>Redeem all winnings<ArrowRight size={15} /></button></div>}
 		{current && bookTruncated && <Notice>The market previews omit some maker positions. Portfolio totals remain unavailable; Open orders lets you page through every maker position.</Notice>}
 		{current && next !== null && <div className="live-discovery-next"><p>More markets remain to be checked. Totals will appear after all balances and maker previews are complete.</p><button className="plain-btn" disabled={loading} onClick={() => void load(next)}>Check the next markets<ArrowRight size={15} /></button></div>}
 		<nav className="section-tabs live-portfolio-tabs" aria-label="Portfolio views">
@@ -278,7 +308,7 @@ function PortfolioRow({ desk, entry }: { desk: LiveDesk; entry: PortfolioEntry }
 	const sellSide = position.walletYes > 0n ? 'yes' : position.walletNo > 0n ? 'no' : null;
 	return <article className="live-holding">
 		<div className="live-holding-row">
-			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} market={market} /><div><strong>{marketQuestion(desk.manifest, market)}</strong><span>{market.resolved ? market.outcome === null ? 'Resolved' : `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting settlement'}{vault ? ' · Vault position' : ''}{position.book.length > 0 || position.bookTruncated || !!position.orders?.length || position.ordersTruncated ? ' · Limit positions' : ''}</span></div></a>
+			<a className="contract-name" href={href}><MarketMark manifest={desk.manifest} market={market} /><div><strong>{marketQuestion(desk.manifest, market)}</strong><span>{marketStatus(market)}{vault ? ' · Vault position' : ''}{(position.liquidity?.lpBalance ?? 0n) > 0n ? ' · Liquidity' : ''}{position.book.length > 0 || position.bookTruncated || !!position.orders?.length || position.ordersTruncated ? ' · Limit positions' : ''}</span></div></a>
 			<dl className="live-holding-shares"><Metric label="YES in wallet" value={amount(position.walletYes)} /><Metric label="NO in wallet" value={amount(position.walletNo)} /></dl>
 			<div className="record-net"><strong>{amount(value.estimated, 'GNOT')}</strong><span>{value.estimated === null ? 'Value unavailable' : 'Estimated position value'}</span>{position.cooldownRemaining > 0n && <span className="live-holding-lock"><LockKeyhole size={12} />Vault locked</span>}</div>
 			<div className="live-holding-actions">{market.open && sellSide && <a className="plain-btn" href={`${href}&action=sell&outcome=${sellSide}`}>{market.bootstrapped === false ? 'Limit sell' : 'Sell'} {sellSide.toUpperCase()}<ArrowRight size={14} /></a>}<button className="plain-btn" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)} aria-label={`Manage positions in ${marketQuestion(desk.manifest, market)}`}>Manage<ChevronDown size={15} className={expanded ? 'live-chevron-open' : ''} /></button></div>

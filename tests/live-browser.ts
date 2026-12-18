@@ -192,6 +192,7 @@ async function checkMainnetMarkets(node: LiveNodeFixture) {
       assert.equal(await rules.getByRole('link', { name: 'Polymarket question' }).count(), 0);
     } else {
       assert.match(text, /full YES payout.*split payout.*NO.*pending/s);
+      await rules.getByText(/Waiting for a reported Polygon payout \(minimum block 99116440\)\./).waitFor();
       const source = new URL((await rules.getByRole('link', { name: 'Polymarket question' }).getAttribute('href'))!);
       assert.equal(source.origin, 'https://polymarket.com');
       assert(source.pathname.endsWith(`/${slug}`));
@@ -682,6 +683,16 @@ try {
   await positionMetric('Funded rewards').filter({ hasText: '0.1 GNOT' }).waitFor();
   await page.getByRole('table', { name: 'Vault accounting by outcome', exact: true }).waitFor();
   assert(await button('Claim proceeds and rewards').isDisabled(), 'Attribution does not bypass the existing cooldown');
+  fixture.lpBalance = 1_000_000_000n;
+  await page.getByRole('tab', { name: 'Liquidity', exact: true }).click();
+  await positionMetric('LP tokens').filter({ hasText: '1000' }).waitFor();
+  await positionMetric('Pool YES share').filter({ hasText: '600' }).waitFor();
+  await page.getByLabel('Add liquidity · GNOT').fill('10');
+  await page.getByText(/Returned to wallet: 0 YES \+ 3\.333334 NO/).waitFor();
+  await page.getByLabel('Remove liquidity · LP tokens').fill('100');
+  await page.getByText(/You receive about 40 GNOT; 20 YES \+ 0 NO return/).waitFor();
+  fixture.lpBalance = 0n;
+  report.checks.push('The Liquidity tab reads the LP balance through pamm and shares and previews add/remove amounts client-side');
   await page.setViewportSize({ width: 1440, height: 1040 });
   await page.getByRole('tab', { name: 'Vault', exact: true }).scrollIntoViewIfNeeded();
   await screenshot('11-live-vault-proceeds-and-rewards.png');

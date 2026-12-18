@@ -187,6 +187,46 @@ export function fundIncentives(context: ActionContext, params: MarketAction & { 
   return call(context, 'router', 'FundBudget', [marketId(params.marketId), int64Amount(params.amount)], params.amount);
 }
 
+/** Liquidity calls are offered only where the deployment budgets both of them. */
+export function liquiditySupported(manifest: DeploymentManifest): boolean {
+  return !!manifest.gas.actions?.['router.ProvideLiquidity'] && !!manifest.gas.actions['pamm.RemoveLiquidityToCollateral'];
+}
+
+/**
+ * Split one collateral amount and offer it all to the AMM. No vault deposit is made.
+ * The minimums are in YES/NO terms and are mapped to the canonical pool order here.
+ */
+export function provideLiquidity(context: ActionContext, params: MarketAction & {
+  collateral: bigint; minYes: bigint; minNo: bigint; yesIs0: boolean; deadline: bigint;
+}): MsgCall {
+  const [min0, min1] = params.yesIs0 ? [params.minYes, params.minNo] : [params.minNo, params.minYes];
+  return call(context, 'router', 'ProvideLiquidity', [
+    marketId(params.marketId), int64Amount(params.collateral), '0', '0', int64Amount(params.collateral),
+    int64Amount(min0, true), int64Amount(min1, true), recipient(context), deadline(params.deadline),
+  ], params.collateral);
+}
+
+/** Burn LP tokens for collateral. Unpaired or losing shares return to the caller's wallet. */
+export function removeLiquidity(context: ActionContext, params: MarketAction & {
+  feeId: string; liquidity: bigint; minYes: bigint; minNo: bigint; minCollateral: bigint; yesIs0: boolean; deadline: bigint;
+}): MsgCall {
+  const [min0, min1] = params.yesIs0 ? [params.minYes, params.minNo] : [params.minNo, params.minYes];
+  if (!params.feeId) throw new Error('This market has no AMM fee tier.');
+  return call(context, 'pamm', 'RemoveLiquidityToCollateral', [
+    marketId(params.marketId), params.feeId, int64Amount(params.liquidity),
+    int64Amount(min0, true), int64Amount(min1, true), int64Amount(params.minCollateral, true), recipient(context), deadline(params.deadline),
+  ]);
+}
+
+/**
+ * MsgCall cannot carry the []string argument of pamm.ClaimMany (the VM only converts
+ * primitive and byte-slice arguments), so each market gets its own Claim in one transaction.
+ */
+export function redeemMany(context: ActionContext, marketIds: string[]): MsgCall[] {
+  if (marketIds.length < 1 || marketIds.length > 16) throw new Error('Redeem between 1 and 16 markets per transaction.');
+  return [...new Set(marketIds)].map(id => redeem(context, { marketId: id }));
+}
+
 export function marketId(value: string): string {
   if (!/^[a-f0-9]{64}$/.test(value)) throw new Error('Market ID must be the canonical 32-byte on-chain ID.');
   return value;

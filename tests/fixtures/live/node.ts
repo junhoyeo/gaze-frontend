@@ -60,7 +60,10 @@ export class LiveNodeFixture {
       label: 'Browser integration fixture', protocolRevision: '1'.repeat(40), gnoRevision: '2'.repeat(40),
       coinDenom: 'ugnot', shareDecimals: 6,
       realms: { router: ROUTER, pmrouter: PMROUTER, pamm: 'gno.land/r/gaze/pamm', shares: 'gno.land/r/gaze/shares', orderbook: 'gno.land/r/gaze/orderbook' },
-      gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000' },
+      gas: { feeRaw: '1000000', wanted: '100000000', maxDepositRaw: '250000', actions: {
+        'router.ProvideLiquidity': { feeRaw: '250000', wanted: '25000000', maxDepositRaw: '250000' },
+        'pamm.RemoveLiquidityToCollateral': { feeRaw: '250000', wanted: '25000000', maxDepositRaw: '100000' },
+      } },
       capabilities: { qevalJson: true, simulation: true }, anchor: { height: '1', blockHash: ANCHOR },
       historyUrl: origin + '/__test/history',
     };
@@ -125,6 +128,8 @@ export class LiveNodeFixture {
         const bytes = Buffer.alloc(8); bytes.writeBigInt64LE(1n);
         return envelope(this.abciData(JSON.stringify([{ T: { '@type': '/gno.PrimitiveType', value: '1024' }, N: bytes.toString('base64') }])));
       }
+      const extra = this.extraQuery(query);
+      if (extra) return envelope(this.abciData(JSON.stringify(extra)));
       const realm = this.unified && query.startsWith(`${pmrouter}.`) ? pmrouter : router;
       if (!query.startsWith(`${realm}.`)) throw new Error('Unconfigured realm queried');
       const match = /^([A-Za-z]+)\((.*)\)$/.exec(query.slice(realm.length + 1));
@@ -201,6 +206,31 @@ export class LiveNodeFixture {
     if (outcome === 'hashless') return { code: 0, status: 'success', type: 'CONTRACT_EXECUTION_SUCCESS', message: '', data: {} };
     if (outcome === 'closed-after-submit') return { code: 4000, status: 'failure', type: 'TRANSACTION_REJECTED', message: 'Request rejected by test wallet', data: null };
     return { code: 0, status: 'success', type: 'CONTRACT_EXECUTION_SUCCESS', message: '', data: { hash: base64Hex(hash) } };
+  }
+
+  lpBalance = 0n;
+  payoutSettled = false;
+
+  /** Func-literal reads of pamm, shares and the mainnet payout resolver. */
+  private extraQuery(query: string): unknown[] | null {
+    const realms = this.deployment?.realms ?? this.manifest(this.origin).realms;
+    const text = (value: string) => ({ T: { '@type': '/gno.PrimitiveType', value: '16' }, V: { '@type': '/gno.StringValue', value } });
+    const number = (flag: string, value: bigint) => { const bytes = Buffer.alloc(8); bytes.writeBigUInt64LE(value); return { T: { '@type': '/gno.PrimitiveType', value: flag }, N: bytes.toString('base64') }; };
+    const bool = (value: boolean) => number('4', value ? 1n : 0n);
+    if (query.startsWith(`${realms.pamm}.func() string { id0, _, _, poolId := PoolKey(`)) {
+      const market = this.market();
+      const id0 = /PoolKey\("([a-f0-9]{64})"/.exec(query)![1]!;
+      return [text(JSON.stringify({ id0, poolId: 'f'.repeat(64), reserve0: market.reserveYesRaw, reserve1: market.reserveNoRaw, supply: '10000000000' }))];
+    }
+    if (query.startsWith(`${realms.shares}.func() string { return`)) {
+      if (!query.includes(`"lp:${'f'.repeat(64)}"`)) throw new Error('Unexpected LP token id');
+      return [text(JSON.stringify({ balance: this.lpBalance.toString() }))];
+    }
+    if (query.startsWith('gno.land/r/g1v8krx65gcmn0329ar5as27veh9fljqhrf20jkl/gaze/v3/payoutresolver.func() (bool, uint64, uint64, string, string, bool, bool)')) {
+      const settled = this.payoutSettled;
+      return [bool(true), number('65536', 99116440n), number('65536', settled ? 99200000n : 0n), text(settled ? '1000000000000000000' : ''), text(settled ? '1000000000000000000' : ''), bool(settled), bool(settled)];
+    }
+    return null;
   }
 
   private evaluate(fn: string, args: string[]): unknown {

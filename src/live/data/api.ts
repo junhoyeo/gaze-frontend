@@ -1,11 +1,12 @@
-import { int64Amount } from '../core/amounts';
+import { int64Amount, rawAmount } from '../core/amounts';
 import { assertGnoAddress, gnoString, record } from '../core/encoding';
 import { unifiedOrders, verifyFrontendAbi, type DeploymentManifest } from '../core/manifest';
 import { bookLimit, deadline, marketId } from './actions';
+import { lpShareValue } from './liquidity';
 import { hasPosition } from './pricing';
 import { decodeOrderDepth, decodeOrderPage, decodeMarket, decodeMarketPage, decodePosition, decodeRouteQuote, decodeVaultAccounting, decodeBookPositionPage } from './schema';
 import type {
-  IndividualOrder, OrderPage, OrderSnapshot, BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
+  IndividualOrder, LiquidityPosition, OrderPage, OrderSnapshot, BuyQuoteRequest, LiveMarket, LivePosition, MarketPage, MintQuoteRequest,
   PortfolioPage, RouteQuote, SellQuoteRequest, VaultAccounting, BookPositionPage,
 } from './types';
 
@@ -141,6 +142,7 @@ export class LiveApi {
     const page = await this.markets(start, count, height);
     const rows = await mapBounded(page.markets, 4, async market => {
       const position = await this.position(market.id, account, height);
+      if (market.bootstrapped && market.feeId) position.liquidity = await this.liquidity(market, account, height);
       const redeemableShares = market.resolved ? (market.outcome ? position.walletYes : position.walletNo) : 0n;
       return { market, position, redeemableShares };
     });
@@ -149,6 +151,26 @@ export class LiveApi {
       scannedMarkets: page.count, totalMarkets: page.total, nextOffset: page.nextOffset,
       bookTruncated: rows.some(row => row.position.bookTruncated || row.position.ordersTruncated), costBasis: null,
     };
+  }
+
+  /**
+   * LP tokens of one account in the market's AMM pool, valued pro rata. Qeval runs in the
+   * file scope of one realm, so the pool snapshot (pamm) and the balance (shares) are two reads.
+   */
+  async liquidity(market: LiveMarket, account: string, height?: string): Promise<LiquidityPosition> {
+    const id = marketId(market.id); assertGnoAddress(account);
+    if (!market.bootstrapped || !market.feeId) throw new Error('This market has no AMM pool.');
+    const fee = gnoString(market.feeId), quoted = gnoString(id);
+    const pool = record(await this.rpc.evaluateJSON(this.manifest.realms.pamm, `func() string { id0, _, _, poolId := PoolKey(${quoted}, ${fee}); r0, r1, _, _, supply := GetPoolState(${quoted}, ${fee}, 0); return \`{"id0":"\` + id0 + \`","poolId":"\` + poolId + \`","reserve0":"\` + r0.String() + \`","reserve1":"\` + r1.String() + \`","supply":"\` + supply.String() + \`"}\` }()`, height), 'Pool state');
+    const poolId = pool.poolId;
+    if (typeof poolId !== 'string' || !/^[a-f0-9]{64}$/.test(poolId) || (pool.id0 !== market.yesId && pool.id0 !== market.noId)) throw new Error('Pool view returned another market.');
+    const owned = record(await this.rpc.evaluateJSON(this.manifest.realms.shares, `func() string { return \`{"balance":"\` + BalanceOf(address(${gnoString(account)}), ${gnoString('lp:' + poolId)}).String() + \`"}\` }()`, height), 'LP balance');
+    const yesIs0 = pool.id0 === market.yesId;
+    const [reserve0, reserve1, lpSupply, lpBalance] = [pool.reserve0, pool.reserve1, pool.supply, owned.balance].map(value => rawAmount(value as string, 'Pool amount'));
+    const reserveYes = yesIs0 ? reserve0! : reserve1!, reserveNo = yesIs0 ? reserve1! : reserve0!;
+    if (lpBalance! > lpSupply!) throw new Error('LP balance exceeds the pool supply.');
+    return { marketId: id, feeId: market.feeId, poolId, yesIs0, lpBalance: lpBalance!, lpSupply: lpSupply!, reserveYes, reserveNo,
+      ...lpShareValue(lpBalance!, lpSupply!, reserveYes, reserveNo) };
   }
 
   balance(account: string, height?: string): Promise<bigint> {

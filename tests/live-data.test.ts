@@ -529,7 +529,9 @@ describe('chain-bound quote and receipt reads', () => {
   test('discovers ordinary holders through bounded current-state market queries', async () => {
     const reads: Array<{ expression: string; height?: string }> = [];
     const rpc: LiveRpc = {
-      evaluateJSON: async <T>(_path: string, expression: string, height?: string) => {
+      evaluateJSON: async <T>(path: string, expression: string, height?: string) => {
+        if (path === manifest.realms.pamm) return { id0: ID, poolId: 'c'.repeat(64), reserve0: '1', reserve1: '1', supply: '1' } as T;
+        if (path === manifest.realms.shares) return { balance: '0' } as T;
         reads.push({ expression, height });
         return (expression.startsWith('FrontendMarketsJSON')
           ? { schemaVersion: 1, offset: 0, count: 1, total: 21, markets: [marketWire()] }

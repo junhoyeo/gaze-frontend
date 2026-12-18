@@ -5,7 +5,7 @@ import { liveHref } from '../../app/networks';
 import { MainnetActivation } from './MainnetActivation';
 import { AppHeader, AppFooter, ModeSwitch } from '../../app/AppHeader';
 import type { BookLevel, LiveMarket, LivePosition, MarketPage } from '../data/types';
-import { bestAsk, formatBps } from '../data/pricing';
+import { bestAsk, formatBps, marketStatus } from '../data/pricing';
 import { useLive, useMainnetRecheck, type LiveDesk } from './useLive';
 import { amount, Busy, Dialog, Empty, errorText, External, Metric, Notice, Panel, short, timestamp } from './primitives';
 import { TradePanel } from './TradePanel';
@@ -18,7 +18,6 @@ import { marketQuestion, MarketMark, MarketResolution } from './MarketPresentati
 type View = 'markets' | 'market' | 'portfolio' | 'activity';
 type MarketFilter = 'all' | 'open' | 'resolved';
 const marketURL = (id: string) => liveHref('/app/live/market/?id=' + encodeURIComponent(id));
-const marketStatus = (market: LiveMarket) => market.resolved ? `Resolved ${market.outcome ? 'YES' : 'NO'}` : market.open ? 'Trading open' : 'Awaiting resolution';
 
 export function LiveApp({ view, manifestURL }: { view: string; manifestURL: string }) {
 	const desk = useLive(manifestURL);
@@ -248,7 +247,7 @@ function MarketDetail({ desk }: { desk: LiveDesk }) {
 		<TransactionStatus desk={desk} />
 		<MarketHistory desk={desk} marketId={market.id} />
 		<section className="live-outcome-market" aria-label="Market outcomes"><div className="live-outcome-label"><strong>{market.bootstrapped ? 'Trade an outcome' : 'Place a limit order'}</strong><span>{market.bootstrapped ? 'Indicative AMM spot' : 'Best ask in GNOT'}</span></div><div className="contract-prices"><button className="yes" disabled={!market.open || desk.busy} onClick={() => selectOutcome(true)}>Buy YES <strong>{displayedPrice(market, 'yes')}</strong></button><button className="no" disabled={!market.open || desk.busy} onClick={() => selectOutcome(false)}>Buy NO <strong>{displayedPrice(market, 'no')}</strong></button></div></section>
-		<MarketResolution manifest={desk.manifest} market={market} />
+		<MarketResolution manifest={desk.manifest} market={market} rpc={desk.rpc} />
 		<details className="live-disclosure live-market-section" open><summary><h2>Order book</h2><ChevronDown size={17} /></summary><Orderbook market={market} /></details>
 		<section className="live-market-section"><h2>Your position</h2>{position ? <PositionPanel desk={desk} market={market} position={position} /> : <div className="live-position-connect"><p>Connect your wallet to see your shares and orders.</p><button className="plain-btn" onClick={() => void desk.connect()}><Wallet size={15} />Connect Adena</button></div>}</section>
 		{position && <details className="live-disclosure live-market-section"><summary><h2>Position performance</h2><ChevronDown size={17} /></summary><PositionPerformance desk={desk} marketId={market.id} /></details>}
